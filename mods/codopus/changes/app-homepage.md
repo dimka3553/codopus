@@ -1,0 +1,2 @@
+- Every page of codopus.ai now has the Codopus app's look: the plugin page, the tour, the leaderboard, privacy and the changelog share the homepage's top bar, footer, icon and type, and the plugin page opens on the coloured task octopuses.
+- A link to codopus.ai shared in a chat or a post shows a new picture: the task octopuses under the page's headline.
