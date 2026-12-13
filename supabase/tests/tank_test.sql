@@ -710,12 +710,12 @@ select t.eq('may show: the allowed name only', jsonb_build_array(t.state('dima')
 select t.err('only allowed names may show while the game is not open', $$select public.tank_show(t.k('eve'), true)$$, 'tanks cannot be shown yet: the game is not open to everyone');
 select t.eq('shown', public.tank_show(t.k('dima'), true)->'public', '{"shown": true, "hidden": false, "may_show": true}'::jsonb);
 select t.eq('in the public list', public.tank_public_list(), '[{"name": "dima", "level": 1, "stage": "Hatchling", "tank": "small"}]'::jsonb);
-select t.pay('dima', 1000);
+insert into tank.ledger(name, at, day, amount, what, ref) values ('dima', '2026-12-01 12:00+00', '2026-12-01', 1000, 'task', 'test');
 select public.tank_fish_buy(t.k('dima'), 'byte_minnow');
 select t.eq('a visitor sees the tank, nothing of pearls, tasks or the ledger', public.tank_public('dima'),
   '{"name": "dima", "level": 1, "stage": "Hatchling", "tank": "small", "night": false, "wearing": {"hat": null, "glasses": null, "neck": null, "held": null, "effect": null},
     "decorations": ["starfish", "pebble_pile"], "fish": [{"species": "byte_minnow", "golden": false, "grown": false, "growth": 0, "hungry": false}], "cove": null,
-    "hatch_day": true}'::jsonb);
+    "hatch_day": true, "level_up_at": null}'::jsonb);
 create table t.night(h text, n boolean);
 do $$ declare h text; begin foreach h in array array['06:59', '07:00', '19:59', '20:00'] loop
   perform t.at(('2026-12-20 ' || h || '+00')::timestamptz);
@@ -723,15 +723,24 @@ do $$ declare h text; begin foreach h in array array['06:59', '07:00', '19:59', 
 end loop; end $$;
 select t.eq('night by his clock: 20:00 to 07:00', (select array_agg(n order by h) from t.night), array[true, false, false, true]);
 select t.at('2026-12-20 12:00+00');
-select t.pay('dima', 20000);
+insert into tank.ledger(name, at, day, amount, what, ref) values ('dima', '2026-12-01 12:00+00', '2026-12-01', 20000, 'task', 'test');
 select public.tank_buy(t.k('dima'), 'cove_small');
-select t.eq('a public cove counts pairs and eggs', public.tank_public('dima')->'cove', '{"size": "small", "pairs": 0, "eggs": 0}'::jsonb);
+insert into t.ids select 'dp', t.id(public.tank_pair(t.k('dima'), t.grown('dima', 'byte_minnow'), t.grown('dima', 'lint_puffer')), 'pair_id');
+update tank.pairs set next_egg_at = tank.clock() - interval '1 hour' where id = (select id from t.ids where k = 'dp');
+select t.state('dima');
+update tank.eggs set species = 'lint_puffer', golden = true where pair_id = (select id from t.ids where k = 'dp');
+select t.eq('a public cove: pairs counted, eggs by rarity and goldenness only', public.tank_public('dima')->'cove', '{"size": "small", "pairs": 1, "eggs": [{"rarity": "common", "golden": true}]}'::jsonb);
+update tank.players set level_up_at = '2026-12-20 11:00+00' where name = 'dima';
+select t.eq('public: when he last levelled up', public.tank_public('dima')->>'level_up_at', '2026-12-20T11:00:00+00:00');
+select t.eq('the public list: name, level, stage, tank', (select jsonb_agg(distinct k) from jsonb_array_elements(public.tank_public_list()) e, jsonb_object_keys(e) k),
+  '["level", "name", "stage", "tank"]'::jsonb);
 update tank.settings set open_to_all = true;
 select t.eq('a game open to all lets anyone show', public.tank_show(t.k('eve'), true)->'public', '{"shown": true, "hidden": false, "may_show": true}'::jsonb);
 update tank.settings set open_to_all = false;
 select t.eq('closed again: shown only for the allowed', public.tank_public_list()->0->>'name' || ' ' || jsonb_array_length(public.tank_public_list()) || ' ' || coalesce(public.tank_public('eve')::text, 'null'), 'dima 1 null');
 select public.tank_show(t.k('eve'), false);
-select t.eq('off takes it off', (select public.tank_public('dima') from (select public.tank_show(t.k('dima'), false)) x), null::jsonb);
+select public.tank_show(t.k('dima'), false);
+select t.eq('off takes it off', jsonb_build_array(public.tank_public('dima'), public.tank_public_list()), '[null, []]'::jsonb);
 select public.tank_show(t.k('dima'), true);
 -- unusual earning hides it until tank.look: the day cap on 5 of the last 7 days
 insert into tank.ledger(name, at, day, amount, what, ref) select 'dima', d + interval '12 hours', d, 1200, 'task', 'test' from generate_series('2026-12-16'::date, '2026-12-19', '1 day') d;

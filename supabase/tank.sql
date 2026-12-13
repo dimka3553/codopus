@@ -429,11 +429,11 @@ $$;
 -- again 6 h after
 create or replace function tank.fish_view(f tank.fish, p_full boolean) returns jsonb language sql stable set search_path = '' as $$
   select case when p_full then jsonb_build_object('id', f.id, 'species', f.species, 'golden', f.golden, 'bred', f.bred, 'grown', g.grown,
-      'growth', case when g.grown then 1 else round((f.grown_s + g.since) / g.total, 4) end, 'hungry', not g.grown and g.since >= 43200,
+      'growth', case when g.grown then 1 else round((f.grown_s + g.since) / g.total, 4)::float8 end, 'hungry', not g.grown and g.since >= 43200,
       'can_feed', not g.grown and g.since >= 21600, 'fed_at', f.fed_at, 'grown_at', f.grown_at, 'value', tank.value(f.species, f.golden),
       'pair_id', (select id from tank.pairs where ended_at is null and f.id in (a, b)))
     else jsonb_build_object('species', f.species, 'golden', f.golden, 'grown', g.grown,
-      'growth', case when g.grown then 1 else round((f.grown_s + g.since) / g.total, 4) end, 'hungry', not g.grown and g.since >= 43200) end
+      'growth', case when g.grown then 1 else round((f.grown_s + g.since) / g.total, 4)::float8 end, 'hungry', not g.grown and g.since >= 43200) end
   from (select s.days * 86400 as total, greatest(0, least(extract(epoch from tank.clock() - f.fed_at), 43200)) as since,
       f.grown_at is not null or f.grown_s + greatest(0, least(extract(epoch from tank.clock() - f.fed_at), 43200)) >= s.days * 86400 as grown
     from tank.species s where s.id = f.species) g
@@ -1009,7 +1009,7 @@ begin
 end $$;
 
 -- A tank a visitor sees, when shown and not hidden (else null): nothing of pearls, tasks or the ledger. Night: 20:00 to 07:00 by
--- the owner's clock
+-- the owner's clock; the cove's pairs as a count, its eggs by rarity and goldenness only
 create or replace function tank.public_of(p tank.players) returns jsonb language plpgsql stable set search_path = '' as $$
 declare l int := tank.level_of(p.xp); cove text := tank.cove_of(p.name); h int := extract(hour from tank.clock() at time zone p.tz);
 begin
@@ -1019,8 +1019,9 @@ begin
     'fish', (select coalesce(jsonb_agg(tank.fish_view(f, false) order by f.id), '[]'::jsonb) from tank.fish f where f.name = p.name and f.sold_at is null),
     'cove', case when cove is not null then jsonb_build_object('size', cove,
       'pairs', (select count(*) from tank.pairs where name = p.name and ended_at is null),
-      'eggs', (select count(*) from tank.eggs where name = p.name and opened_at is null)) end,
-    'hatch_day', tank.hatch_day(p.hatched_at, p.tz));
+      'eggs', (select coalesce(jsonb_agg(jsonb_build_object('rarity', s.rarity, 'golden', e.golden) order by e.id), '[]'::jsonb)
+        from tank.eggs e join tank.species s on s.id = e.species where e.name = p.name and e.opened_at is null)) end,
+    'hatch_day', tank.hatch_day(p.hatched_at, p.tz), 'level_up_at', p.level_up_at);
 end $$;
 create or replace function public.tank_public(p_name text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
