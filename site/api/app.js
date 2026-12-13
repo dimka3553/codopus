@@ -17,8 +17,8 @@ const LIGHT = /^codopus-light-[a-z0-9]+-[a-z0-9]+\.json$/
 // Codopus-1.2.3-arm64.dmg, Codopus-1.2.3-arm64.zip.blockmap, Codopus-light-1.2.3-darwin-arm64.tar.gz, Codopus-1.2.3-x64.exe
 const BUILT = /^Codopus-(?:light-)?(\d+\.\d+\.\d+)-[A-Za-z0-9][A-Za-z0-9.-]*$/
 // An AppImage's name carries no version, so an installed one is replaced in place: it is the version its feed names
-const APPIMAGE = /^Codopus-(x64|arm64)\.AppImage(?:\.blockmap)?$/
-const FEED_OF = { x64: 'latest-linux.yml', arm64: 'latest-linux-arm64.yml' }
+const APPIMAGE = /^Codopus-(x86_64|arm64)\.AppImage(?:\.blockmap)?$/
+const FEED_OF = { x86_64: 'latest-linux.yml', arm64: 'latest-linux-arm64.yml' }
 
 // Where a file of the app is: { to } for a big one, { from, type } for a small one, null for anything else
 const placeOf = file => {
