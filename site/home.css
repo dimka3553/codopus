@@ -159,6 +159,11 @@ h1 { margin: 32px auto 0; max-width: 12ch; font: 700 clamp(46px, min(8.6vw, 13.2
 .copy .said, .copy.is-copied .say { display: none; }
 .copy.is-copied .said { display: inline; color: var(--done-text); }
 .facts { margin-top: 18px; min-height: 20px; color: var(--text-3); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+/* Windows and Linux, once a version is out for them */
+.others .facts { margin-top: 6px; }
+.others .facts + .facts { margin-top: 2px; color: var(--text-4); }
+.others a { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.others a:hover { color: var(--text-1); text-decoration-color: currentColor; }
 
 /* ---------- sections ---------- */
 .sec { padding: 120px 0; }

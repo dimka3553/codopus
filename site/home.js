@@ -38,6 +38,33 @@
     for (const line of $$('[data-newest]')) line.textContent = facts
     // straight to the file, without the hop through /app/download
     if (disk) for (const link of $$('[data-download]')) link.href = `/app/${disk.name}`
+    // Windows and Linux, only once version.json lists them: Codopus-1.2.3-x64.exe, Codopus-x64.AppImage, Codopus-1.2.3-amd64.deb
+    const other = (kind, arch) => (page.files ?? []).find(file => file.kind === kind && file.arch === arch &&
+      /^Codopus-(?:[0-9]+\.[0-9]+\.[0-9]+-)?(?:x64|arm64|amd64)\.(?:exe|AppImage|deb)$/.test(file.name))
+    const windows = other('exe', 'x64')
+    const linux = [['AppImage', 'AppImage'], ['deb', '.deb']]
+      .map(([kind, words]) => [words, ['x64', 'arm64'].map(arch => [arch, other(kind, arch)]).filter(([, file]) => file)])
+      .filter(([, files]) => files.length)
+    if (windows || linux.length) for (const box of $$('[data-others]')) {
+      const line = document.createElement('p'), note = document.createElement('p')
+      const link = (file, words) => Object.assign(document.createElement('a'), { href: `/app/${file.name}`, textContent: words })
+      line.className = note.className = 'facts'
+      line.append('Also for ')
+      if (windows) line.append(link(windows, 'Windows'))
+      if (windows && linux.length) line.append(' · ')
+      if (linux.length) line.append('Linux: ')
+      linux.forEach(([words, files], at) => {
+        line.append(`${at ? ', ' : ''}${words} `)
+        files.forEach(([arch, file], i) => line.append(i ? ' ' : '', link(file, arch)))
+      })
+      const appImage = linux.some(([words]) => words === 'AppImage'), deb = linux.some(([words]) => words === '.deb')
+      note.textContent = [
+        windows && 'Windows is unsigned: More info, then Run anyway.',
+        appImage && `The AppImage needs libfuse2${deb ? ', or use the .deb' : ''}.`,
+      ].filter(Boolean).join(' ')
+      box.replaceChildren(line, note)
+      box.hidden = false
+    }
     const versions = (page.versions ?? []).filter(entry => /^[0-9]+\.[0-9]+\.[0-9]+$/.test(entry.version))
     if (!versions.length) return
     const list = $('#versions'), more = $('#more')

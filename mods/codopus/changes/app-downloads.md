@@ -1,0 +1,1 @@
+- codopus.ai/app can hand out the Windows and Linux app too, and the homepage offers them once a version for them is out
