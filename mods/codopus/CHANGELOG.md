@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.515 · 14 December 2026
+- codopus.ai/app can hand out the Windows and Linux app too, and the homepage offers them once a version for them is out
+
 ## 0.2.514 · 13 December 2026
 - On codopus.ai, the numbers on the Tasks tab in the homepage's drawing of the app now sit in the middle of their circles, as they do in the app.
 

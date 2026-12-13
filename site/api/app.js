@@ -1,5 +1,5 @@
 // codopus.ai/app/<file> and codopus.ai/app.sh: the Codopus app's files. They are kept beside this repository's releases on
-// GitHub: each version's big files (the .dmg, the .zip, their block maps, light packages) in the release app-v<version>, and
+// GitHub: each version's big files (the .dmg, .zip, .exe, .AppImage, .deb, block maps, light packages) in the release app-v<version>, and
 // the small ones that say which version is the newest in the release app-latest. A big file is sent on to where it is kept; a
 // small one is answered here, so the page can read it and the install line and installed apps have one address, codopus.ai/app
 const RELEASES = 'https://github.com/dimka3553/codopus/releases/download'
@@ -7,12 +7,18 @@ const RELEASES = 'https://github.com/dimka3553/codopus/releases/download'
 const SMALL = {
   'version.json': 'application/json; charset=utf-8',
   'latest-mac.yml': 'text/yaml; charset=utf-8',
+  'latest.yml': 'text/yaml; charset=utf-8',
+  'latest-linux.yml': 'text/yaml; charset=utf-8',
+  'latest-linux-arm64.yml': 'text/yaml; charset=utf-8',
   SHA256SUMS: 'text/plain; charset=utf-8',
   'app.sh': 'text/plain; charset=utf-8',
 }
 const LIGHT = /^codopus-light-[a-z0-9]+-[a-z0-9]+\.json$/
-// Codopus-1.2.3-arm64.dmg, Codopus-1.2.3-arm64.zip.blockmap, Codopus-light-1.2.3-darwin-arm64.tar.gz
+// Codopus-1.2.3-arm64.dmg, Codopus-1.2.3-arm64.zip.blockmap, Codopus-light-1.2.3-darwin-arm64.tar.gz, Codopus-1.2.3-x64.exe
 const BUILT = /^Codopus-(?:light-)?(\d+\.\d+\.\d+)-[A-Za-z0-9][A-Za-z0-9.-]*$/
+// An AppImage's name carries no version, so an installed one is replaced in place: it is the version its feed names
+const APPIMAGE = /^Codopus-(x86_64|arm64)\.AppImage(?:\.blockmap)?$/
+const FEED_OF = { x86_64: 'latest-linux.yml', arm64: 'latest-linux-arm64.yml' }
 
 // Where a file of the app is: { to } for a big one, { from, type } for a small one, null for anything else
 const placeOf = file => {
@@ -51,6 +57,22 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', to ? FRESH : 'no-store')
     res.setHeader('Location', to ?? '/app#install')
     return res.status(302).send(`${to ?? '/app#install'}\n`)
+  }
+  const appImage = APPIMAGE.exec(asked)
+  if (appImage) {
+    const text = await read(`${RELEASES}/app-latest/${FEED_OF[appImage[1]]}`)
+    const version = text && /^version: '?(\d+\.\d+\.\d+)'?$/m.exec(text)?.[1]
+    if (!version) {
+      res.setHeader('Cache-Control', text === undefined ? 'no-store' : 'public, s-maxage=30')
+      return res.status(text === undefined ? 502 : 404).send(text === undefined
+        ? 'The Codopus app could not be reached just now. Try again in a moment.\n'
+        : 'No version of the Codopus app is out for Linux yet.\n')
+    }
+    // Named by the feed, which changes with each version: kept as briefly as the feed itself
+    const to = `${RELEASES}/app-v${version}/${asked}`
+    res.setHeader('Cache-Control', FRESH)
+    res.setHeader('Location', to)
+    return res.status(302).send(`${to}\n`)
   }
   const place = placeOf(asked)
   if (!place) {
