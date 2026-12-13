@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.511 · 13 December 2026
+- codopus.ai now opens on the Codopus app for Mac: a new homepage in the app's own look, with a Download button, the one-line install and what each version brought. codopus.ai/app shows the same page.
+- The plugin for Claude Code has its own page at codopus.ai/plugin, linked from the homepage.
+
 ## 0.2.510 · 13 December 2026
 - The leaderboard names every maker's models: GPT-5.5 Codex, Gemini 3 Pro and Grok now read as such on the board, your page and its share picture, each with its own colour on the timeline, and the pages no longer say Claude tasks or Anthropic prices.
 - While the Codopus app is sending your figures to the leaderboard, Codopus in Claude Code leaves it to the app, whose figures also count the app's own chats, so your row no longer swings between the two.

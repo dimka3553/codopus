@@ -35,8 +35,19 @@ const read = async url => {
 }
 
 export default async function handler(req, res) {
-  const place = placeOf(String(req.query.file ?? '').slice(0, 120))
+  const asked = String(req.query.file ?? '').slice(0, 120)
   res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+  // codopus.ai/app/download: the newest version's .dmg, whatever its number, for the page's Download button
+  if (asked === 'download') {
+    const text = await read(`${RELEASES}/app-latest/version.json`)
+    let disk
+    try { disk = JSON.parse(text).files.find(file => file.kind === 'dmg' && file.arch === 'arm64' && BUILT.test(file.name)) } catch {}
+    const to = disk && placeOf(disk.name)?.to
+    res.setHeader('Cache-Control', to ? 'public, s-maxage=60, stale-while-revalidate=600' : 'no-store')
+    res.setHeader('Location', to ?? '/app#install')
+    return res.status(302).send(`${to ?? '/app#install'}\n`)
+  }
+  const place = placeOf(asked)
   if (!place) {
     res.setHeader('Cache-Control', 'public, s-maxage=300')
     return res.status(404).send('Codopus has no such file. The app is at https://www.codopus.ai/app\n')

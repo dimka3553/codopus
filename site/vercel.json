@@ -29,7 +29,15 @@
     },
     {
       "source": "/app",
-      "destination": "/app/index.html"
+      "destination": "/index.html"
+    },
+    {
+      "source": "/app/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/plugin",
+      "destination": "/plugin.html"
     },
     {
       "source": "/app.sh",
