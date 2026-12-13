@@ -1,0 +1,1 @@
+- On codopus.ai, the numbers on the Tasks tab in the homepage's drawing of the app now sit in the middle of their circles, as they do in the app.
