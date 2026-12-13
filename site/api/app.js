@@ -15,7 +15,7 @@ const LIGHT = /^codopus-light-[a-z0-9]+-[a-z0-9]+\.json$/
 const BUILT = /^Codopus-(?:light-)?(\d+\.\d+\.\d+)-[A-Za-z0-9][A-Za-z0-9.-]*$/
 
 // Where a file of the app is: { to } for a big one, { from, type } for a small one, null for anything else
-export const placeOf = file => {
+const placeOf = file => {
   const built = BUILT.exec(file)
   if (built) return { to: `${RELEASES}/app-v${built[1]}/${file}` }
   const type = Object.hasOwn(SMALL, file) ? SMALL[file] : LIGHT.test(file) ? SMALL['version.json'] : undefined
