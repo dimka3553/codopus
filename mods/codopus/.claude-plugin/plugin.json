@@ -1,7 +1,7 @@
 {
   "name": "codopus",
   "displayName": "Codopus",
-  "version": "0.2.508",
+  "version": "0.2.509",
   "description": "Every chat starts background tasks for Claude to do, and a panel beside it shows how far each has got. Codopus saves your words, results and instructions for each topic, so chats stay small. macOS, Windows and Linux",
   "author": { "name": "dimka3553", "url": "https://github.com/dimka3553" },
   "homepage": "https://www.codopus.ai",

@@ -26,6 +26,18 @@
     {
       "source": "/leaderboard/:name/",
       "destination": "/api/person?name=:name"
+    },
+    {
+      "source": "/app",
+      "destination": "/app/index.html"
+    },
+    {
+      "source": "/app.sh",
+      "destination": "/api/app?file=app.sh"
+    },
+    {
+      "source": "/app/:file",
+      "destination": "/api/app?file=:file"
     }
   ],
   "redirects": [

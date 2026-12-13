@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.509 · 13 December 2026
+- codopus.ai/app is a new page for the Codopus app on a Mac: one line in Terminal installs it, and the page names the newest version and what each one brought.
+
 ## 0.2.508 · 11 December 2026
 - Searching your memory still finds everything when your memory folder is a link to where the Codopus app keeps it, in ~/.codopus/memory.
 
