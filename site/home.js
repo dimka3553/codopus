@@ -60,9 +60,47 @@
     else if (location.hash === '#new') $('#new').scrollIntoView()
   })()
 
+  // ---- The crew of the first screen: tasks finish and new ones start, so there is always work being done ----
+  const crew = $('#crew'), still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (crew) {
+    // the octopuses come up once; after that a hop or a hover must not bring them up again
+    setTimeout(() => crew.classList.add('is-up'), 1600)
+    const next = ['Dark mode for emails', 'Fix the flaky test', 'Clean up the old flags', 'Check the new release', 'Cut the bundle in half', 'Add export to CSV', 'Translate to German', 'Test the checkout', 'Update the docs']
+    const mates = $$('.mate', crew).filter(mate => mate.dataset.state !== 'asking')
+    let at = 0
+    for (const mate of mates) mate.since = at++
+    const say = (mate, state, word) => {
+      mate.dataset.state = state
+      $('.octo', mate).dataset.pose = state === 'done' ? 'happy' : 'working'
+      $('em', mate).textContent = word
+      mate.since = at++
+    }
+    const oldest = state => mates.filter(mate => mate.dataset.state === state && mate.offsetParent).sort((a, b) => a.since - b.since)[0]
+    let turn = 0
+    if (!still) setInterval(() => {
+      if (document.hidden) return
+      if (turn++ % 2 === 0) {
+        const mate = oldest('working')
+        if (!mate) return
+        say(mate, 'done', 'Done')
+        mate.classList.add('is-glad')
+        setTimeout(() => mate.classList.remove('is-glad'), 700)
+      } else {
+        const mate = oldest('done')
+        if (!mate) return
+        mate.classList.add('is-changing')
+        setTimeout(() => {
+          $('b', mate).textContent = next[turn % next.length]
+          say(mate, 'working', 'Working')
+          mate.classList.remove('is-changing')
+        }, 220)
+      }
+    }, 2200)
+  }
+
   // ---- The product view: its chat plays once when it comes into view, each line arriving in turn ----
   const demo = $('#demo')
-  if (demo && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (demo && 'IntersectionObserver' in window && !still) {
     const steps = [...new Set($$('[data-step]', demo).map(el => +el.dataset.step))].sort((a, b) => a - b)
     demo.classList.add('is-playing')
     const watch = new IntersectionObserver(([entry]) => {
