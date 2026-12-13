@@ -47,15 +47,24 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     if (!isFinite(s)) return ''
     return s < 60 ? s + 's ago' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : Math.floor(s / 86400) + 'd ago'
   }
-  // the same rule as the mod: the family and its version from the id, claude-opus-5-5 is Opus 5.5
+  // the same rule as the app: claude-opus-5-5 is Opus 5.5, gpt-5.5-codex GPT-5.5 Codex, gemini-3-pro Gemini 3 Pro; any other id as sent
+  const MAKERS = { gemini: 'Gemini', grok: 'Grok', deepseek: 'DeepSeek', kimi: 'Kimi', glm: 'GLM', qwen: 'Qwen', composer: 'Composer', muse: 'Muse', minimax: 'MiniMax', mistral: 'Mistral', devstral: 'Devstral', codestral: 'Codestral' }
+  const worded = rest => rest.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
   const modelName = id => {
-    const m = /(fable|opus|sonnet|haiku)(?:-(\d+)(?:[-.](\d{1,2}))?(?!\d))?/.exec(String(id).toLowerCase())
-    return m ? m[1][0].toUpperCase() + m[1].slice(1) + (m[2] ? ' ' + m[2] + (m[3] ? '.' + m[3] : '') : '') : String(id)
+    let low = String(id ?? '').trim().toLowerCase().split('/').pop() || ''
+    const turned = /^claude-(\d+)(?:[.-](\d{1,2}))?-(fable|mythos|opus|sonnet|haiku)(?![a-z])(.*)$/.exec(low)
+    if (turned) low = 'claude-' + turned[3] + '-' + turned[1] + (turned[2] ? '-' + turned[2] : '') + turned[4]
+    const gpt = /^gpt-(\d+(?:\.\d+)?[a-z]?)(?:-(.+))?$/.exec(low)
+    if (gpt) return 'GPT-' + gpt[1] + (gpt[2] ? ' ' + worded(gpt[2]) : '')
+    const other = /^([a-z]+)-(.+)$/.exec(low)
+    if (other && MAKERS[other[1]]) return MAKERS[other[1]] + ' ' + worded(other[2])
+    const m = /(fable|mythos|opus|sonnet|haiku)(?:-(\d+)(?:[-.](\d{1,2}))?(?!\d))?/.exec(low)
+    return m ? m[1][0].toUpperCase() + m[1].slice(1) + (m[2] ? ' ' + m[2] + (m[3] ? '.' + m[3] : '') : '') : String(id ?? '')
   }
 
   // ---- the timeline, as Stats draws it in Codopus: a row for each task and helper at work at once, each stretch in its model's colour, quiet
   // gaps over half an hour squeezed to a narrow break. It never names a task: the board is sent stretches and models only ----
-  const COLORS = [[/opus/, '#8A63F0'], [/sonnet/, '#2FA39A'], [/fable|mythos/, '#D0479A'], [/haiku/, '#7F8C9E']]
+  const COLORS = [[/opus/, '#8A63F0'], [/sonnet/, '#2FA39A'], [/fable|mythos/, '#D0479A'], [/haiku/, '#7F8C9E'], [/gpt|codex/, '#3E9E62'], [/gemini/, '#4C86E8'], [/grok/, '#D9822B']]
   const colorOf = id => (COLORS.find(([re]) => re.test(String(id))) || [0, '#9A9A9A'])[1]
   const MIN = 60000, BREAK = 30 * MIN
   const rangeFrom = (rg, now) => rg === 'today' ? new Date(new Date(now).setHours(0, 0, 0, 0)).getTime() : rg === 'd7' ? now - 7 * 864e5 : rg === 'd30' ? now - 30 * 864e5 : 0
@@ -123,7 +132,7 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
   const board = rows => {
     title.textContent = 'Leaderboard'
     lead.hidden = false
-    document.title = 'Codopus leaderboard: how long Claude tasks worked'
+    document.title = 'Codopus leaderboard: how long their AI tasks worked'
     if (!rows.length) return `<div class="lb-empty"><h2>Nobody has joined yet.</h2><p class="soft">Be the first: <a href="#join">here is how to join</a>.</p></div>`
     const total = rows[0].total || rows.length
     const head = (key, label) => key
@@ -138,7 +147,7 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     }).join('')
     return `<div class="lb-scroll"><table class="lb-table"><thead><tr><th>#</th><th>Username</th>${head('work', 'Time of work')}${head('clock', 'Time on the clock')}${head('efficiency', 'Efficiency')}<th>Favourite model</th>${head('tokens', 'Tokens')}${head('cost', 'API cost')}<th class="num">Tasks done</th></tr></thead><tbody>${body}</tbody></table></div>
 <p class="lb-count">${total === 1 ? '1 person' : count(total) + ' people'} on the board</p>
-<ul class="lb-notes note"><li>Time of work: how long Claude's tasks and their helpers worked, each added up, over all of a person's linked Macs and Claude accounts.</li><li>Efficiency: how much work got done for each hour on the clock.</li><li>Favourite model: the model that used the most tokens.</li><li>API cost: what the same use would cost at Anthropic's list prices.</li></ul>`
+<ul class="lb-notes note"><li>Time of work: how long a person's tasks and their helpers worked, on any model, each added up, over all of their linked Macs and accounts.</li><li>Efficiency: how much work got done for each hour on the clock.</li><li>Favourite model: the model that used the most tokens.</li><li>API cost: what the same use would cost at each model's list prices.</li></ul>`
   }
 
   const person = p => {
@@ -157,7 +166,7 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
       tile('Time on the clock', hours(s.clock)),
       tile('Efficiency', eff(s), 'How much work got done for each hour on the clock.'),
       tile('Favourite model', p.model && p.model[range] ? esc(modelName(p.model[range])) : '–', 'The model that used the most tokens.'),
-      tile('API cost', money(s.cost), 'What the same use would cost at Anthropic\'s list prices.'),
+      tile('API cost', money(s.cost), 'What the same use would cost at each model\'s list prices.'),
       tile('Tasks done', count(s.tasks)),
     ].join('')}</ul>`
     const back = `<p class="lb-back"><a href="${esc(boardLink())}">Back to the leaderboard</a></p>`
@@ -238,17 +247,17 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     const stats = (p, rg, full) => {
       const x = scale[rg] * (p.name === 'mira_k' && rg === 'today' ? 1.6 : 1), t = p.t * x
       const s = { work: p.w * H * x, clock: p.c * H * x, tokens: t, read: t * 0.91, write: t * 0.05, input: t * 0.01, output: t * 0.03, cost: t / 1e6 * 1.9, tasks: Math.round(p.k * x), messages: Math.round(p.k * x * 2.4) }
-      if (full) Object.assign(s, { models: [['claude-opus-5-5', t * 0.78, s.cost * 0.86], ['claude-sonnet-5-5', t * 0.2, s.cost * 0.12], ['claude-fable-5-2', t * 0.02, s.cost * 0.02]], todos: Math.round(s.tasks * 3.1), flows: Math.round(s.tasks * 0.08), most: 9, per_task: s.work / Math.max(1, s.tasks) })
+      if (full) Object.assign(s, { models: [['claude-opus-5-5', t * 0.6, s.cost * 0.7], ['gpt-5.5-codex', t * 0.18, s.cost * 0.14], ['claude-sonnet-5-5', t * 0.12, s.cost * 0.08], ['gemini-3-pro', t * 0.08, s.cost * 0.06], ['claude-fable-5-2', t * 0.02, s.cost * 0.02]], todos: Math.round(s.tasks * 3.1), flows: Math.round(s.tasks * 0.08), most: 9, per_task: s.work / Math.max(1, s.tasks) })
       return s
     }
     const fakeLine = () => {
       const base = Math.floor((now - 23 * 864e5) / 6e4) * 6e4, pieces = []
       for (let i = 0; i < 260; i++) { const a = Math.floor(i / 260 * 23 * 1440) + (i % 7) * 9; pieces.push([[a, 5 + (i * 37) % 70, i % 5 ? 0 : i % 2 ? 1 : 2]].concat(i % 3 ? [] : [[a + 90, 10 + i % 30, 0]])) }
-      return { base, models: ['claude-opus-5-5', 'claude-fable-5-2', 'claude-sonnet-5-5'], pieces }
+      return { base, models: ['claude-opus-5-5', 'gpt-5.5-codex', 'claude-sonnet-5-5'], pieces }
     }
     const key = { work: s => s.work, clock: s => s.clock, efficiency: s => s.clock ? s.work / s.clock : 0, tokens: s => s.tokens, cost: s => s.cost }
     const ranked = (rg, by) => people.map(p => ({ p, s: stats(p, rg) })).sort((a, b) => key[by](b.s) - key[by](a.s))
-    if (fn === 'lb_board') return Promise.resolve(ranked(args.p_range, args.p_sort).slice(0, 10).map(({ p, s }, i) => ({ rank: i + 1, name: p.name, is_public: p.pub, updated_at: p.at, total: people.length, model: i % 3 ? 'claude-opus-5-5' : 'claude-fable-5-2', f: s })))
+    if (fn === 'lb_board') return Promise.resolve(ranked(args.p_range, args.p_sort).slice(0, 10).map(({ p, s }, i) => ({ rank: i + 1, name: p.name, is_public: p.pub, updated_at: p.at, total: people.length, model: i % 3 ? 'claude-opus-5-5' : i % 2 ? 'gpt-5.5-codex' : 'claude-fable-5-2', f: s })))
     const p = people.find(p => p.name === args.p_name)
     if (!p) return Promise.resolve(null)
     const ranks = {}, st = {}
