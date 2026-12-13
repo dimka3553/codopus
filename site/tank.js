@@ -144,12 +144,12 @@
       const sway = SWAYS.test(d.id) && !/brain/.test(d.id)
       const dur = (3.8 + rnd() * 2.4).toFixed(2), delay = (-rnd() * 5).toFixed(2), angle = (big ? 0.7 : 1.4 + rnd() * 0.8).toFixed(2)
       const swayStyle = sway ? ` tk-sway" style="--d:${dur}s;--dl:${delay}s;--r:${angle}deg;transform-origin:${((x0 + x1) / 2 / fw * 100).toFixed(1)}% ${(y1 / fh * 100).toFixed(1)}%` : ''
-      add(`<div class="tk-thing" style="${box(lx, top, w, h)}"><div class="tk-thing-in${swayStyle}"><img src="${d.url}" alt="" decoding="async"></div></div>`, 10 + ground / 10)
+      add(`<div class="tk-thing" style="${box(lx, top, w, h)}"><div class="tk-thing-in${swayStyle}"><img src="${d.url}" alt="" decoding="async"></div></div>`, 10 + ground / 1000)
       if (d.cove && t.cove.eggs) {
         const eggs = Math.min(t.cove.eggs, 6), ew = 96 * DP * 0.42
         for (let e = 0; e < eggs; e++) {
           const ex = x + (e - (eggs - 1) / 2) * ew * 0.62, ey = ground + 6 + (e % 2) * 3
-          add(`<img class="tk-thing tk-egg" src="${ART}hybrids/egg-state-laid.svg" alt="" style="${box(ex - ew / 2, ey - ew * 0.9, ew, ew)};--dl:${(-e * 0.7).toFixed(1)}s">`, 10 + ey / 10)
+          add(`<img class="tk-thing tk-egg" src="${ART}hybrids/egg-state-laid.svg" alt="" style="${box(ex - ew / 2, ey - ew * 0.9, ew, ew)};--dl:${(-e * 0.7).toFixed(1)}s">`, 10 + ey / 1000)
         }
       }
       if (d.id === 'bubble-stone') out.stone = { x, top: top + y0 * DP + 6 * g.decor }
@@ -206,8 +206,6 @@
   const school = (stage, built, rnd, still) => {
     const { g } = built
     const [sx0, sy0, sx1, sy1] = g.swim
-    const els = [...stage.querySelectorAll('.tk-fish')]
-    const shadows = [...stage.querySelectorAll('.tk-fish-shadow')]
     const mid = (sy0 + sy1) / 2
     const inside = (fish, x, y) => {
       const { look } = fish
@@ -224,7 +222,7 @@
     // each fish its own depth to come back to, spread from the top of the water to the bottom
     const lanes = built.fish.map((_, n) => (n + 0.5) / built.fish.length).sort(() => rnd() - 0.5)
     const fish = built.fish.map((f, n) => {
-      const el = els[n], sh = shadows[n]
+      const el = stage.querySelector(`[data-fish="${n}"]`), sh = stage.querySelector(`[data-shadow="${n}"]`) // stacked by depth, so found by number
       const size = f.look.len
       const home = f.look.hungry ? 0.72 + rnd() * 0.2 : 0.08 + lanes[n] * 0.84
       const o = Object.assign(f, {
@@ -270,7 +268,6 @@
       }
     }
     const others = fish.concat(built.codo)
-    window.__fish = fish
     const step = (dt, time) => {
       for (const o of fish) {
         let dvx = 0, dvy = 0
