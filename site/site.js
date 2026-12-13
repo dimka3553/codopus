@@ -10,10 +10,10 @@
     if (still.matches) { svg.pauseAnimations(); svg.setCurrentTime(0) } else svg.unpauseAnimations()
   })
   settle(); still.addEventListener?.('change', settle)
+  // after a copy, the octopus by the install lines looks happy for a moment
   const cheer = spot => {
-    const happy = spot && $('.octo.happy', spot)
-    if (!happy) return
-    spot.classList.add('is-happy'); happy.setCurrentTime(0)
+    if (!spot) return
+    spot.classList.remove('is-happy'); void spot.offsetWidth; spot.classList.add('is-happy')
     clearTimeout(spot.timer)
     spot.timer = setTimeout(() => spot.classList.remove('is-happy'), 2500)
   }
