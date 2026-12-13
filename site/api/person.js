@@ -51,7 +51,7 @@ export default async function handler(req, res) {
   if (person || (ok && person === undefined)) {
     const who = person ? person.name : name
     const title = `${who} on the Codopus leaderboard`
-    let said = `${who}'s Codopus stats: how long their Claude tasks worked, and how many ran at once.`
+    let said = `${who}'s Codopus stats: how long their AI tasks worked, and how many ran at once.`
     if (person) {
       const f = person.stats?.d7 ?? {}
       const times = num(f.clock) > 0 ? `${(num(f.work) / num(f.clock)).toFixed(2)}×` : ''
