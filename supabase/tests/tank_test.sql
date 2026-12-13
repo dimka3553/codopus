@@ -5,11 +5,18 @@ set client_min_messages = warning;
 create schema t;
 create table t.passed(n int); insert into t.passed values (0);
 create table t.tok(name text primary key, token text);
+-- A check passed: counted, and every 25th says how far the run is (on stderr, as the rest is quiet)
+create function t.passed() returns void language plpgsql as $$
+declare n int;
+begin
+  update t.passed set n = t.passed.n + 1 returning t.passed.n into n;
+  if n % 25 = 0 then raise warning 'progress: % checks', n; end if;
+end $$;
 
 create function t.eq(label text, got anyelement, want anyelement) returns void language plpgsql as $$
 begin
   if got is distinct from want then raise exception 'FAIL %: got %, want %', label, got, want; end if;
-  update t.passed set n = n + 1;
+  perform t.passed();
 end $$;
 -- A statement that must be refused, with a message like `pattern`
 create function t.err(label text, q text, pattern text) returns void language plpgsql as $$
@@ -18,7 +25,7 @@ begin
     execute q;
   exception when others then
     if sqlerrm not ilike pattern then raise exception 'FAIL %: refused with "%", want %', label, sqlerrm, pattern; end if;
-    update t.passed set n = n + 1;
+    perform t.passed();
     return;
   end;
   raise exception 'FAIL %: not refused', label;
@@ -116,7 +123,8 @@ select t.eq('4 hours: the session counted 240 minutes', (select minutes from tan
 -- ---- 30 real minutes pay 40 ----
 select t.hatch('thirty', 0);
 select t.at('2026-12-01 09:00+00');
-select t.eq('30 minutes', t.task('thirty', 't30', '2026-12-01 09:00+00', 30) - 'catalogue' - 'server_now' - 'owned' - 'decorations' - 'wearing' - 'hatched_at' - 'level_xp' - 'next_xp' - 'eat_limit' - 'eat_left',
+select t.eq('30 minutes', t.task('thirty', 't30', '2026-12-01 09:00+00', 30) - 'catalogue' - 'server_now' - 'owned' - 'decorations' - 'wearing' - 'hatched_at' - 'level_xp' - 'next_xp' - 'eat_limit' - 'eat_left'
+  - array['tanks_owned', 'tank_cap', 'decor_slots', 'decor_owned', 'fish', 'fish_today', 'trader', 'cove', 'auto_fed', 'book', 'season', 'hatch_day', 'level_up_at', 'public'],
   '{"joined": true, "hatched": true, "tz": "UTC", "day": "2026-12-01", "pearls": 40, "xp": 0, "level": 1, "stage": "Hatchling", "head_start_level": 1, "ate_today": 0,
     "earned_today": 40, "tasks_today": 1, "day_cap": 1200, "tank": "small", "task": "t30", "paid": 40, "minutes": 30.0, "already": false, "tier": "full", "task_no": 1, "capped": false}'::jsonb);
 -- ---- 5. The same task marked done twice: the second pays nothing ----
@@ -238,7 +246,7 @@ select t.eq('five bought', (t.state('rich')->>'pearls')::int, 20000 - 1000 - 200
 select t.err('unaffordable', $$select public.tank_buy(t.k('rich'), 'wizard_hat')$$, 'not enough pearls: wizard_hat costs 45000, you have 2500');
 select t.err('earned, level not reached', $$select public.tank_buy(t.k('rich'), 'captains_hat')$$, 'captains_hat is earned at level 45');
 select t.err('not earnable yet', $$select public.tank_buy(t.k('rich'), 'medal')$$, 'medal cannot be earned yet');
-select t.err('not clothes', $$select public.tank_buy(t.k('rich'), 'starfish')$$, 'unknown item');
+select t.err('not sold here', $$select public.tank_buy(t.k('rich'), 'bug_bites')$$, 'unknown item');
 select t.err('a bad id', $$select public.tank_buy(t.k('rich'), 'Beanie; drop')$$, 'bad item id');
 select public.tank_wear(t.k('rich'), 'hat', 'beanie'), public.tank_wear(t.k('rich'), 'glasses', 'round_glasses'), public.tank_wear(t.k('rich'), 'neck', 'necktie'),
   public.tank_wear(t.k('rich'), 'held', 'coffee_mug');
@@ -271,7 +279,508 @@ select t.eq('leave', public.lb_leave(t.k('thirty')), true);
 select t.eq('left: no tank', (select count(*) from tank.players where name = 'thirty'), 0::bigint);
 select t.eq('left: no pearls', (select count(*) from tank.ledger where name = 'thirty'), 0::bigint);
 
+-- ======== Phases 2 to 4: fish, tanks, the cove, public tanks ========
+set timezone = 'UTC';
+-- Task pearls earned now, on the player's own day (as a paid task would); a fish that is grown already (bought days ago); a fish
+-- of a player's tank as his state shows it; some keys of an answer
+create function t.pay(who text, amount int) returns void language sql as $$
+  insert into tank.ledger(name, at, day, amount, what, ref) select name, tank.clock(), tank.today(tz), amount, 'task', 'test' from tank.players where name = who
+$$;
+create function t.grown(who text, sp text, gold boolean default false) returns bigint language sql as $$
+  insert into tank.fish(name, species, golden, born_at, day, fed_at, grown_s, grown_at)
+  select p.name, s.id, gold, tank.clock() - make_interval(days => s.days), tank.today(p.tz) - s.days, tank.clock() - make_interval(days => s.days), s.days * 86400, tank.clock()
+  from tank.players p, tank.species s where p.name = who and s.id = sp returning id
+$$;
+create function t.fish(who text, fid bigint) returns jsonb language sql as $$
+  select f from jsonb_array_elements(public.tank_state(t.k(who))->'fish') f where (f->>'id')::bigint = fid
+$$;
+create function t.pick(j jsonb, keys text[]) returns jsonb language sql as $$
+  select coalesce(jsonb_object_agg(k, j->k), '{}'::jsonb) from unnest(keys) k
+$$;
+create function t.id(j jsonb, key text) returns bigint language sql as $$ select (j->>key)::bigint $$;
+
+-- ---- What a hatched player has: the bowl and the small tank, the two starters standing in it, an empty book ----
+select t.at('2026-12-05 10:00+00');
+select t.hatch('angler', 0);
+select t.eq('new: tanks, slots and decorations', t.pick(t.state('angler'), array['tank', 'tanks_owned', 'tank_cap', 'decor_slots', 'decorations', 'decor_owned',
+  'fish', 'fish_today', 'trader', 'cove', 'auto_fed', 'season', 'hatch_day', 'public']),
+  '{"tank": "small", "tanks_owned": ["bowl", "small"], "tank_cap": 8, "decor_slots": 6, "decorations": ["starfish", "pebble_pile"],
+    "decor_owned": ["starfish", "pebble_pile"], "fish": [], "fish_today": [], "trader": {"sold_today": 0, "left_today": 3, "can_pay": 0}, "cove": null,
+    "auto_fed": [], "season": "winter", "hatch_day": true, "public": {"shown": false, "hidden": false, "may_show": false}}'::jsonb);
+select t.eq('new: an empty fish book of 38', t.state('angler')->'book', '{"seen": [], "total": 38, "pairs": {}}'::jsonb);
+select t.eq('catalogue: 13 shop fish, 25 secret, 7 tanks, 37 decorations, 2 coves, 4 fish foods',
+  array[jsonb_array_length(c->'fish'), jsonb_array_length(c->'secret'), jsonb_array_length(c->'tanks'), jsonb_array_length(c->'decor'), jsonb_array_length(c->'coves'),
+    jsonb_array_length(c->'fish_foods')], array[13, 25, 7, 37, 2, 4]) from (select t.state('angler')->'catalogue' as c) x;
+select t.eq('catalogue: byte_minnow', t.state('angler')#>'{catalogue,fish,0}',
+  '{"id": "byte_minnow", "rarity": "common", "price": 40, "days": 1, "food": "flakes_tub", "value": 49}'::jsonb);
+select t.eq('catalogue: a secret fish is worth its parents together', t.state('angler')#>'{catalogue,secret,24}',
+  '{"id": "zero_day_dragonfish", "rarity": "legendary", "value": 453200, "days": 21, "food": "deluxe_tin"}'::jsonb);
+select t.eq('catalogue: the bowl and the trench', array[t.state('angler')#>'{catalogue,tanks,0}', t.state('angler')#>'{catalogue,tanks,6}'],
+  array['{"id": "bowl", "price": 0, "cap": 4, "slots": 3}'::jsonb, '{"id": "trench", "price": 750000, "cap": 40, "slots": 16}'::jsonb]);
+select t.eq('catalogue: coves and fish food', t.pick(t.state('angler')->'catalogue', array['coves', 'fish_foods']),
+  '{"coves": [{"id": "cove_small", "price": 20000, "pairs": 1}, {"id": "cove_big", "price": 300000, "pairs": 3}],
+    "fish_foods": [{"id": "flakes_tub", "price": 2}, {"id": "pellets", "price": 25}, {"id": "shrimp_cube", "price": 150}, {"id": "deluxe_tin", "price": 1000}]}'::jsonb);
+
+-- ---- A fish bought, fed and sold pays a little more than it cost ----
+select t.pay('angler', 1000);
+create table t.ids(k text primary key, id bigint);
+insert into t.ids select 'minnow', t.id(public.tank_fish_buy(t.k('angler'), 'byte_minnow'), 'fish_id');
+select t.eq('bought: 40 pearls, in the book', t.pick(t.state('angler'), array['pearls', 'fish_today']) || jsonb_build_object('seen', t.state('angler')#>'{book,seen}'),
+  '{"pearls": 960, "fish_today": ["byte_minnow"], "seen": ["byte_minnow"]}'::jsonb);
+select t.eq('a new fish arrives fed', t.fish('angler', (select id from t.ids where k = 'minnow')) - 'id',
+  '{"species": "byte_minnow", "golden": false, "bred": false, "grown": false, "growth": 0, "hungry": false, "can_feed": false, "fed_at": "2026-12-05T10:00:00+00:00",
+    "grown_at": null, "value": 49, "pair_id": null}'::jsonb);
+select t.err('feeding refused when full (under 6 h)', format('select public.tank_fish_feed(t.k(%L), %s)', 'angler', (select id from t.ids where k = 'minnow')), 'fish % is full: it can eat again at%');
+select t.at('2026-12-05 22:00+00');
+select t.eq('12 h on: half grown, hungry', t.pick(t.fish('angler', (select id from t.ids where k = 'minnow')), array['growth', 'hungry', 'can_feed']),
+  '{"growth": 0.5, "hungry": true, "can_feed": true}'::jsonb);
+select t.eq('fed', t.pick(public.tank_fish_feed(t.k('angler'), (select id from t.ids where k = 'minnow')), array['fed', 'spent', 'pearls']),
+  jsonb_build_object('fed', jsonb_build_array((select id from t.ids where k = 'minnow')), 'spent', 2, 'pearls', 958));
+select t.at('2026-12-06 09:00+00');
+select t.eq('23 h of growth', (t.fish('angler', (select id from t.ids where k = 'minnow'))->>'growth')::numeric, round(23 / 24.0, 4));
+select t.at('2026-12-06 10:00+00');
+select t.eq('grown a day after it was bought', t.pick(t.fish('angler', (select id from t.ids where k = 'minnow')), array['grown', 'growth', 'hungry', 'can_feed', 'grown_at']),
+  '{"grown": true, "growth": 1, "hungry": false, "can_feed": false, "grown_at": "2026-12-06T10:00:00+00:00"}'::jsonb);
+select t.err('a grown fish needs no food', format('select public.tank_fish_feed(t.k(%L), %s)', 'angler', (select id from t.ids where k = 'minnow')), '%is grown: it needs no more food');
+select t.err('the trader pays half the day''s task pearls: none earned today', format('select public.tank_fish_sell(t.k(%L), %s)', 'angler', (select id from t.ids where k = 'minnow')),
+  'the trader can pay 0 more today%');
+select t.pay('angler', 1000);
+insert into t.ids select 'sale', t.id(public.tank_fish_sell(t.k('angler'), (select id from t.ids where k = 'minnow')), 'sold');
+select t.eq('a fish bought, fed and sold pays a little more than it cost (byte_minnow: 40 + food, trader pays 49)',
+  array[(select sum(-amount) from tank.ledger where name = 'angler' and what in ('item', 'fishfood')), (select amount from tank.ledger where name = 'angler' and what = 'trade')]::bigint[],
+  array[42, 49]::bigint[]);
+select t.eq('sold: gone from the tank, paid as trade, not as task pearls', t.pick(t.state('angler'), array['fish', 'pearls', 'earned_today', 'trader']),
+  '{"fish": [], "pearls": 2007, "earned_today": 1000, "trader": {"sold_today": 1, "left_today": 2, "can_pay": 451}}'::jsonb);
+select t.err('a sold fish is not sold again', format('select public.tank_fish_sell(t.k(%L), %s)', 'angler', (select id from t.ids where k = 'minnow')), 'no such fish');
+-- the answer of a sale
+select t.hatch('sale_answer', 0);
+select t.pay('sale_answer', 1000);
+select t.eq('a sale says what it paid', public.tank_fish_sell(t.k('sale_answer'), t.grown('sale_answer', 'byte_minnow')) - 'sold'
+  @> '{"species": "byte_minnow", "paid": 49, "pearls": 1049}', true);
+
+-- ---- Hungry only stops growth ----
+insert into t.ids select 'tetra', t.id(public.tank_fish_buy(t.k('angler'), 'pixel_tetra'), 'fish_id');
+select t.at('2026-12-07 10:00+00');
+select t.eq('hungry only stops growth: a day unfed', t.pick(t.fish('angler', (select id from t.ids where k = 'tetra')), array['growth', 'hungry', 'grown']),
+  '{"growth": 0.25, "hungry": true, "grown": false}'::jsonb);
+select t.at('2026-12-09 10:00+00');
+select t.eq('hungry only stops growth: three days unfed, nothing lost', t.pick(t.fish('angler', (select id from t.ids where k = 'tetra')), array['growth', 'hungry', 'grown']),
+  '{"growth": 0.25, "hungry": true, "grown": false}'::jsonb);
+select t.eq('feeding every fish that can eat', public.tank_fish_feed(t.k('angler'), null)->'fed', jsonb_build_array((select id from t.ids where k = 'tetra')));
+select t.at('2026-12-09 15:00+00');
+select t.eq('feeding all: none can eat yet', t.pick(public.tank_fish_feed(t.k('angler')), array['fed', 'spent']), '{"fed": [], "spent": 0}'::jsonb);
+select t.at('2026-12-09 16:00+00');
+select t.eq('fed again, it grows on', (t.fish('angler', (select id from t.ids where k = 'tetra'))->>'growth')::numeric, 0.375);
+select t.hatch('poor', 0);
+select t.pay('poor', 40);
+insert into t.ids select 'poor', t.id(public.tank_fish_buy(t.k('poor'), 'byte_minnow'), 'fish_id');
+select t.err('a fish on no pearls', $$select public.tank_fish_buy(t.k('poor'), 'pixel_tetra')$$, 'not enough pearls: pixel_tetra costs 150, you have 0');
+select t.at('2026-12-09 22:00+00');
+select t.err('feeding refused when pearls are short', $$select public.tank_fish_feed(t.k('poor'))$$, 'not enough pearls: the food costs 2, you have 0');
+select t.err('an unknown fish', $$select public.tank_fish_buy(t.k('poor'), 'goldfish')$$, 'unknown fish');
+select t.err('a secret fish is not sold', $$select public.tank_fish_buy(t.k('poor'), 'void_minnow')$$, 'unknown fish');
+select t.err('another''s fish', format('select public.tank_fish_feed(t.k(%L), %s)', 'poor', (select id from t.ids where k = 'tetra')), 'no such fish');
+
+-- ---- A full tank refuses another fish ----
+select t.at('2026-12-05 10:00+00');
+select t.hatch('bowlie', 0);
+select t.pay('bowlie', 10000);
+select t.eq('into the bowl', t.pick(public.tank_use(t.k('bowlie'), 'bowl'), array['tank', 'tank_cap', 'decor_slots', 'put_away']),
+  '{"tank": "bowl", "tank_cap": 4, "decor_slots": 3, "put_away": []}'::jsonb);
+select public.tank_fish_buy(t.k('bowlie'), 'byte_minnow'), public.tank_fish_buy(t.k('bowlie'), 'pixel_tetra'), public.tank_fish_buy(t.k('bowlie'), 'null_guppy'),
+  public.tank_fish_buy(t.k('bowlie'), 'lint_puffer');
+select t.err('a full tank refuses another fish (bowl with 4 fish)', $$select public.tank_fish_buy(t.k('bowlie'), 'cache_clownfish')$$, 'the tank is full: the bowl holds 4 fish');
+select t.eq('refused: nothing spent', (t.state('bowlie')->>'pearls')::int, 10000 - 40 - 150 - 400 - 900);
+-- decorations: placed while the tank has room, else put away; moving down puts away what does not fit
+select t.eq('a decoration bought is placed', public.tank_buy(t.k('bowlie'), 'tall_seaweed') @> '{"bought": true, "spent": 200, "placed": true, "decorations": ["starfish", "pebble_pile", "tall_seaweed"]}', true);
+select t.eq('no room: kept put away', public.tank_buy(t.k('bowlie'), 'sea_grass') @> '{"placed": false, "decorations": ["starfish", "pebble_pile", "tall_seaweed"]}', true);
+select t.err('placing past the slots', $$select public.tank_place(t.k('bowlie'), 'sea_grass', true)$$, 'the bowl has room for 3 decorations: put one away first');
+select t.err('placing what is not owned', $$select public.tank_place(t.k('bowlie'), 'anchor', true)$$, 'not owned: anchor');
+select t.eq('back to the small tank', public.tank_use(t.k('bowlie'), 'small')->>'tank', 'small');
+select t.eq('room for it there', public.tank_place(t.k('bowlie'), 'sea_grass', true)->'decorations', '["starfish", "pebble_pile", "tall_seaweed", "sea_grass"]'::jsonb);
+select t.eq('moving down puts away the extra', t.pick(public.tank_use(t.k('bowlie'), 'bowl'), array['put_away', 'decorations', 'decor_owned']),
+  '{"put_away": ["sea_grass"], "decorations": ["starfish", "pebble_pile", "tall_seaweed"], "decor_owned": ["starfish", "pebble_pile", "tall_seaweed", "sea_grass"]}'::jsonb);
+select t.eq('put away', public.tank_place(t.k('bowlie'), 'starfish', false)->'decorations', '["pebble_pile", "tall_seaweed"]'::jsonb);
+select t.err('a tank not owned', $$select public.tank_use(t.k('bowlie'), 'reef')$$, 'not owned: reef');
+select t.hatch('mover', 0);
+select t.pay('mover', 20000);
+select public.tank_fish_buy(t.k('mover'), x) from unnest(array['byte_minnow', 'pixel_tetra', 'null_guppy', 'lint_puffer', 'cache_clownfish']) x;
+select t.err('moving down refused when fish don''t fit', $$select public.tank_use(t.k('mover'), 'bowl')$$, 'your 5 fish do not fit: the bowl holds 4');
+select t.eq('buying a bigger tank moves into it', public.tank_buy(t.k('mover'), 'medium') @> '{"bought": true, "spent": 9000, "moved": true, "tank": "medium", "tank_cap": 12, "decor_slots": 8, "tanks_owned": ["bowl", "small", "medium"]}', true);
+
+-- ---- The trader's limits: 3 a day, and at most half that day's task pearls ----
+select t.at('2026-12-05 10:00+00');
+select t.hatch('seller', 0);
+select t.pay('seller', 1000);
+create table t.sold(n int, r jsonb);
+insert into t.sold select n, public.tank_fish_sell(t.k('seller'), t.grown('seller', 'byte_minnow')) from generate_series(1, 3) n;
+select t.eq('3 sold', t.state('seller')->'trader', '{"sold_today": 3, "left_today": 0, "can_pay": 0}'::jsonb);
+insert into t.ids select 'fourth', t.grown('seller', 'byte_minnow');
+select t.err('the trader''s limits: 3 a day', format('select public.tank_fish_sell(t.k(%L), %s)', 'seller', (select id from t.ids where k = 'fourth')),
+  'the trader buys 3 fish a day: he can pay 0 more today');
+select t.eq('refused: the fish is kept', (t.fish('seller', (select id from t.ids where k = 'fourth'))->>'grown')::boolean, true);
+select t.at('2026-12-06 10:00+00');
+select t.pay('seller', 300);
+select t.eq('a new day: he can pay half of 300', t.state('seller')->'trader', '{"sold_today": 0, "left_today": 3, "can_pay": 150}'::jsonb);
+select t.eq('sold for 49', (public.tank_fish_sell(t.k('seller'), (select id from t.ids where k = 'fourth'))->>'paid')::int, 49);
+select t.eq('sold for 49 again', (public.tank_fish_sell(t.k('seller'), t.grown('seller', 'byte_minnow'))->>'paid')::int, 49);
+insert into t.ids select 'tetra2', t.grown('seller', 'pixel_tetra');
+select t.err('the trader''s limits: at most half that day''s task pearls, refused with how much he can still pay',
+  format('select public.tank_fish_sell(t.k(%L), %s)', 'seller', (select id from t.ids where k = 'tetra2')), 'the trader can pay 52 more today (half the day''s task pearls), and fish % is worth 174');
+select t.eq('refused: kept, and nothing paid', t.pick(t.state('seller'), array['trader', 'earned_today']) || jsonb_build_object('kept', t.fish('seller', (select id from t.ids where k = 'tetra2')) is not null),
+  '{"trader": {"sold_today": 2, "left_today": 1, "can_pay": 52}, "earned_today": 300, "kept": true}'::jsonb);
+select t.eq('he never paid more than half a day''s task pearls', (select bool_and(paid <= task / 2) from (select day, sum(amount) filter (where what = 'trade') as paid,
+  sum(amount) filter (where what = 'task') as task from tank.ledger where name = 'seller' group by day) x), true);
+select t.err('the trader buys only grown fish', format('select public.tank_fish_sell(t.k(%L), %s)', 'seller', t.id(public.tank_fish_buy(t.k('seller'), 'byte_minnow'), 'fish_id')),
+  'the trader buys only grown fish');
+select t.eq('a golden fish is worth twice', (t.fish('seller', t.grown('seller', 'byte_minnow', true))->>'value')::int, 98);
+
+-- ---- The auto feeder feeds missed meals as if on time while pearls last ----
+select t.at('2026-12-10 00:00+00');
+select t.hatch('feeder', 0);
+select t.pay('feeder', 100000);
+select t.eq('the feeder bought and placed', public.tank_buy(t.k('feeder'), 'auto_feeder') @> '{"bought": true, "placed": true, "spent": 75000}', true);
+insert into t.ids select 'clown', t.id(public.tank_fish_buy(t.k('feeder'), 'cache_clownfish'), 'fish_id');
+select t.at('2026-12-13 01:00+00');
+-- tank_preview reads only: the hungry fish is not fed by it
+select public.tank_preview(t.k('feeder'), array['x']);
+select t.eq('a preview runs no lazy work', (select count(*) from tank.ledger where name = 'feeder' and what = 'fishfood'), 0::bigint);
+select t.eq('the auto feeder feeds missed meals as if on time', t.pick(t.state('feeder'), array['auto_fed', 'pearls']) || t.pick(t.fish('feeder', (select id from t.ids where k = 'clown')), array['growth', 'hungry', 'fed_at']),
+  jsonb_build_object('auto_fed', jsonb_build_array((select id from t.ids where k = 'clown')), 'pearls', 100000 - 75000 - 2500 - 6 * 25,
+    'growth', round(73 / 96.0, 4), 'hungry', false, 'fed_at', '2026-12-13T00:00:00+00:00'));
+select t.eq('once only', t.state('feeder')->'auto_fed', '[]'::jsonb);
+select t.eq('the feeder''s meals in the ledger', (select array_agg(amount order by id) from tank.ledger where name = 'feeder' and what = 'fishfood'), array[-150]);
+select t.at('2026-12-14 01:00+00');
+select t.eq('the auto feeder: grown when it would have been, fed on time', t.pick(t.fish('feeder', (select id from t.ids where k = 'clown')), array['grown', 'grown_at']),
+  '{"grown": true, "grown_at": "2026-12-14T00:00:00+00:00"}'::jsonb);
+select t.eq('the auto feeder: 7 meals in 4 days', (t.state('feeder')->>'pearls')::int, 100000 - 75000 - 2500 - 7 * 25);
+select t.at('2026-12-10 00:00+00');
+select t.hatch('feeder2', 0);
+select t.pay('feeder2', 75000 + 2500 + 50);
+select public.tank_buy(t.k('feeder2'), 'auto_feeder');
+insert into t.ids select 'clown2', t.id(public.tank_fish_buy(t.k('feeder2'), 'cache_clownfish'), 'fish_id');
+select t.at('2026-12-13 01:00+00');
+select t.eq('the auto feeder: while pearls last', t.pick(t.state('feeder2'), array['pearls']) || t.pick(t.fish('feeder2', (select id from t.ids where k = 'clown2')), array['growth', 'hungry']),
+  jsonb_build_object('pearls', 0, 'growth', 0.375, 'hungry', true));
+select public.tank_place(t.k('feeder2'), 'auto_feeder', false);
+select t.pay('feeder2', 1000);
+select t.at('2026-12-14 01:00+00');
+select t.eq('the auto feeder put away feeds nothing', t.pick(t.state('feeder2'), array['pearls', 'auto_fed']), '{"pearls": 1000, "auto_fed": []}'::jsonb);
+
+-- ---- The cove: pairing ----
+select t.at('2027-01-01 10:00+00');
+select t.hatch('breeder', 0);
+select t.pay('breeder', 2000000);
+insert into t.ids select 'b1', t.grown('breeder', 'null_guppy');
+insert into t.ids select 'b2', t.grown('breeder', 'lint_puffer');
+insert into t.ids select 'b3', t.grown('breeder', 'byte_minnow');
+insert into t.ids select 'b4', t.grown('breeder', 'lint_puffer');
+select t.err('no cove', format('select public.tank_pair(t.k(%L), %s, %s)', 'breeder', (select id from t.ids where k = 'b1'), (select id from t.ids where k = 'b2')), 'no breeding cove: buy one first');
+select t.eq('the small cove', public.tank_buy(t.k('breeder'), 'cove_small')->'cove', '{"size": "small", "pairs": [], "eggs": []}'::jsonb);
+select t.err('a fish with itself', format('select public.tank_pair(t.k(%L), %s, %s)', 'breeder', (select id from t.ids where k = 'b1'), (select id from t.ids where k = 'b1')), 'pair two different fish');
+select t.err('a young fish', format('select public.tank_pair(t.k(%L), %s, %s)', 'breeder', (select id from t.ids where k = 'b1'),
+  t.id(public.tank_fish_buy(t.k('breeder'), 'byte_minnow'), 'fish_id')), 'fish % is not grown: only grown fish pair');
+insert into t.ids select 'p1', t.id(public.tank_pair(t.k('breeder'), (select id from t.ids where k = 'b3'), (select id from t.ids where k = 'b2')), 'pair_id');
+select t.eq('paired', t.state('breeder')#>'{cove,pairs}', jsonb_build_array(jsonb_build_object('id', (select id from t.ids where k = 'p1'), 'a', (select id from t.ids where k = 'b3'),
+  'b', (select id from t.ids where k = 'b2'), 'resting', false)));
+select t.eq('a paired fish says its pair', (t.fish('breeder', (select id from t.ids where k = 'b3'))->>'pair_id')::bigint, (select id from t.ids where k = 'p1'));
+select t.err('already paired', format('select public.tank_pair(t.k(%L), %s, %s)', 'breeder', (select id from t.ids where k = 'b2'), (select id from t.ids where k = 'b4')), 'fish % is already paired');
+select t.err('the small cove holds 1 pair', format('select public.tank_pair(t.k(%L), %s, %s)', 'breeder', (select id from t.ids where k = 'b1'), (select id from t.ids where k = 'b4')), 'the cove holds 1 pair: unpair one first');
+select t.pay('breeder', 0 + 1000);
+select t.err('the trader does not buy from the cove', format('select public.tank_fish_sell(t.k(%L), %s)', 'breeder', (select id from t.ids where k = 'b3')), 'fish % is in the breeding cove: unpair it first');
+select t.eq('the big cove', public.tank_buy(t.k('breeder'), 'cove_big')#>'{cove,size}', '"big"'::jsonb);
+select t.eq('the small one is not sold again', public.tank_buy(t.k('breeder'), 'cove_small') @> '{"bought": false, "already": true}', true);
+
+-- ---- The server's clock alone decides when ----
+create table t.egg(made timestamptz, at timestamptz);
+insert into t.egg select made_at, next_egg_at from tank.pairs where id = (select id from t.ids where k = 'p1');
+select t.eq('the egg time is drawn 12 h to 7 days on', (select at between made + interval '12 hours' and made + interval '7 days' from t.egg), true);
+select t.at((select at - interval '1 second' from t.egg));
+create table t.answers(r jsonb);
+insert into t.answers select t.state('breeder') from generate_series(1, 3);
+insert into t.answers select public.tank_pair(t.k('breeder'), (select id from t.ids where k = 'b1'), (select id from t.ids where k = 'b4'));
+select t.eq('no egg before tank.clock() passes the hidden egg time', (select bool_and(jsonb_array_length(r#>'{cove,eggs}') = 0) from t.answers), true);
+select t.eq('the egg time is never in any answer', (select bool_or(strpos(r::text, to_jsonb(at)#>>'{}') > 0 or strpos(r::text, 'next_egg') > 0) from t.answers, t.egg), false);
+select t.eq('no function takes a time from the app', (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace, unnest(p.proargtypes::oid[]) a
+  where n.nspname = 'public' and p.proname like 'tank\_%' and a in ('timestamptz'::regtype, 'timestamp'::regtype, 'date'::regtype, 'interval'::regtype)), 0::bigint);
+select t.at((select at + interval '1 second' from t.egg));
+select t.eq('moving the clock is the only way it comes: laid at the egg time', (select jsonb_agg(e - 'id') from jsonb_array_elements(t.state('breeder')#>'{cove,eggs}') e
+  where (e->>'pair_id')::bigint = (select id from t.ids where k = 'p1')),
+  (select jsonb_build_array(jsonb_build_object('pair_id', (select id from t.ids where k = 'p1'), 'rarity', 'common', 'golden', false, 'laid_at', at, 'ready_at', at + interval '12 hours',
+    'ready', false)) from t.egg));
+insert into t.ids select 'e1', (select id from tank.eggs where pair_id = (select id from t.ids where k = 'p1'));
+select t.eq('the pair rests', (select r->>'resting' from jsonb_array_elements(t.state('breeder')#>'{cove,pairs}') r where (r->>'id')::bigint = (select id from t.ids where k = 'p1')), 'true');
+select t.err('an egg can''t be opened before ready', format('select public.tank_egg_open(t.k(%L), %s)', 'breeder', (select id from t.ids where k = 'e1')), 'the egg is not ready: it opens at%');
+select t.at((select at + interval '12 hours' from t.egg));
+create table t.opened(r jsonb);
+insert into t.opened select public.tank_egg_open(t.k('breeder'), (select id from t.ids where k = 'e1'));
+select t.eq('a non-secret pair hatches one of its parents'' species', (select r->>'species' in ('byte_minnow', 'lint_puffer') and (r->>'discovered')::boolean = (r->>'species' = 'lint_puffer') from t.opened), true);
+select t.eq('the child is young, fed, bred', (select t.pick(f, array['bred', 'grown', 'growth', 'hungry', 'fed_at']) from t.opened, jsonb_array_elements(r->'fish') f where f->>'id' = r->>'fish_id'),
+  (select jsonb_build_object('bred', true, 'grown', false, 'growth', 0, 'hungry', false, 'fed_at', at + interval '12 hours') from t.egg));
+select t.eq('opened once', (select count(*) from jsonb_array_elements(t.state('breeder')#>'{cove,eggs}') e where (e->>'id')::bigint = (select id from t.ids where k = 'e1')), 0::bigint);
+select t.eq('its next egg: after the rest, 12 h to 7 days on', (select next_egg_at between at + interval '36 hours' and at + interval '8 days' from tank.pairs, t.egg where id = (select id from t.ids where k = 'p1')), true);
+-- unpairing drops the unlaid egg time; a laid egg stays
+select t.at((select next_egg_at from tank.pairs where id = (select id from t.ids where k = 'p1')));
+select t.state('breeder');
+select public.tank_unpair(t.k('breeder'), (select id from t.ids where k = 'p1'));
+select t.eq('unpaired: the laid egg stays', (select count(*) from jsonb_array_elements(t.state('breeder')#>'{cove,eggs}') e where (e->>'pair_id')::bigint = (select id from t.ids where k = 'p1')), 1::bigint);
+select t.eq('unpaired: no more egg times', (select next_egg_at is null and ended_at is not null from tank.pairs where id = (select id from t.ids where k = 'p1')), true);
+select t.err('unpair twice', format('select public.tank_unpair(t.k(%L), %s)', 'breeder', (select id from t.ids where k = 'p1')), 'no such pair');
+-- opening needs room in the tank: refused when full, and the egg waits
+select t.at('2027-01-01 10:00+00');
+select t.hatch('nest', 0);
+select t.pay('nest', 30000);
+select public.tank_buy(t.k('nest'), 'cove_small'), public.tank_use(t.k('nest'), 'bowl');
+insert into t.ids select 'n1', t.grown('nest', 'pixel_tetra');
+insert into t.ids select 'n2', t.grown('nest', 'null_guppy');
+select t.grown('nest', 'byte_minnow'), t.grown('nest', 'byte_minnow');
+select public.tank_pair(t.k('nest'), (select id from t.ids where k = 'n1'), (select id from t.ids where k = 'n2'));
+select t.at('2027-01-09 10:00+00');
+insert into t.ids select 'ne', t.id(t.state('nest')#>'{cove,eggs,0}', 'id');
+select t.err('a full tank: the egg waits', format('select public.tank_egg_open(t.k(%L), %s)', 'nest', (select id from t.ids where k = 'ne')), 'the tank is full: the bowl holds 4 fish, and the egg waits');
+select public.tank_use(t.k('nest'), 'small');
+select t.eq('room: it opens', (public.tank_egg_open(t.k('nest'), (select id from t.ids where k = 'ne'))->>'species') in ('pixel_tetra', 'null_guppy'), true);
+
+-- ---- Each of the 25 secret pairs hatches its own fish ----
+select t.at('2027-02-01 10:00+00');
+select t.hatch('secrets', 0);
+select t.pay('secrets', 20000);
+select public.tank_buy(t.k('secrets'), 'cove_small');
+do $$ declare r record; fa bigint; fb bigint; pid bigint; e jsonb; o jsonb; begin
+  for r in select id, a, b, rarity from tank.species where a is not null order by ord loop
+    fa := t.grown('secrets', r.a);
+    fb := t.grown('secrets', r.b);
+    pid := (public.tank_pair(t.k('secrets'), fa, fb)->>'pair_id')::bigint;
+    perform t.at(tank.clock() + interval '7 days 1 second');
+    select x into e from jsonb_array_elements(public.tank_state(t.k('secrets'))#>'{cove,eggs}') x where (x->>'pair_id')::bigint = pid;
+    perform t.eq('secret pair ' || r.id || ': the egg shows its rarity, not its fish', jsonb_build_object('rarity', e->'rarity', 'golden', e->'golden', 'species', e ? 'species'),
+      jsonb_build_object('rarity', r.rarity, 'golden', false, 'species', false));
+    perform t.at(tank.clock() + interval '12 hours');
+    o := public.tank_egg_open(t.k('secrets'), (e->>'id')::bigint);
+    perform t.eq('secret pair ' || r.a || ' + ' || r.b || ' hatches its own fish', t.pick(o, array['species', 'golden', 'discovered']),
+      jsonb_build_object('species', r.id, 'golden', false, 'discovered', true));
+    perform public.tank_unpair(t.k('secrets'), pid);
+    update tank.fish set sold_at = tank.clock() where id in (fa, fb, (o->>'fish_id')::bigint);
+  end loop;
+end $$;
+select t.eq('the book: 25 secret fish, each with its pair', (select jsonb_build_array(jsonb_array_length(b->'seen'), (select count(*) from jsonb_object_keys(b->'pairs')), b#>'{pairs,zero_day_dragonfish}')
+  from (select t.state('secrets')->'book' as b) x), '[25, 25, ["hotfix_lionfish", "firewall_arowana"]]'::jsonb);
+
+-- ---- The fish book fills and the medal is then claimed free ----
+select t.pay('secrets', 900000);
+do $$ declare sp text; fid bigint; begin
+  for sp in select id from tank.species where price is not null and id <> 'legacy_coelacanth' order by ord loop
+    perform t.at(tank.clock() + interval '1 minute');
+    fid := (public.tank_fish_buy(t.k('secrets'), sp)->>'fish_id')::bigint;
+    update tank.fish set sold_at = tank.clock() where id = fid;
+  end loop;
+end $$;
+select t.err('37 of 38: no medal yet', $$select public.tank_buy(t.k('secrets'), 'medal')$$, 'medal cannot be earned yet');
+select t.eq('the last fish fills the book', public.tank_fish_buy(t.k('secrets'), 'legacy_coelacanth') @> '{"discovered": true, "book": {"total": 38}}', true);
+select t.eq('the fish book fills and the medal is then claimed free', t.pick(public.tank_buy(t.k('secrets'), 'medal'), array['bought', 'spent', 'pearls'])
+  || jsonb_build_object('seen', jsonb_array_length(t.state('secrets')#>'{book,seen}'), 'owned', t.state('secrets')->'owned' ? 'medal'),
+  jsonb_build_object('bought', true, 'spent', 0, 'pearls', (select sum(amount) from tank.ledger where name = 'secrets'), 'seen', 38, 'owned', true));
+select t.eq('a fish bought again is not new to the book', public.tank_fish_buy(t.k('angler'), 'pixel_tetra') @> '{"discovered": false}', true);
+
+-- ---- Golden happens about 1 in 100 and never on a secret fish ----
+select t.at('2028-01-01 10:00+00');
+select t.hatch('golden', 0);
+select t.pay('golden', 20000);
+select public.tank_buy(t.k('golden'), 'cove_small');
+insert into t.ids select 'g', t.id(public.tank_pair(t.k('golden'), t.grown('golden', 'byte_minnow'), t.grown('golden', 'lint_puffer')), 'pair_id');
+select setseed(0.25);
+create table t.eggs(species text, golden boolean, shown boolean);
+do $$ declare e jsonb; o jsonb; begin
+  for i in 1..2000 loop
+    perform t.at((select next_egg_at from tank.pairs where id = (select id from t.ids where k = 'g')));
+    e := public.tank_state(t.k('golden'))#>'{cove,eggs,0}';
+    perform t.at(tank.clock() + interval '12 hours');
+    o := public.tank_egg_open(t.k('golden'), (e->>'id')::bigint);
+    insert into t.eggs values (o->>'species', (o->>'golden')::boolean, (e->>'golden')::boolean);
+    update tank.fish set sold_at = tank.clock() where id = (o->>'fish_id')::bigint;
+  end loop;
+end $$;
+select t.eq('golden happens about 1 in 100 (2,000 eggs)', (select count(*) filter (where golden) between 10 and 35 from t.eggs), true);
+select t.eq('the egg shows it golden before it opens', (select bool_and(golden = shown) from t.eggs), true);
+select t.eq('a non-secret pair hatches one of its parents'' species, half and half', (select count(*) filter (where species = 'byte_minnow') between 900 and 1100
+  and bool_and(species in ('byte_minnow', 'lint_puffer')) from t.eggs), true);
+select t.eq('golden about 1 in 100 (20,000 children drawn)', (select count(*) filter (where (tank.child('byte_minnow', 'lint_puffer')).golden) between 160 and 240
+  from generate_series(1, 20000)), true);
+select t.eq('golden never on a secret fish (5,000 secret eggs drawn)', (select count(*) filter (where c.golden) || ' ' || count(*) filter (where c.kid = 'microkernel_minnow')
+  from generate_series(1, 5000), lateral tank.child('kernel_koi', 'byte_minnow') c), '0 5000');
+-- a golden egg opens a golden fish, worth twice
+select t.at((select next_egg_at from tank.pairs where id = (select id from t.ids where k = 'g')));
+select t.state('golden');
+update tank.eggs set golden = true where name = 'golden' and opened_at is null;
+select t.eq('a golden egg shows golden', (t.state('golden')#>'{cove,eggs,0,golden}')::boolean, true);
+select t.at(tank.clock() + interval '12 hours');
+select t.eq('a golden fish, worth twice', (select t.pick(f, array['golden', 'value']) from jsonb_array_elements(o->'fish') f where f->>'id' = o->>'fish_id')
+  || jsonb_build_object('golden', o->'golden'), jsonb_build_object('golden', true, 'value', 2 * tank.value(o->>'species', false)))
+  from (select public.tank_egg_open(t.k('golden'), (select id from tank.eggs where name = 'golden' and opened_at is null)) as o) x;
+
+-- ---- The daily shop: a species once a day, again the next day in his time zone ----
+select t.at('2026-12-10 12:00+00');
+select t.hatch('nyc', 0, 'America/New_York');
+select t.pay('nyc', 1000);
+select public.tank_fish_buy(t.k('nyc'), 'byte_minnow');
+select t.at('2026-12-11 03:00+00');
+select t.err('the daily shop: a species once a day (22:00 in New York)', $$select public.tank_fish_buy(t.k('nyc'), 'byte_minnow')$$, 'sold out today: the shop has one byte_minnow a day, back tomorrow');
+select t.eq('another species is still there', public.tank_fish_buy(t.k('nyc'), 'pixel_tetra')->'fish_today', '["byte_minnow", "pixel_tetra"]'::jsonb);
+select t.at('2026-12-11 05:30+00');
+select t.eq('the daily shop: again the next day in his time zone', public.tank_fish_buy(t.k('nyc'), 'byte_minnow')->'fish_today', '["byte_minnow"]'::jsonb);
+
+-- ---- Seasons: pumpkin_coral only Sep-Nov, winter_coral only Dec-Feb, hatch_day_cake free only on his hatch day ----
+select t.at('2026-03-15 12:00+00');
+select t.hatch('seasons', 0);
+select t.pay('seasons', 100000);
+select t.at('2026-11-30 16:00+00');
+select t.hatch('kyoto', 0, 'Asia/Tokyo');
+create function t.on_sale(who text) returns jsonb language sql as $$
+  select jsonb_object_agg(d->>'id', d->'on_sale_now') from jsonb_array_elements(public.tank_state(t.k(who))#>'{catalogue,decor}') d
+  where d->>'season' is not null
+$$;
+select t.eq('seasons by his own clock: still autumn in UTC', t.on_sale('seasons'), '{"pumpkin_coral": true, "winter_coral": false, "hatch_day_cake": false}'::jsonb);
+select t.eq('seasons by his own clock: winter in Tokyo', t.on_sale('kyoto') || jsonb_build_object('season', t.state('kyoto')->'season'),
+  '{"pumpkin_coral": false, "winter_coral": true, "hatch_day_cake": true, "season": "winter"}'::jsonb);
+select t.at('2026-12-14 12:00+00');
+select t.err('seasons: pumpkin_coral only Sep-Nov', $$select public.tank_buy(t.k('seasons'), 'pumpkin_coral')$$, 'pumpkin_coral is sold only in autumn (September to November)');
+select t.eq('seasons: winter_coral in December', public.tank_buy(t.k('seasons'), 'winter_coral') @> '{"bought": true, "spent": 10000, "season": "winter"}', true);
+select t.err('seasons: hatch_day_cake only on his hatch day', $$select public.tank_buy(t.k('seasons'), 'hatch_day_cake')$$, 'hatch_day_cake is sold only on his hatch day');
+select t.at('2027-03-14 23:59+00');
+select t.eq('the day before his hatch day', (t.state('seasons')->>'hatch_day')::boolean, false);
+select t.at('2027-03-15 08:00+00');
+select t.eq('seasons: hatch_day_cake free on his hatch day', t.pick(public.tank_buy(t.k('seasons'), 'hatch_day_cake'), array['bought', 'spent', 'pearls', 'hatch_day', 'season']),
+  '{"bought": true, "spent": 0, "pearls": 90000, "hatch_day": true, "season": "spring"}'::jsonb);
+select t.at('2027-06-01 08:00+00');
+select t.eq('summer', t.state('seasons')->>'season', 'summer');
+select t.at('2027-09-01 08:00+00');
+select t.eq('seasons: pumpkin_coral in September', public.tank_buy(t.k('seasons'), 'pumpkin_coral') @> '{"bought": true, "spent": 10000, "season": "autumn"}', true);
+select t.eq('owned ones stay forever', t.state('seasons')->'decor_owned', '["starfish", "pebble_pile", "pumpkin_coral", "winter_coral", "hatch_day_cake"]'::jsonb);
+select t.at('2027-12-01 08:00+00');
+select t.hatch('late', 0);
+select t.pay('late', 20000);
+select t.err('seasons: pumpkin_coral not in December', $$select public.tank_buy(t.k('late'), 'pumpkin_coral')$$, 'pumpkin_coral is sold only in autumn%');
+select t.at('2028-03-01 08:00+00');
+select t.err('seasons: winter_coral not in March', $$select public.tank_buy(t.k('late'), 'winter_coral')$$, 'winter_coral is sold only in winter (December to February)');
+
+-- ---- He levelled up: when ----
+select t.eq('level_up_at: the last meal that raised his level', (t.state('busy')->>'level_up_at')::timestamptz, '2026-12-02 12:00+00'::timestamptz);
+
+-- ---- tank_preview: what Mark as done would pay now, always what tank_done then pays, changing nothing ----
+select t.at('2026-12-21 09:00+00');
+select t.hatch('previewer', 0);
+create function t.preview_then_done(who text, task text) returns int[] language sql as $$
+  select array[(public.tank_preview(t.k(who), array[task])->>task)::int, (public.tank_done(t.k(who), task)->>'paid')::int]
+$$;
+create function t.tables() returns text language sql as $$
+  select md5(string_agg(x, '|' order by x)) from (select s::text as x from tank.sessions s union all select l::text from tank.ledger l union all select f::text from tank.fish f
+    union all select p::text from tank.players p union all select o::text from tank.owned o union all select e::text from tank.eggs e union all select r::text from tank.pairs r) z
+$$;
+select public.tank_task_start(t.k('previewer'), 'p1', 'work');
+do $$ begin for i in 1..30 loop perform t.at('2026-12-21 09:00+00'::timestamptz + make_interval(mins => i)); perform public.tank_tick(t.k('previewer'), 'p1', i, i); end loop; end $$;
+select public.tank_task_start(t.k('previewer'), 'tiny', 'work');
+create table t.before(h text);
+insert into t.before select t.tables();
+select t.eq('a preview of several', public.tank_preview(t.k('previewer'), array['p1', 'tiny', 'nothing']), '{"p1": 40, "tiny": 0, "nothing": 0}'::jsonb);
+select t.eq('a preview changes nothing', t.tables(), (select h from t.before));
+select t.eq('preview = done: the first task', t.preview_then_done('previewer', 'p1'), array[40, 40]);
+select t.eq('preview of a task done: 0', public.tank_preview(t.k('previewer'), array['p1']), '{"p1": 0}'::jsonb);
+select t.many('previewer', 'm', 7, '2026-12-21 10:00+00', 2);
+select public.tank_task_start(t.k('previewer'), 'p9', 'work');
+do $$ begin for i in 1..30 loop perform t.at('2026-12-21 11:00+00'::timestamptz + make_interval(mins => i)); perform public.tank_tick(t.k('previewer'), 'p9', i, i); end loop; end $$;
+select t.eq('preview = done at the tier boundary (the 9th: half)', t.preview_then_done('previewer', 'p9'), array[20, 20]);
+select t.pay('previewer', 1200 - 40 - 7 * 12 - 20 - 10);
+select public.tank_task_start(t.k('previewer'), 'p10', 'work');
+do $$ begin for i in 1..30 loop perform t.at('2026-12-21 12:00+00'::timestamptz + make_interval(mins => i)); perform public.tank_tick(t.k('previewer'), 'p10', i, i); end loop; end $$;
+select t.eq('preview = done at the day cap (10 left)', t.preview_then_done('previewer', 'p10'), array[10, 10]);
+select t.eq('preview = done for a task worth nothing yet', t.preview_then_done('previewer', 'tiny'), array[0, 0]);
+select public.tank_task_start(t.k('previewer'), 'p11', 'work');
+do $$ begin for i in 1..30 loop perform t.at('2026-12-21 13:00+00'::timestamptz + make_interval(mins => i)); perform public.tank_tick(t.k('previewer'), 'p11', i, i); end loop; end $$;
+select t.eq('preview = done past the cap', t.preview_then_done('previewer', 'p11'), array[0, 0]);
+select t.err('a preview of too many', $$select public.tank_preview(t.k('previewer'), array_fill('x'::text, array[65]))$$, 'too many tasks: at most 64');
+select t.err('a preview on an unknown token', $$select public.tank_preview('nope', array['x'])$$, 'not joined%');
+
+-- ---- Public tanks: private until shown, only allowed names while the game is not open ----
+select t.at('2026-12-20 12:00+00');
+select t.hatch('dima', 0);
+select t.hatch('eve', 0);
+select t.eq('a tank stays private until shown', jsonb_build_array(public.tank_public('dima'), public.tank_public_list()), '[null, []]'::jsonb);
+select t.eq('may show: the allowed name only', jsonb_build_array(t.state('dima')->'public', t.state('eve')->'public'),
+  '[{"shown": false, "hidden": false, "may_show": true}, {"shown": false, "hidden": false, "may_show": false}]'::jsonb);
+select t.err('only allowed names may show while the game is not open', $$select public.tank_show(t.k('eve'), true)$$, 'tanks cannot be shown yet: the game is not open to everyone');
+select t.eq('shown', public.tank_show(t.k('dima'), true)->'public', '{"shown": true, "hidden": false, "may_show": true}'::jsonb);
+select t.eq('in the public list', public.tank_public_list(), '[{"name": "dima", "level": 1, "stage": "Hatchling", "tank": "small"}]'::jsonb);
+select t.pay('dima', 1000);
+select public.tank_fish_buy(t.k('dima'), 'byte_minnow');
+select t.eq('a visitor sees the tank, nothing of pearls, tasks or the ledger', public.tank_public('dima'),
+  '{"name": "dima", "level": 1, "stage": "Hatchling", "tank": "small", "night": false, "wearing": {"hat": null, "glasses": null, "neck": null, "held": null, "effect": null},
+    "decorations": ["starfish", "pebble_pile"], "fish": [{"species": "byte_minnow", "golden": false, "grown": false, "growth": 0, "hungry": false}], "cove": null,
+    "hatch_day": true}'::jsonb);
+create table t.night(h text, n boolean);
+do $$ declare h text; begin foreach h in array array['06:59', '07:00', '19:59', '20:00'] loop
+  perform t.at(('2026-12-20 ' || h || '+00')::timestamptz);
+  insert into t.night values (h, (public.tank_public('dima')->>'night')::boolean);
+end loop; end $$;
+select t.eq('night by his clock: 20:00 to 07:00', (select array_agg(n order by h) from t.night), array[true, false, false, true]);
+select t.at('2026-12-20 12:00+00');
+select t.pay('dima', 20000);
+select public.tank_buy(t.k('dima'), 'cove_small');
+select t.eq('a public cove counts pairs and eggs', public.tank_public('dima')->'cove', '{"size": "small", "pairs": 0, "eggs": 0}'::jsonb);
+update tank.settings set open_to_all = true;
+select t.eq('a game open to all lets anyone show', public.tank_show(t.k('eve'), true)->'public', '{"shown": true, "hidden": false, "may_show": true}'::jsonb);
+update tank.settings set open_to_all = false;
+select t.eq('closed again: shown only for the allowed', public.tank_public_list()->0->>'name' || ' ' || jsonb_array_length(public.tank_public_list()) || ' ' || coalesce(public.tank_public('eve')::text, 'null'), 'dima 1 null');
+select public.tank_show(t.k('eve'), false);
+select t.eq('off takes it off', (select public.tank_public('dima') from (select public.tank_show(t.k('dima'), false)) x), null::jsonb);
+select public.tank_show(t.k('dima'), true);
+-- unusual earning hides it until tank.look: the day cap on 5 of the last 7 days
+insert into tank.ledger(name, at, day, amount, what, ref) select 'dima', d + interval '12 hours', d, 1200, 'task', 'test' from generate_series('2026-12-16'::date, '2026-12-19', '1 day') d;
+select t.task('dima', 'cap4', '2026-12-20 13:00+00', 3);
+select t.eq('the cap on 4 of the last 7 days: still shown', jsonb_array_length(public.tank_public_list()), 1);
+insert into tank.ledger(name, at, day, amount, what, ref) values ('dima', '2026-12-13 12:00+00', '2026-12-13', 1200, 'task', 'test');
+select t.task('dima', 'cap5a', '2026-12-20 13:10+00', 3);
+select t.eq('the cap 7 days ago is outside the last 7', jsonb_array_length(public.tank_public_list()), 1);
+insert into tank.ledger(name, at, day, amount, what, ref) values ('dima', '2026-12-15 12:00+00', '2026-12-15', 1200, 'task', 'test');
+select t.task('dima', 'cap5', '2026-12-20 13:20+00', 3);
+select t.eq('unusual earning hides it until tank.look', jsonb_build_array(public.tank_public('dima'), public.tank_public_list(), t.state('dima')->'public'),
+  '[null, [], {"shown": true, "hidden": true, "may_show": true}]'::jsonb);
+select t.eq('hidden: why', (select hidden_reason from tank.players where name = 'dima'), 'the day cap reached on 5 of the last 7 days');
+select t.eq('tank.look shows it again', tank.look('dima') @> '{"hidden": false}', true);
+select t.eq('looked: public again', public.tank_public('dima')->>'name', 'dima');
+select t.task('dima', 'after', '2026-12-20 14:00+00', 3);
+select t.eq('only patterns after the look hide it again', (t.state('dima')#>>'{public,hidden}')::boolean, false);
+-- more than 40 paid tasks in a day (after the look)
+do $$ begin for i in 1..39 loop perform t.task('dima', 'small' || i, '2026-12-20 15:00+00'::timestamptz + make_interval(mins => i * 4), 3); end loop; end $$;
+select t.eq('40 paid tasks after the look: shown', (t.state('dima')#>>'{public,hidden}')::boolean, false);
+select t.task('dima', 'small40', '2026-12-20 18:00+00', 3);
+select t.eq('more than 40 paid tasks in a day hides it', (select hidden::text || ' ' || hidden_reason from tank.players where name = 'dima'), 'true more than 40 paid tasks in a day');
+-- more than 20 paid hours in a day
+select t.many('eve', 'h', 8, '2026-12-20 13:00+00', 160);
+select t.eq('more than 20 paid hours in a day hides it', (select hidden::text || ' ' || hidden_reason from tank.players where name = 'eve'), 'true more than 20 paid hours in a day');
+
+-- ---- A visitor can look but change nothing ----
+create table t.counts(h text);
+insert into t.counts select t.tables();
+select t.err('no token, no change: ' || x, format('select public.%s', x), 'not joined%') from unnest(array[
+  'tank_task_start(''nope'', ''x'')', 'tank_tick(''nope'', ''x'', 1, 1)', 'tank_done(''nope'', ''x'')', 'tank_feed(''nope'', ''bug_bites'')', 'tank_buy(''nope'', ''beanie'')',
+  'tank_wear(''nope'', ''hat'', null)', 'tank_hatch(''nope'', ''UTC'')', 'tank_fish_buy(''nope'', ''byte_minnow'')', 'tank_fish_feed(''nope'', null)', 'tank_fish_sell(''nope'', 1)',
+  'tank_use(''nope'', ''bowl'')', 'tank_place(''nope'', ''starfish'', true)', 'tank_pair(''nope'', 1, 2)', 'tank_unpair(''nope'', 1)', 'tank_egg_open(''nope'', 1)',
+  'tank_show(''nope'', true)', 'tank_preview(''nope'', array[''x''])']) x;
+select t.eq('bad tokens changed nothing', t.tables(), (select h from t.counts));
+select t.eq('every public tank_* function is granted to anon (20)', (select count(*) filter (where has_function_privilege('anon', p.oid, 'execute')) || ' of ' || count(*)
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'tank\_%'), '20 of 20');
+select t.eq('no anon-granted function changes state without a token: all but the two public reads take the token first, and those only read',
+  (select jsonb_agg(p.proname order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'tank\_%'
+    and has_function_privilege('anon', p.oid, 'execute') and coalesce(p.proargnames[1], '') <> 'p_token'),
+  (select jsonb_agg(p.proname order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'tank\_%'
+    and p.provolatile = 's' and p.proname in ('tank_public', 'tank_public_list')));
+select t.eq('no public function takes a name but the public read', (select jsonb_agg(p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.proname like 'tank\_%' and 'p_name' = any(p.proargnames)), '["tank_public"]'::jsonb);
+select t.eq('tank.look is not callable by anon', array[has_function_privilege('anon', 'tank.look(text)', 'execute'), has_function_privilege('authenticated', 'tank.look(text)', 'execute'),
+  has_function_privilege('anon', 'public.tank_public(text)', 'execute'), has_function_privilege('anon', 'public.tank_public_list()', 'execute')], array[false, false, true, true]);
+
 -- ---- The API's roles reach only the functions ----
+select tank.look('dima');
 grant usage on schema t to anon;
 grant select, update on t.passed to anon;
 grant select on t.tok to anon;
@@ -280,6 +789,8 @@ select t.err('anon reads the ledger', $$select * from tank.ledger$$, 'permission
 select t.err('anon reads the players', $$select * from tank.players$$, 'permission denied for schema tank');
 select t.err('anon calls an inner function', $$select tank.pearls('rich')$$, 'permission denied for schema tank');
 select t.eq('anon calls tank_state', (public.tank_state(t.k('rich'))->>'pearls')::int, 2500);
+select t.eq('anon reads a public tank', public.tank_public('dima')->>'name', 'dima');
+select t.err('anon calls tank.look', $$select tank.look('dima')$$, 'permission denied%');
 reset role;
 
 \o

@@ -427,8 +427,8 @@ $$;
 -- A fish as the app sees it (full) or a visitor (not): growth is the seconds grown by its meals and those since its last meal, at
 -- most 12 h, over its days; grown at 1 (needs no more food). Hungry 12 h after its last meal (it only stops growing); it can eat
 -- again 6 h after
-create or replace function tank.fish_view(f tank.fish, full boolean) returns jsonb language sql stable set search_path = '' as $$
-  select case when full then jsonb_build_object('id', f.id, 'species', f.species, 'golden', f.golden, 'bred', f.bred, 'grown', g.grown,
+create or replace function tank.fish_view(f tank.fish, p_full boolean) returns jsonb language sql stable set search_path = '' as $$
+  select case when p_full then jsonb_build_object('id', f.id, 'species', f.species, 'golden', f.golden, 'bred', f.bred, 'grown', g.grown,
       'growth', case when g.grown then 1 else round((f.grown_s + g.since) / g.total, 4) end, 'hungry', not g.grown and g.since >= 43200,
       'can_feed', not g.grown and g.since >= 21600, 'fed_at', f.fed_at, 'grown_at', f.grown_at, 'value', tank.value(f.species, f.golden),
       'pair_id', (select id from tank.pairs where ended_at is null and f.id in (a, b)))
@@ -855,11 +855,11 @@ begin
     select coalesce(array_agg(id order by id), '{}') into ids from tank.fish
     where name = p.name and sold_at is null and grown_at is null and fed_at + interval '6 hours' <= t_now;
   end if;
-  select coalesce(sum(i.price), 0) into cost from tank.fish f join tank.species s on s.id = f.species join tank.items i on i.id = s.food where f.id = any(ids);
+  select coalesce(sum(i.price), 0) into cost from tank.fish x join tank.species s on s.id = x.species join tank.items i on i.id = s.food where x.id = any(ids);
   has := tank.pearls(p.name);
   if has < cost then raise exception 'not enough pearls: the food costs %, you have %', cost, has using errcode = '42501'; end if;
-  for r in select f.id, i.id as food, i.price from tank.fish f join tank.species s on s.id = f.species join tank.items i on i.id = s.food
-      where f.id = any(ids) order by f.id loop
+  for r in select x.id, i.id as food, i.price from tank.fish x join tank.species s on s.id = x.species join tank.items i on i.id = s.food
+      where x.id = any(ids) order by x.id loop
     update tank.fish set grown_s = grown_s + greatest(0, least(extract(epoch from t_now - fed_at), 43200)), fed_at = t_now where id = r.id;
     insert into tank.ledger(name, at, day, amount, what, ref) values (p.name, t_now, d, -r.price, 'fishfood', r.food || ':' || r.id);
   end loop;
