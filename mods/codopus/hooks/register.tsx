@@ -4592,6 +4592,7 @@ const { id } = await read($, me)
 await loadStats($, scope, dir, id, await statsHint($), await nowOf($))
 }
 const BOARD_SITE = 'https://codopus.ai/leaderboard'
+const GONE = 'You’re no longer on the leaderboard. Choose a username to join again.'
 const BOARD_API = 'https://wezffxcyofkyhoowwjwi.supabase.co/rest/v1/rpc'
 const BOARD_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
 const BOARD_EVERY = 3 * 60_000
@@ -4686,7 +4687,7 @@ const linkCode = ($: EngineInterface) =>
 boardAct($, 'Making a code to link another account…', async () => {
 const r = await boardCall($, 'lb_link_code', { p_token: boardNow.file.token ?? '' })
 if (!r.ok) return UNREACHED
-if (typeof r.body !== 'string') return (await boardSave($, {}), await $.fs.write(boardSentPath(), '{}').catch(() => undefined), 'You’re no longer on the leaderboard. Choose a username to join again.')
+if (typeof r.body !== 'string') return (await boardOff($), GONE)
 const made = r.body
 boardNow.code = { text: made, at: await nowOf($) }
 $.clock.after(LINK_FOR, () => void (boardNow.code.text === made && ((boardNow.code = { text: '', at: 0 }), drawAgain($))))
@@ -4715,13 +4716,13 @@ boardAct($, boardNow.file.isLinked ? 'Unlinking this account…' : 'Taking you o
 const { name, isLinked } = boardNow.file
 const r = await boardCall($, 'lb_leave', { p_token: boardNow.file.token ?? '' })
 if (!r.ok) return 'Couldn’t reach the leaderboard, so you’re still on it. Press Leave again in a minute.'
-await boardSave($, {})
-await $.fs.write(boardSentPath(), '{}').catch(() => undefined)
+await boardOff($)
 boardNow.code = { text: '', at: 0 }
 return isLinked ? `✓ This account is no longer linked to ${name}. Its work is gone from the board; your other accounts stay on it.` : '✓ You left the leaderboard. Your figures are gone from it.'
 })
 const timelineShown = (file: BoardFile) => Boolean(file.isTimelinePublic ?? file.isPublic)
 const boardSentPath = () => `${dir}/leaderboard-sent.json`
+const boardOff = async ($: EngineInterface) => (await boardSave($, {}), await $.fs.write(boardSentPath(), '{}').catch(() => undefined))
 const pushBoard = async ($: EngineInterface, isPublic: boolean, isTimelinePublic: boolean) => {
 const file = boardNow.file
 const figures = await boardFigures($, isTimelinePublic)
@@ -4738,7 +4739,7 @@ return r.ok ? r.body : undefined
 }
 const first = await send(sent.rev && sent.stats ? sent.stats : undefined)
 const said = first === 'full' ? await send(undefined) : first
-if (said === 'gone') return (await boardSave($, {}), await $.fs.write(boardSentPath(), '{}').catch(() => undefined), 'gone' as const)
+if (said === 'gone') return (await boardOff($), 'gone' as const)
 if (said !== 'ok' && said !== 'ok private' && said !== 'same') return 'failed' as const
 await boardSave($, { ...file, isPublic, isTimelinePublic: file.isLinked && said !== 'same' ? said === 'ok' : isTimelinePublic, sentAt: await nowOf($) })
 return 'sent' as const
@@ -4747,12 +4748,13 @@ const publicBoard = ($: EngineInterface, what: 'stats' | 'timeline', isPublic: b
 boardAct($, `Making your ${what} ${isPublic ? 'public' : 'private'}…`, async () => {
 const file = boardNow.file
 const r = await pushBoard($, what === 'stats' ? isPublic : Boolean(file.isPublic), what === 'timeline' ? isPublic : timelineShown(file))
-return r === 'gone' ? 'You’re no longer on the leaderboard. Choose a username to join again.' : r === 'failed' ? UNREACHED : `✓ Your ${what} ${what === 'stats' ? 'are' : 'is'} ${isPublic ? 'public' : 'private'}.`
+return r === 'gone' ? GONE : r === 'failed' ? UNREACHED : `✓ Your ${what} ${what === 'stats' ? 'are' : 'is'} ${isPublic ? 'public' : 'private'}.`
 })
 const sendBoard = async ($: EngineInterface) => {
 const file = await boardLoad($)
 const now = await nowOf($)
-if (!file.token || boardNow.isBusy || now - (file.sentAt ?? 0) < BOARD_EVERY * (isOnBattery ? 2 : 1)) return
+const app = parsed<BoardFile>(await readOr($, `${dir}/leaderboard-app.json`), {})
+if (!file.token || boardNow.isBusy || now - (file.sentAt ?? 0) < BOARD_EVERY * (isOnBattery ? 2 : 1) || (app.token === file.token && now - (app.sentAt ?? 0) < 9e5)) return
 await boardSave($, { ...file, sentAt: now })
 await boardInTurn($, () => (boardNow.file.token ? pushBoard($, Boolean(boardNow.file.isPublic), timelineShown(boardNow.file)) : Promise.resolve('gone' as const)))
 }
