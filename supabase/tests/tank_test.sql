@@ -18,6 +18,10 @@ begin
   if got is distinct from want then raise exception 'FAIL %: got %, want %', label, got, want; end if;
   perform t.passed();
 end $$;
+-- An answer that holds these keys with these values (says what it got for them when it does not)
+create function t.has(label text, got jsonb, want jsonb) returns void language sql as $$
+  select t.eq(label, (select jsonb_object_agg(k, coalesce(got -> k, 'null')) from jsonb_object_keys(want) k), want)
+$$;
 -- A statement that must be refused, with a message like `pattern`
 create function t.err(label text, q text, pattern text) returns void language plpgsql as $$
 begin
@@ -126,16 +130,18 @@ select t.at('2026-12-01 09:00+00');
 select t.eq('30 minutes', t.task('thirty', 't30', '2026-12-01 09:00+00', 30) - 'catalogue' - 'server_now' - 'owned' - 'decorations' - 'wearing' - 'hatched_at' - 'level_xp' - 'next_xp' - 'eat_limit' - 'eat_left'
   - array['tanks_owned', 'tank_cap', 'decor_slots', 'decor_owned', 'fish', 'fish_today', 'trader', 'cove', 'auto_fed', 'book', 'season', 'hatch_day', 'level_up_at', 'public'],
   '{"joined": true, "hatched": true, "tz": "UTC", "day": "2026-12-01", "pearls": 40, "xp": 0, "level": 1, "stage": "Hatchling", "head_start_level": 1, "ate_today": 0,
-    "earned_today": 40, "tasks_today": 1, "day_cap": 1200, "tank": "small", "task": "t30", "paid": 40, "minutes": 30.0, "already": false, "tier": "full", "task_no": 1, "capped": false}'::jsonb);
+    "earned_today": 40, "tasks_today": 1, "day_cap": 1200, "tank": "small", "task": "t30", "paid": 40, "minutes": 30.0, "already": false, "tier": "full", "task_no": 1, "capped": false,
+    "helper_minutes": 0.0, "helpers_paid": 0, "reason": null}'::jsonb);
 -- ---- 5. The same task marked done twice: the second pays nothing ----
 select t.eq('done twice: paid', (public.tank_done(t.k('thirty'), 't30')->>'paid')::int, 0);
 select t.eq('done twice: already', (public.tank_done(t.k('thirty'), 't30')->>'already')::boolean, true);
 select t.eq('done twice: one ledger row', (select count(*) from tank.ledger where name = 'thirty' and ref = 't30'), 1::bigint);
-select t.eq('a tick after done', public.tank_tick(t.k('thirty'), 't30', 99, 99)->>'why', 'done');
+select t.at('2026-12-01 09:40+00');
+select t.eq('a tick after done works again, its clock starting now', public.tank_tick(t.k('thirty'), 't30', 99, 999)->>'why', 'ahead of the clock');
 select t.eq('a tick for an unknown task', (public.tank_tick(t.k('thirty'), 'nothing', 5, 5)->>'paid')::numeric, 0::numeric);
 select t.err('done for an unknown task', $$select public.tank_done(t.k('thirty'), 'nothing')$$, 'unknown task%');
 -- A waiting task (counts not rising) adds nothing
-select t.eq('waiting 20 minutes', (t.task('thirty', 'wait', '2026-12-01 10:00+00', 20, 60, false)->>'paid')::int, 0);
+select t.eq('waiting 20 minutes pays the least, 1', (t.task('thirty', 'wait', '2026-12-01 10:00+00', 20, 60, false)->>'paid')::int, 1);
 -- 10 minutes working, 10 waiting, 10 working: 20 paid minutes
 select t.at('2026-12-01 11:00+00');
 select public.tank_task_start(t.k('thirty'), 'mixed', 'work');
@@ -162,11 +168,11 @@ select t.eq('start again keeps its minutes', (select minutes from tank.sessions 
 -- ---- 2. 30 tasks in a day: under 2 minutes pays nothing, then the tiers and the day's 1,200 ----
 select t.hatch('busy', 0);
 do $$ begin for i in 1..5 loop perform t.task('busy', 'tiny' || i, '2026-12-01 08:00+00'::timestamptz + make_interval(mins => i * 5), 1); end loop; end $$;
-select t.eq('under 2 minutes pays nothing', (select sum(paid) from tank.sessions where name = 'busy'), 0::bigint);
-select t.eq('and does not count', (t.state('busy')->>'tasks_today')::int, 0);
+select t.eq('under 2 minutes pays the least, 1', (select sum(paid) from tank.sessions where name = 'busy'), 5::bigint);
+select t.eq('and takes no place in the tiers', (t.state('busy')->>'tasks_today')::int, 0);
 select t.eq('tasks 1-8 in full', t.many('busy', 'big', 8, '2026-12-01 10:00+00', 120), '[130, 130, 130, 130, 130, 130, 130, 130]'::jsonb);
 select t.eq('tasks 9-16 at half', t.many('busy', 'mid', 8, '2026-12-01 13:00+00', 2), '[6, 6, 6, 6, 6, 6, 6, 6]'::jsonb);
-select t.eq('tasks 17+ at a quarter, to the day''s 1,200', t.many('busy', 'q', 2, '2026-12-01 14:00+00', 230), '[60, 52]'::jsonb);
+select t.eq('tasks 17+ at a quarter, to the day''s 1,200', t.many('busy', 'q', 2, '2026-12-01 14:00+00', 230), '[60, 47]'::jsonb);
 select t.eq('past 1,200 nothing', t.many('busy', 'z', 7, '2026-12-01 18:30+00', 2), '[0, 0, 0, 0, 0, 0, 0]'::jsonb);
 select t.eq('30 tasks', (select count(*) from tank.sessions where name = 'busy'), 30::bigint);
 select t.eq('earned today', (t.state('busy')->>'earned_today')::int, 1200);
@@ -178,7 +184,7 @@ select t.eq('next day pays in full', t.task('busy', 'morning', '2026-12-02 09:00
 
 -- ---- 3. Nine tasks at once: only 8 are paid each minute ----
 select t.hatch('nine', 0);
-select t.eq('nine at once', t.many('nine', 'n', 9, '2026-12-01 09:00+00', 10), '[20, 20, 20, 20, 20, 20, 20, 20, 0]'::jsonb);
+select t.eq('nine at once', t.many('nine', 'n', 9, '2026-12-01 09:00+00', 10), '[20, 20, 20, 20, 20, 20, 20, 20, 1]'::jsonb);
 select t.eq('the ninth got no minutes', (select minutes from tank.sessions where name = 'nine' and task = 'n9'), 0.0);
 
 -- ---- 4. The clock: ticks faster than every 50 s pay nothing extra, and no client claims time ----
@@ -198,10 +204,15 @@ do $$ begin for i in 1..12 loop
   perform public.tank_tick(t.k('fast'), 'gate', i, i);
 end loop; end $$;
 select t.eq('ticks every 10 s after a wait', (select minutes from tank.sessions where name = 'fast' and task = 'gate'), 3.0);
--- Helpers add half a minute each, but never past the minutes since the task began
-select t.eq('a waiting task with one helper at work', (t.task('fast', 'helped', '2026-12-01 11:00+00', 10, 60, false, 1)->>'minutes')::numeric, 5.0);
-select t.eq('eight helpers on top of its own', (t.task('fast', 'crowd', '2026-12-01 12:00+00', 10, 60, true, 8)->>'minutes')::numeric, 10.0);
-select t.eq('helpers far past the clock', (t.task('fast', 'crowd2', '2026-12-01 13:00+00', 3, 60, false, 1000)->>'minutes')::numeric, 3.0);
+-- Helpers add half a helper minute each (up to 8 a tick), apart from its own minutes: as they work side by side, past its own clock
+select t.has('a waiting task with one helper at work', t.task('fast', 'helped', '2026-12-01 11:00+00', 10, 60, false, 1), '{"minutes": 0, "helper_minutes": 5.0, "paid": 15, "helpers_paid": 5}');
+select t.has('eight helpers beside its own: 10 minutes and 40 helper minutes pay 20 + 40', t.task('fast', 'crowd', '2026-12-01 12:00+00', 10, 60, true, 8), '{"minutes": 10.0, "helper_minutes": 40.0, "paid": 60, "helpers_paid": 40, "tier": "full"}');
+select t.has('a thousand helpers count as 8', t.task('fast', 'crowd2', '2026-12-01 13:00+00', 3, 60, false, 1000), '{"minutes": 0, "helper_minutes": 12.0}');
+select t.eq('helpers too wait 50 s between ticks', (select helper_minutes from tank.sessions where name = 'fast' and task = 'f'), 0::numeric);
+-- Its own part and its helpers' each at most 240: a task pays at most 480
+select t.hatch('caps', 0);
+select t.has('5 hours with 8 helpers: 240 + 240', t.task('caps', 'huge', '2026-12-01 09:00+00', 300, 60, true, 8), '{"paid": 480, "helpers_paid": 240, "minutes": 300.0, "helper_minutes": 1200.0}');
+select t.eq('helpers alone: 10 and their 240', (t.task('caps', 'crew', '2026-12-01 15:00+00', 600, 60, false, 8)->>'paid')::int, 250);
 -- A player's day is in their own time zone: 23:52 in Tokyo is still the first; 00:02 is the next day's first task
 select t.hatch('tokyo', 0, 'Asia/Tokyo');
 select t.eq('Tokyo: 8 in full', t.many('tokyo', 'tk', 8, '2026-12-01 14:00+00', 2), '[12, 12, 12, 12, 12, 12, 12, 12]'::jsonb);
@@ -498,6 +509,8 @@ select t.eq('the egg time is drawn 12 h to 7 days on', (select at between made +
 select t.at((select at - interval '1 second' from t.egg));
 create table t.answers(r jsonb);
 insert into t.answers select t.state('breeder') from generate_series(1, 3);
+-- (seeded: the egg's one-in-100 golden roll must not come up here by chance)
+select setseed(0.5);
 insert into t.answers select public.tank_pair(t.k('breeder'), (select id from t.ids where k = 'b1'), (select id from t.ids where k = 'b4'));
 select t.eq('no egg before tank.clock() passes the hidden egg time', (select bool_and(jsonb_array_length(r#>'{cove,eggs}') = 0) from t.answers), true);
 select t.eq('the egg time is never in any answer', (select bool_or(strpos(r::text, to_jsonb(at)#>>'{}') > 0 or strpos(r::text, 'next_egg') > 0) from t.answers, t.egg), false);
@@ -681,7 +694,7 @@ do $$ begin for i in 1..30 loop perform t.at('2026-12-21 09:00+00'::timestamptz 
 select public.tank_task_start(t.k('previewer'), 'tiny', 'work');
 create table t.before(h text);
 insert into t.before select t.tables();
-select t.eq('a preview of several', public.tank_preview(t.k('previewer'), array['p1', 'tiny', 'nothing']), '{"p1": 40, "tiny": 0, "nothing": 0}'::jsonb);
+select t.eq('a preview of several', public.tank_preview(t.k('previewer'), array['p1', 'tiny', 'nothing']), '{"p1": 40, "tiny": 1, "nothing": 1}'::jsonb);
 select t.eq('a preview changes nothing', t.tables(), (select h from t.before));
 select t.eq('preview = done: the first task', t.preview_then_done('previewer', 'p1'), array[40, 40]);
 select t.eq('preview of a task done: 0', public.tank_preview(t.k('previewer'), array['p1']), '{"p1": 0}'::jsonb);
@@ -693,12 +706,92 @@ select t.pay('previewer', 1200 - 40 - 7 * 12 - 20 - 10);
 select public.tank_task_start(t.k('previewer'), 'p10', 'work');
 do $$ begin for i in 1..30 loop perform t.at('2026-12-21 12:00+00'::timestamptz + make_interval(mins => i)); perform public.tank_tick(t.k('previewer'), 'p10', i, i); end loop; end $$;
 select t.eq('preview = done at the day cap (10 left)', t.preview_then_done('previewer', 'p10'), array[10, 10]);
-select t.eq('preview = done for a task worth nothing yet', t.preview_then_done('previewer', 'tiny'), array[0, 0]);
+select t.eq('preview = done for a task worth nothing yet, past the day''s 1,200', t.preview_then_done('previewer', 'tiny'), array[0, 0]);
 select public.tank_task_start(t.k('previewer'), 'p11', 'work');
 do $$ begin for i in 1..30 loop perform t.at('2026-12-21 13:00+00'::timestamptz + make_interval(mins => i)); perform public.tank_tick(t.k('previewer'), 'p11', i, i); end loop; end $$;
 select t.eq('preview = done past the cap', t.preview_then_done('previewer', 'p11'), array[0, 0]);
 select t.err('a preview of too many', $$select public.tank_preview(t.k('previewer'), array_fill('x'::text, array[65]))$$, 'too many tasks: at most 64');
 select t.err('a preview on an unknown token', $$select public.tank_preview('nope', array['x'])$$, 'not joined%');
+
+-- ---- Delegated tasks: their work counts for the task that delegated them, once, when it is marked done ----
+-- Ticks for some tasks each minute, their counts rising (from the clock, so they always go up)
+create function t.work(who text, tasks text[], start timestamptz, mins int, helpers int default 0) returns void language plpgsql as $$
+declare c int;
+begin
+  for i in 1..mins loop
+    perform t.at(start + make_interval(mins => i));
+    c := extract(epoch from tank.clock())::int;
+    for j in 1..cardinality(tasks) loop perform public.tank_tick(t.k(who), tasks[j], c, c, helpers); end loop;
+  end loop;
+end $$;
+select t.at('2026-12-22 09:00+00');
+select t.hatch('boss', 0);
+select public.tank_task_start(t.k('boss'), x, 'work') from unnest(array['main', 'kid1', 'kid2', 'kid3']) x;
+select t.work('boss', array['main', 'kid1'], '2026-12-22 09:00+00', 30);
+select t.work('boss', array['kid2'], '2026-12-22 09:00+00', 30, 2);
+-- main: 30 minutes (40); its helpers: (kid1's 30 + kid2's 30 and 30 helper minutes) / 2 = 45; kid3 did nothing; nope is no task
+select t.eq('a preview with delegated tasks', public.tank_preview(t.k('boss'), array['main', 'kid1'], '{"main": ["kid1", "kid2", "kid3", "nope", "main"]}'), '{"main": 85, "kid1": 40}'::jsonb);
+select t.eq('a preview without them, as before', public.tank_preview(t.k('boss'), array['main']), '{"main": 40}'::jsonb);
+select t.eq('preview = done with delegated tasks', array[(public.tank_preview(t.k('boss'), array['main'], '{"main": ["kid1", "kid2", "kid3", "nope", "main"]}')->>'main')::int,
+  (public.tank_done(t.k('boss'), 'main', array['kid1', 'kid2', 'kid3', 'nope', 'main'])->>'paid')::int], array[85, 85]);
+select t.eq('the answer says what the helpers paid', (select jsonb_build_object('h', helper_minutes, 'p', paid) from tank.sessions where name = 'boss' and task = 'main'), '{"h": 45.0, "p": 85}'::jsonb);
+select t.eq('delegated tasks are marked done with it, paying nothing', (select jsonb_agg(jsonb_build_array(task, done_at is not null, paid, counted) order by task) from tank.sessions
+  where name = 'boss' and task like 'kid%'), '[["kid1", true, 0, false], ["kid2", true, 0, false], ["kid3", true, 0, false]]'::jsonb);
+select t.eq('and take no place in the day''s tiers', (t.state('boss')->>'tasks_today')::int, 1);
+select t.eq('one ledger row: the task''s', (select count(*) from tank.ledger where name = 'boss'), 1::bigint);
+select t.has('a delegated task marked done on its own pays nothing again', public.tank_done(t.k('boss'), 'kid2'), '{"paid": 0, "already": true}');
+select t.has('the task again with them: paid once only', public.tank_done(t.k('boss'), 'main', array['kid1', 'kid2']), '{"paid": 0, "already": true}');
+-- A delegated task that works on after the press adds only its new work, the next time the task is marked done
+select t.work('boss', array['kid1'], '2026-12-22 10:00+00', 6);
+select t.has('its new work only: (6 - 1 at its clock''s start) / 2 = 2.5 helper minutes, 2 pearls', public.tank_done(t.k('boss'), 'main', array['kid1', 'kid2']), '{"paid": 2, "helpers_paid": 2, "minutes": 0, "helper_minutes": 2.5, "already": false}');
+select t.err('too many delegated tasks', $$select public.tank_done(t.k('boss'), 'main', array_fill('x'::text, array[201]))$$, 'too many delegated tasks%');
+select t.err('a preview with bad delegated tasks', $$select public.tank_preview(t.k('boss'), array['main'], '["kid1"]')$$, 'bad delegated tasks%');
+
+-- ---- Work after Mark as done: the next press pays only its new minutes, with no second 10 and no new place in the tiers ----
+select t.at('2026-12-23 09:00+00');
+select t.hatch('again', 0);
+select t.has('first press', t.task('again', 'r', '2026-12-23 09:00+00', 30), '{"paid": 40, "tier": "full", "task_no": 1}');
+select t.has('a second press with no new work', public.tank_done(t.k('again'), 'r'), '{"paid": 0, "already": true}');
+-- It works again at 10:00: its clock starts again then, a minute each
+select t.at('2026-12-23 10:00+00');
+select t.has('working again: the session goes on', public.tank_task_start(t.k('again'), 'r', 'work'), '{"started": false, "done": true}');
+select t.work('again', array['r'], '2026-12-23 10:00+00', 10);
+select t.eq('its own minutes ran on its new clock', (select minutes from tank.sessions where name = 'again' and task = 'r'), 40.0);
+select t.eq('the preview shows only the new work', public.tank_preview(t.k('again'), array['r']), '{"r": 10}'::jsonb);
+select t.has('the second press pays the 10 new minutes, no 10 for finishing, in full and no tier place', public.tank_done(t.k('again'), 'r'), '{"paid": 10, "minutes": 10.0, "already": false, "tier": null, "task_no": null, "tasks_today": 1, "earned_today": 50}');
+select t.has('and a third with nothing new: already', public.tank_done(t.k('again'), 'r'), '{"paid": 0, "already": true}');
+-- Under 2 new minutes pays the least, 1, once there is new paid work (a tick, its first since the press, starts its clock again)
+select t.work('again', array['r'], '2026-12-23 11:00+00', 2);
+select t.has('1 new minute pays 1', public.tank_done(t.k('again'), 'r'), '{"paid": 1, "minutes": 1.0, "already": false}');
+select t.has('then nothing new pays 0', public.tank_done(t.k('again'), 'r'), '{"paid": 0, "already": true}');
+select t.work('again', array['r'], '2026-12-23 11:02+00', 2);
+select t.eq('and 1 more minute 1, its clock starting again at its first tick after the press', (public.tank_done(t.k('again'), 'r')->>'paid')::int, 1);
+-- A press after more work pays in full even past the day's 8th task, and within the day's 1,200
+select t.many('again', 'm', 8, '2026-12-23 12:00+00', 2), t.many('again', 'n', 8, '2026-12-23 12:10+00', 2);
+select t.work('again', array['r'], '2026-12-23 13:00+00', 11);
+select t.has('past the day''s 16th task the new work pays in full', public.tank_done(t.k('again'), 'r'), '{"paid": 10, "tier": null, "tasks_today": 17}');
+select t.pay('again', 1200 - 52 - 7 * 12 - 8 * 6 - 3 - 10 - 5);
+select t.work('again', array['r'], '2026-12-23 14:00+00', 11);
+select t.has('the day''s 1,200 still holds', public.tank_done(t.k('again'), 'r'), '{"paid": 5, "capped": true, "earned_today": 1200}');
+-- Over its whole life its own part stays at most 240
+select t.at('2026-12-24 09:00+00');
+select t.eq('a long task pays 240', (t.task('again', 'long', '2026-12-24 09:00+00', 235)->>'paid')::int, 240);
+select t.work('again', array['long'], '2026-12-24 14:00+00', 21);
+select t.has('then more work pays only the least, 1, past 240', public.tank_done(t.k('again'), 'long'), '{"paid": 1, "minutes": 20.0, "already": false}');
+-- A task the app starts and marks done at once pays the least, 1, as its preview says, and takes no place in the tiers
+select public.tank_task_start(t.k('again'), 'blip', 'work');
+select t.eq('preview = done for a task with no minutes: 1', t.preview_then_done('again', 'blip'), array[1, 1]);
+select t.eq('a task under 2 minutes takes no tier place', (t.state('again')->>'tasks_today')::int, 1);
+-- At most 40 such presses pay 1 a day: past them 0, saying why; the next day they pay again
+do $$ begin for i in 2..40 loop perform public.tank_task_start(t.k('again'), 'blip' || i, 'work'); perform public.tank_done(t.k('again'), 'blip' || i); end loop; end $$;
+select t.eq('40 tiny presses paid 1 each', (select count(*) from tank.ledger where name = 'again' and ref like 'blip%' and amount = 1), 40::bigint);
+select public.tank_task_start(t.k('again'), 'blip41', 'work');
+select t.eq('the 41st previews 0', public.tank_preview(t.k('again'), array['blip41']), '{"blip41": 0}'::jsonb);
+select t.has('the 41st pays 0: tiny_limit', public.tank_done(t.k('again'), 'blip41'), '{"paid": 0, "reason": "tiny_limit", "already": false}');
+select t.has('real work still pays that day', t.task('again', 'real', '2026-12-24 20:00+00', 3), '{"paid": 13, "reason": null}');
+select t.at('2026-12-25 09:00+00');
+select public.tank_task_start(t.k('again'), 'blip42', 'work');
+select t.has('the next day a tiny press pays 1 again', public.tank_done(t.k('again'), 'blip42'), '{"paid": 1}');
 
 -- ---- Public tanks: private until shown, only allowed names while the game is not open ----
 select t.at('2026-12-20 12:00+00');

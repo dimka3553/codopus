@@ -111,6 +111,26 @@ create index if not exists sessions_paid on tank.sessions(name, paid_at);
 create index if not exists sessions_day on tank.sessions(name, day);
 alter table tank.sessions enable row level security;
 revoke all on tank.sessions from public, anon, authenticated;
+-- Its helpers' minutes apart from its own (halves, past its own wall clock, and its delegated tasks' work when it is marked done);
+-- what its Mark as done presses settled so far (own and helper minutes, and the parts paid for them before the day's tiers: own
+-- 10 + a pearl a minute, helpers a pearl a minute, each at most 240 over its life), so work after a press pays only what is new;
+-- and when work after a press began, with its own minutes then, as its wall clock starts again there
+alter table tank.sessions add column if not exists helper_minutes numeric not null default 0 check (helper_minutes >= 0),
+  add column if not exists done_minutes numeric not null default 0, add column if not exists done_helper_minutes numeric not null default 0,
+  add column if not exists done_own_part int not null default 0, add column if not exists done_helper_part int not null default 0,
+  add column if not exists resumed_at timestamptz, add column if not exists resumed_minutes numeric not null default 0;
+-- How many presses paid the least, 1, for under 2 minutes of work on each of a player's days: at most 40 a day
+create table if not exists tank.tiny_paid (
+  name text not null references tank.players(name) on update cascade on delete cascade,
+  day date not null,
+  n int not null default 0,
+  primary key (name, day)
+);
+alter table tank.tiny_paid enable row level security;
+revoke all on tank.tiny_paid from public, anon, authenticated;
+-- Tasks paid before helpers were kept apart settled all their minutes
+update tank.sessions set done_minutes = minutes, done_own_part = least(240, 10 + floor(minutes))::int
+  where done_at is not null and counted and done_own_part = 0;
 
 -- Every pearl earned (a task, a fish sold to the trader) and spent (food, clothes, fish, fish food, tanks, decorations), a row each, on the player's own day; the balance is the sum.
 -- Rows are only ever added: changing or removing one is refused, but for a person who left (their rows go with them)
@@ -322,11 +342,8 @@ $$;
 create or replace function tank.eat_limit(l int) returns int language sql immutable set search_path = '' as $$
   select 600 + 40 * l
 $$;
--- A task's pay before the day's tiers: 10 for finishing and a pearl a paid minute, at most 240; nothing under 2 paid minutes
-create or replace function tank.task_pay(minutes numeric) returns int language sql immutable set search_path = '' as $$
-  select case when minutes < 2 then 0 else least(240, 10 + floor(minutes)::int) end
-$$;
--- The share of that pay the day's nth paid task gets: the first 8 in full, the next 8 half, the rest a quarter
+drop function if exists tank.task_pay(numeric);
+-- The share of a task's pay the day's nth paid task gets: the first 8 in full, the next 8 half, the rest a quarter
 create or replace function tank.tier(n int) returns text language sql immutable set search_path = '' as $$
   select case when n <= 8 then 'full' when n <= 16 then 'half' else 'quarter' end
 $$;
@@ -336,6 +353,46 @@ $$;
 -- The most pearls tasks pay in a player's day
 create or replace function tank.day_cap() returns int language sql immutable set search_path = '' as $$
   select 1200
+$$;
+-- What marking a task done pays now, its delegated tasks' work already in its helper minutes (tank_done pays it, tank_preview shows
+-- it). Its own part is 10 for finishing and a pearl a minute, at most 240; its helpers' part a pearl a minute, at most 240; each
+-- over the task's whole life, so a press after more work pays only the minutes not yet paid, with no second 10. A press pays at
+-- least 1: its first, and any after new paid work; one with under 2 minutes since the last press (own and helper) pays just that 1
+-- and takes no place in the day's tiers, at most 40 such a day (`tiny`; past them it pays 0, `reason` tiny_limit). The first press with 2 minutes or more takes its place (`counts`, `n`, `tier`); a later one
+-- pays in full. All within the day's 1,200, its own part first. Nothing (`payable` false) for a press with no new work
+create or replace function tank.due(s tank.sessions, d date, out payable boolean, out pay int, out helpers_paid int, out tier text, out n int,
+  out capped boolean, out counts boolean, out tiny boolean, out reason text) language plpgsql stable set search_path = '' as $$
+declare fresh numeric := (s.minutes - s.done_minutes) + (s.helper_minutes - s.done_helper_minutes); share numeric := 1; own_due int := 1; help_due int := 0;
+  left_today bigint; own_paid int;
+begin
+  payable := s.done_at is null or fresh > 0;
+  pay := 0; helpers_paid := 0; capped := false; counts := false; tiny := fresh < 2;
+  if not payable then return; end if;
+  if tiny and coalesce((select x.n from tank.tiny_paid x where x.name = s.name and x.day = d), 0) >= 40 then
+    reason := 'tiny_limit';
+    return;
+  end if;
+  if not tiny then
+    counts := not coalesce(s.counted, false);
+    if counts then
+      n := 1 + (select count(*) from tank.sessions where name = s.name and day = d and counted);
+      tier := tank.tier(n);
+      share := tank.tier_share(n);
+    end if;
+    own_due := floor((least(240, 10 + floor(s.minutes))::int - s.done_own_part) * share);
+    help_due := floor((least(240, floor(s.helper_minutes))::int - s.done_helper_part) * share);
+    if own_due + help_due < 1 then own_due := 1; end if;
+  end if;
+  left_today := greatest(0, tank.day_cap() - coalesce((select sum(amount) from tank.ledger where name = s.name and day = d and what = 'task'), 0));
+  own_paid := least(own_due, left_today);
+  helpers_paid := least(help_due, left_today - own_paid);
+  pay := own_paid + helpers_paid;
+  capped := pay < own_due + help_due;
+end $$;
+-- What a task's delegated tasks add to its helper minutes: each one's own and helper minutes not yet settled, halved
+create or replace function tank.children_minutes(who text, parent text, kids text[]) returns numeric language sql stable set search_path = '' as $$
+  select coalesce(sum((minutes - done_minutes) + (helper_minutes - done_helper_minutes)), 0) * 0.5 from tank.sessions
+  where name = who and task <> parent and task = any(kids)
 $$;
 
 -- The person a leaderboard secret is, from the account that joined or a linked one; null when it is no one's
@@ -510,7 +567,7 @@ begin
   since := coalesce(p.looked_at, '-infinity');
   if (select count(*) from (select 1 from tank.ledger where name = who and what = 'task' and at > since and day between d - 6 and d
       group by day having sum(amount) >= tank.day_cap()) x) >= 5 then why := 'the day cap reached on 5 of the last 7 days';
-  elsif (select count(*) from tank.sessions where name = who and day = d and paid > 0 and done_at > since) > 40 then why := 'more than 40 paid tasks in a day';
+  elsif (select count(*) from tank.sessions where name = who and day = d and counted and paid > 0 and done_at > since) > 40 then why := 'more than 40 paid tasks in a day';
   elsif (select coalesce(sum(minutes), 0) from tank.sessions where name = who and day = d and counted and done_at > since) > 20 * 60 then
     why := 'more than 20 paid hours in a day';
   end if;
@@ -623,15 +680,19 @@ begin
   return tank.state_of(who) || jsonb_build_object('hatched_now', true, 'head_start_hours', round(coalesce(hours, 0), 1), 'head_start_xp', x);
 end $$;
 
--- A task began (or goes on): its session opens on the server's clock, or stays as it is. A waiting task just stops ticking
+-- A task began (or goes on): its session opens on the server's clock, or stays as it is. A waiting task just stops ticking. A task
+-- marked done that works again goes on from here: its wall clock starts again now
 create or replace function public.tank_task_start(p_token text, p_task text, p_kind text default 'work') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare t text := tank.task_id(p_task); p tank.players; s tank.sessions;
 begin
   if p_kind is null or p_kind !~ '^[a-z]{1,20}$' then raise exception 'bad task kind' using errcode = '22023'; end if;
   p := tank.player(p_token);
-  select * into s from tank.sessions where name = p.name and task = t;
-  if found then return tank.state_of(p.name) || jsonb_build_object('task', t, 'started', false, 'done', s.done_at is not null, 'minutes', s.minutes); end if;
+  select * into s from tank.sessions where name = p.name and task = t for update;
+  if found then
+    perform tank.resume(s);
+    return tank.state_of(p.name) || jsonb_build_object('task', t, 'started', false, 'done', s.done_at is not null, 'minutes', s.minutes);
+  end if;
   if (select count(*) from tank.sessions where name = p.name and done_at is null and coalesce(ticked_at, started_at) > tank.clock() - interval '1 day') >= 64 then
     raise exception 'too many open tasks' using errcode = '54000';
   end if;
@@ -639,64 +700,92 @@ begin
   return tank.state_of(p.name) || jsonb_build_object('task', t, 'started', true, 'done', false, 'minutes', 0);
 end $$;
 
--- A task's minute: its own minute is paid when its tool calls or words went up since its last tick and 50 seconds have passed since
--- its last paid minute; each of its helpers whose counts went up adds half a minute (up to 8). Nothing when its counts went down,
--- when 8 other tasks of the person's were paid in the last 60 seconds, or past the minutes since the task began. `why` says which
+-- Work on a task after it was marked done: the first call since the press stamps when it resumed and its own minutes then
+create or replace function tank.resume(s tank.sessions) returns tank.sessions language plpgsql set search_path = '' as $$
+begin
+  if s.done_at is not null and (s.resumed_at is null or s.resumed_at < s.done_at) then
+    update tank.sessions set resumed_at = tank.clock(), resumed_minutes = minutes where name = s.name and task = s.task returning * into s;
+  end if;
+  return s;
+end $$;
+
+-- A task's minute: its own minute is paid when its tool calls or words went up since its last tick, within the minutes since it
+-- began (or since it worked again after Mark as done); each of its helpers whose counts went up adds half a helper minute (up to 8),
+-- which its own wall clock does not limit, as helpers work side by side. Nothing when its counts went down, before 50 seconds have
+-- passed since its last paid tick, or when 8 other tasks of the person's were paid in the last 60 seconds. `why` says which
 create or replace function public.tank_tick(p_token text, p_task text, p_calls int, p_words int, p_helpers int default 0) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare t text := tank.task_id(p_task); p tank.players; s tank.sessions; t_now timestamptz := tank.clock(); gain numeric := 0; why text; room numeric;
+declare t text := tank.task_id(p_task); p tank.players; s tank.sessions; t_now timestamptz := tank.clock(); own numeric := 0; help numeric := 0;
+  why text; room numeric;
 begin
   if p_calls is null or p_words is null or p_calls < 0 or p_words < 0 then raise exception 'bad counts' using errcode = '22023'; end if;
   if coalesce(p_helpers, 0) not between 0 and 1000 then raise exception 'bad helpers' using errcode = '22023'; end if;
   p := tank.player(p_token);
   select * into s from tank.sessions where name = p.name and task = t for update;
-  if not found then return tank.state_of(p.name) || jsonb_build_object('task', t, 'paid', 0, 'minutes', 0, 'why', 'unknown task'); end if;
-  if s.done_at is not null then return tank.state_of(p.name) || jsonb_build_object('task', t, 'paid', 0, 'minutes', s.minutes, 'why', 'done'); end if;
+  if not found then return tank.state_of(p.name) || jsonb_build_object('task', t, 'paid', 0, 'minutes', 0, 'helper_minutes', 0, 'why', 'unknown task'); end if;
+  s := tank.resume(s);
   if p_calls < s.calls or p_words < s.words then why := 'counts went down';
   else
-    gain := case when p_calls > s.calls or p_words > s.words then 1 else 0 end + 0.5 * least(coalesce(p_helpers, 0), 8);
-    if gain = 0 then why := 'idle';
-    elsif t_now - coalesce(s.paid_at, s.started_at) < interval '50 seconds' then gain := 0; why := 'too soon';
-    elsif (select count(*) from tank.sessions where name = p.name and task <> t and paid_at > t_now - interval '60 seconds') >= 8 then gain := 0; why := 'eight at once';
+    own := case when p_calls > s.calls or p_words > s.words then 1 else 0 end;
+    help := 0.5 * least(coalesce(p_helpers, 0), 8);
+    if own + help = 0 then why := 'idle';
+    elsif t_now - coalesce(s.paid_at, s.started_at) < interval '50 seconds' then own := 0; help := 0; why := 'too soon';
+    elsif (select count(*) from tank.sessions where name = p.name and task <> t and paid_at > t_now - interval '60 seconds') >= 8 then
+      own := 0; help := 0; why := 'eight at once';
     else
-      room := floor(extract(epoch from t_now - s.started_at) / 30) / 2 - s.minutes;
-      if room < gain then gain := greatest(room, 0); end if;
-      why := case when gain > 0 then 'paid' else 'ahead of the clock' end;
+      room := case when s.done_at is null then floor(extract(epoch from t_now - s.started_at) / 30) / 2 - s.minutes
+        else floor(extract(epoch from t_now - s.resumed_at) / 30) / 2 - (s.minutes - s.resumed_minutes) end;
+      if room < own then own := greatest(room, 0); end if;
+      why := case when own + help > 0 then 'paid' else 'ahead of the clock' end;
     end if;
   end if;
-  update tank.sessions set calls = p_calls, words = p_words, ticked_at = t_now, minutes = minutes + gain,
-    paid_at = case when gain > 0 then t_now else paid_at end where name = p.name and task = t;
-  return tank.state_of(p.name) || jsonb_build_object('task', t, 'paid', gain, 'minutes', s.minutes + gain, 'why', why);
+  update tank.sessions set calls = p_calls, words = p_words, ticked_at = t_now, minutes = minutes + own, helper_minutes = helper_minutes + help,
+    paid_at = case when own + help > 0 then t_now else paid_at end where name = p.name and task = t;
+  return tank.state_of(p.name) || jsonb_build_object('task', t, 'paid', own + help, 'minutes', s.minutes + own, 'helper_minutes', s.helper_minutes + help,
+    'why', why);
 end $$;
 
--- Mark a task done: it pays once, 10 and a pearl a paid minute (at most 240, nothing under 2 minutes), by the day's tiers (`tier`:
--- full, half or quarter; `task_no`: its place in the day) and within the day's 1,200. Again: paid 0 and already true
-create or replace function public.tank_done(p_token text, p_task text) returns jsonb
+-- Mark a task done: it pays what tank.due says (`tier`: full, half or quarter, `task_no`: its place in the day, when it takes one;
+-- `helpers_paid`: the pearls from its helpers; `minutes` and `helper_minutes`: the work this press paid for). `p_children`, the
+-- tasks it delegated, add their work not yet paid to its helper minutes, halved, and are marked done with it, paying nothing
+-- themselves and taking no place in the day's tiers (one unknown or with nothing new adds nothing). A press with no new work:
+-- paid 0 and already true
+drop function if exists public.tank_done(text, text);
+create or replace function public.tank_done(p_token text, p_task text, p_children text[] default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare t text := tank.task_id(p_task); p tank.players; s tank.sessions; t_now timestamptz := tank.clock(); d date; n int; pay int; earned bigint; tier text;
+declare t text := tank.task_id(p_task); p tank.players; s tank.sessions; t_now timestamptz := tank.clock(); d date; r record; kids text[];
 begin
+  if coalesce(cardinality(p_children), 0) > 200 then raise exception 'too many delegated tasks: at most 200' using errcode = '22023'; end if;
   p := tank.player(p_token);
   select * into s from tank.sessions where name = p.name and task = t for update;
   if not found then raise exception 'unknown task: start it first' using errcode = '22023'; end if;
-  if s.done_at is not null then
-    return tank.state_of(p.name) || jsonb_build_object('task', t, 'paid', 0, 'minutes', s.minutes, 'already', true, 'tier', null, 'task_no', null, 'capped', false);
-  end if;
   d := tank.today(p.tz);
-  pay := tank.task_pay(s.minutes);
-  if pay > 0 then
-    n := 1 + (select count(*) from tank.sessions where name = p.name and day = d and counted);
-    tier := tank.tier(n);
-    pay := floor(pay * tank.tier_share(n));
-    earned := coalesce((select sum(amount) from tank.ledger where name = p.name and day = d and what = 'task'), 0);
-    pay := least(pay, greatest(0, tank.day_cap() - earned));
+  kids := array(select k from unnest(coalesce(p_children, '{}')) k where k is not null and k <> t);
+  perform 1 from tank.sessions where name = p.name and task = any(kids) order by task for update;
+  s.helper_minutes := s.helper_minutes + tank.children_minutes(p.name, t, kids);
+  update tank.sessions set done_at = t_now, day = coalesce(day, d), counted = coalesce(counted, false), paid = coalesce(paid, 0),
+    done_minutes = minutes, done_helper_minutes = helper_minutes, done_own_part = least(240, 10 + floor(minutes))::int,
+    done_helper_part = least(240, floor(helper_minutes))::int
+    where name = p.name and task = any(kids) and (done_at is null or minutes > done_minutes or helper_minutes > done_helper_minutes);
+  select * into r from tank.due(s, d);
+  if not r.payable then
+    return tank.state_of(p.name) || jsonb_build_object('task', t, 'paid', 0, 'minutes', 0, 'helper_minutes', 0, 'helpers_paid', 0, 'already', true,
+      'tier', null, 'task_no', null, 'capped', false, 'reason', null);
   end if;
-  update tank.sessions set done_at = t_now, day = d, counted = s.minutes >= 2, paid = pay where name = p.name and task = t;
-  if pay > 0 then
-    insert into tank.ledger(name, at, day, amount, what, ref) values (p.name, t_now, d, pay, 'task', t);
+  update tank.sessions set done_at = t_now, day = case when r.counts or day is null then d else day end, counted = coalesce(counted, false) or r.counts,
+    paid = coalesce(paid, 0) + r.pay, helper_minutes = s.helper_minutes, done_minutes = minutes, done_helper_minutes = s.helper_minutes,
+    done_own_part = least(240, 10 + floor(minutes))::int, done_helper_part = least(240, floor(s.helper_minutes))::int
+    where name = p.name and task = t;
+  if r.pay > 0 then
+    insert into tank.ledger(name, at, day, amount, what, ref) values (p.name, t_now, d, r.pay, 'task', t);
+    if r.tiny then
+      insert into tank.tiny_paid as x (name, day, n) values (p.name, d, 1) on conflict (name, day) do update set n = x.n + 1;
+    end if;
     perform tank.watch(p.name, d);
   end if;
-  return tank.state_of(p.name) || jsonb_build_object('task', t, 'paid', pay, 'minutes', s.minutes, 'already', false, 'tier', tier, 'task_no', n,
-    'capped', n is not null and pay < floor(tank.task_pay(s.minutes) * tank.tier_share(n)));
+  return tank.state_of(p.name) || jsonb_build_object('task', t, 'paid', r.pay, 'minutes', s.minutes - s.done_minutes,
+    'helper_minutes', s.helper_minutes - s.done_helper_minutes, 'helpers_paid', r.helpers_paid, 'already', false, 'tier', r.tier, 'task_no', r.n,
+    'capped', r.capped, 'reason', r.reason);
 end $$;
 
 -- Buy one portion of a food and feed it to him: XP as its price, within the day's eating limit
@@ -784,26 +873,36 @@ begin
   return tank.state_of(p.name) || jsonb_build_object('slot', slot, 'item', p_item);
 end $$;
 
--- What each task would pay if marked done now, exactly as tank_done would (its paid minutes, today's tier by the tasks already
--- counted today, what is left of today's 1,200): {task id: pearls}, 0 for one unknown, already done or worth nothing yet. Reads only
-create or replace function public.tank_preview(p_token text, p_tasks text[]) returns jsonb
+-- What each task would pay if marked done now, exactly as tank_done would (tank.due, with the work of the tasks it delegated, given
+-- in `p_children` as {task id: [delegated task ids]}): {task id: pearls}, 0 for one with no new work. One the server has not seen
+-- yet shows what it pays once the app starts it and marks it done (the least, 1). Reads only
+drop function if exists public.tank_preview(text, text[]);
+create or replace function public.tank_preview(p_token text, p_tasks text[], p_children jsonb default null) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare who text := tank.who(p_token); p tank.players; d date; n int; left_today bigint; out jsonb := '{}'; t text; m numeric; pay int;
+declare who text := tank.who(p_token); p tank.players; d date; out jsonb := '{}'; t text; s tank.sessions; kids text[]; pay int;
 begin
   if who is null then raise exception 'not joined: this secret is no one''s on the leaderboard' using errcode = '28000'; end if;
   if coalesce(cardinality(p_tasks), 0) > 64 then raise exception 'too many tasks: at most 64' using errcode = '22023'; end if;
-  select * into p from tank.players where name = who;
-  if found then
-    d := tank.today(p.tz);
-    n := 1 + (select count(*) from tank.sessions where name = who and day = d and counted);
-    left_today := greatest(0, tank.day_cap() - coalesce((select sum(amount) from tank.ledger where name = who and day = d and what = 'task'), 0));
+  if p_children is not null and (jsonb_typeof(p_children) <> 'object' or exists (select 1 from jsonb_each(p_children) e
+      where case when jsonb_typeof(e.value) = 'array' then jsonb_array_length(e.value) > 200 else true end)) then
+    raise exception 'bad delegated tasks: {task: [task ids]}, at most 200 each' using errcode = '22023';
   end if;
+  select * into p from tank.players where name = who;
+  if found then d := tank.today(p.tz); end if;
   foreach t in array coalesce(p_tasks, '{}') loop
     continue when t is null;
-    m := null;
-    if p.name is not null then select minutes into m from tank.sessions where name = who and task = t and done_at is null; end if;
-    pay := case when p.name is null then 0 else tank.task_pay(coalesce(m, 0)) end;
-    if pay > 0 then pay := least(floor(pay * tank.tier_share(n)), left_today); end if;
+    pay := 0;
+    if p.name is not null then
+      select * into s from tank.sessions where name = who and task = t;
+      if not found then
+        s := null;
+        s.name := who; s.task := t; s.minutes := 0; s.helper_minutes := 0; s.done_minutes := 0; s.done_helper_minutes := 0; s.done_own_part := 0;
+        s.done_helper_part := 0;
+      end if;
+      kids := array(select k from jsonb_array_elements_text(coalesce(p_children -> t, '[]')) k where k is not null);
+      s.helper_minutes := s.helper_minutes + tank.children_minutes(who, t, kids);
+      pay := (tank.due(s, d)).pay;
+    end if;
     out := out || jsonb_build_object(t, pay);
   end loop;
   return out;
@@ -1048,11 +1147,11 @@ begin
 end $$;
 revoke all on function tank.look(text) from public, anon, authenticated;
 
-revoke all on function public.tank_state(text), public.tank_hatch(text, text), public.tank_task_start(text, text, text), public.tank_tick(text, text, int, int, int), public.tank_done(text, text), public.tank_feed(text, text), public.tank_buy(text, text), public.tank_wear(text, text, text) from public;
-grant execute on function public.tank_state(text), public.tank_hatch(text, text), public.tank_task_start(text, text, text), public.tank_tick(text, text, int, int, int), public.tank_done(text, text), public.tank_feed(text, text), public.tank_buy(text, text), public.tank_wear(text, text, text) to anon, authenticated;
-revoke all on function public.tank_preview(text, text[]), public.tank_fish_buy(text, text), public.tank_fish_feed(text, bigint), public.tank_fish_sell(text, bigint),
+revoke all on function public.tank_state(text), public.tank_hatch(text, text), public.tank_task_start(text, text, text), public.tank_tick(text, text, int, int, int), public.tank_done(text, text, text[]), public.tank_feed(text, text), public.tank_buy(text, text), public.tank_wear(text, text, text) from public;
+grant execute on function public.tank_state(text), public.tank_hatch(text, text), public.tank_task_start(text, text, text), public.tank_tick(text, text, int, int, int), public.tank_done(text, text, text[]), public.tank_feed(text, text), public.tank_buy(text, text), public.tank_wear(text, text, text) to anon, authenticated;
+revoke all on function public.tank_preview(text, text[], jsonb), public.tank_fish_buy(text, text), public.tank_fish_feed(text, bigint), public.tank_fish_sell(text, bigint),
   public.tank_use(text, text), public.tank_place(text, text, boolean), public.tank_pair(text, bigint, bigint), public.tank_unpair(text, bigint),
   public.tank_egg_open(text, bigint), public.tank_show(text, boolean), public.tank_public(text), public.tank_public_list() from public;
-grant execute on function public.tank_preview(text, text[]), public.tank_fish_buy(text, text), public.tank_fish_feed(text, bigint), public.tank_fish_sell(text, bigint),
+grant execute on function public.tank_preview(text, text[], jsonb), public.tank_fish_buy(text, text), public.tank_fish_feed(text, bigint), public.tank_fish_sell(text, bigint),
   public.tank_use(text, text), public.tank_place(text, text, boolean), public.tank_pair(text, bigint, bigint), public.tank_unpair(text, bigint),
   public.tank_egg_open(text, bigint), public.tank_show(text, boolean), public.tank_public(text), public.tank_public_list() to anon, authenticated;
