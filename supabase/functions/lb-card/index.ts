@@ -44,11 +44,22 @@ const hours = (ms: number) => {
 }
 const money = (d: number) => (d >= 100 ? `$${Math.round(d).toLocaleString('en-US')}` : `$${d.toFixed(2)}`)
 const times = (f: Record<string, unknown>) => (num(f.clock) > 0 ? `${(num(f.work) / num(f.clock)).toFixed(2)}×` : '–')
+const MAKERS: Record<string, string> = { gemini: 'Gemini', grok: 'Grok', deepseek: 'DeepSeek', kimi: 'Kimi', glm: 'GLM', qwen: 'Qwen', composer: 'Composer', muse: 'Muse', minimax: 'MiniMax', mistral: 'Mistral', devstral: 'Devstral', codestral: 'Codestral' }
+const worded = (rest: string) => rest.split('-').map(w => `${w.charAt(0).toUpperCase()}${w.slice(1)}`).join(' ')
+// The same rule as the app and the board's page: Opus 5.5, GPT-5.5 Codex, Gemini 3 Pro; any other id as sent
 const modelName = (id: unknown) => {
-  const m = /(fable|mythos|opus|sonnet|haiku)(?:-(\d+)(?:[-.](\d{1,2}))?(?!\d))?/.exec(String(id ?? '').toLowerCase())
-  return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)}${m[2] ? ` ${m[2]}${m[3] ? `.${m[3]}` : ''}` : ''}` : '–'
+  let low = String(id ?? '').trim().toLowerCase().split('/').pop() ?? ''
+  const turned = /^claude-(\d+)(?:[.-](\d{1,2}))?-(fable|mythos|opus|sonnet|haiku)(?![a-z])(.*)$/.exec(low)
+  if (turned) low = 'claude-' + turned[3] + '-' + turned[1] + (turned[2] ? '-' + turned[2] : '') + turned[4]
+  if (!low) return '–'
+  const gpt = /^gpt-(\d+(?:\.\d+)?[a-z]?)(?:-(.+))?$/.exec(low)
+  if (gpt) return `GPT-${gpt[1]}${gpt[2] ? ` ${worded(gpt[2])}` : ''}`
+  const other = /^([a-z]+)-(.+)$/.exec(low)
+  if (other && MAKERS[other[1]]) return `${MAKERS[other[1]]} ${worded(other[2])}`
+  const m = /(fable|mythos|opus|sonnet|haiku)(?:-(\d+)(?:[-.](\d{1,2}))?(?!\d))?/.exec(low)
+  return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)}${m[2] ? ` ${m[2]}${m[3] ? `.${m[3]}` : ''}` : ''}` : String(id).slice(0, 40)
 }
-const COLORS: [RegExp, string][] = [[/opus/, '#8A63F0'], [/sonnet/, '#2FA39A'], [/fable|mythos/, '#D0479A'], [/haiku/, '#7F8C9E']]
+const COLORS: [RegExp, string][] = [[/opus/, '#8A63F0'], [/sonnet/, '#2FA39A'], [/fable|mythos/, '#D0479A'], [/haiku/, '#7F8C9E'], [/gpt|codex/, '#3E9E62'], [/gemini/, '#4C86E8'], [/grok/, '#D9822B']]
 const colorOf = (id: string) => COLORS.find(([re]) => re.test(id))?.[1] ?? '#9A9A9A'
 const rangeFrom = (rg: string, now: number) => (rg === 'today' ? now - 86_400_000 : rg === 'd7' ? now - 7 * 86_400_000 : rg === 'd30' ? now - 30 * 86_400_000 : 0)
 
@@ -118,7 +129,7 @@ const personCard = (p: any, rg: string, octo: string | null) => {
 const boardCard = (rows: any[], rg: string, octo: string | null) =>
   frame([
     h('div', { style: { display: 'flex', fontSize: 72, fontWeight: 700, letterSpacing: -2, marginTop: 22 } }, 'Who got the most done'),
-    h('div', { style: { display: 'flex', fontSize: 28, color: SOFT, marginTop: 6 } }, `${RANGES[rg]} · by how long their Claude tasks worked`),
+    h('div', { style: { display: 'flex', fontSize: 28, color: SOFT, marginTop: 6 } }, `${RANGES[rg]} · by how long their AI tasks worked`),
     h('div', { style: { display: 'flex', flexDirection: 'column', marginTop: 30 } },
       ...(rows.length ? rows.slice(0, 5) : [null]).map((r: any) =>
         r

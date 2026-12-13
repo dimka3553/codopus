@@ -479,6 +479,7 @@ const statsRead = async ($: EngineInterface, scope: 'chat' | 'all') => {
 // wrote: boardRange) every few minutes and only what changed, from one chat at a time, and Leave takes the row off the board at once. The board is a Supabase
 // project's lb_* functions (supabase/leaderboard.sql), reached with its publishable key, which is public by design
 const BOARD_SITE = 'https://codopus.ai/leaderboard'
+const GONE = 'You’re no longer on the leaderboard. Choose a username to join again.'
 const BOARD_API = 'https://wezffxcyofkyhoowwjwi.supabase.co/rest/v1/rpc'
 const BOARD_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
 const BOARD_EVERY = 3 * 60_000
@@ -590,7 +591,7 @@ const linkCode = ($: EngineInterface) =>
   boardAct($, 'Making a code to link another account…', async () => {
     const r = await boardCall($, 'lb_link_code', { p_token: boardNow.file.token ?? '' })
     if (!r.ok) return UNREACHED
-    if (typeof r.body !== 'string') return (await boardSave($, {}), await $.fs.write(boardSentPath(), '{}').catch(() => undefined), 'You’re no longer on the leaderboard. Choose a username to join again.')
+    if (typeof r.body !== 'string') return (await boardOff($), GONE)
     const made = r.body
     boardNow.code = { text: made, at: await nowOf($) }
     $.clock.after(LINK_FOR, () => void (boardNow.code.text === made && ((boardNow.code = { text: '', at: 0 }), drawAgain($))))
@@ -619,8 +620,7 @@ const leaveBoard = ($: EngineInterface) =>
     const { name, isLinked } = boardNow.file
     const r = await boardCall($, 'lb_leave', { p_token: boardNow.file.token ?? '' })
     if (!r.ok) return 'Couldn’t reach the leaderboard, so you’re still on it. Press Leave again in a minute.'
-    await boardSave($, {})
-    await $.fs.write(boardSentPath(), '{}').catch(() => undefined)
+    await boardOff($)
     boardNow.code = { text: '', at: 0 }
     return isLinked ? `✓ This account is no longer linked to ${name}. Its work is gone from the board; your other accounts stay on it.` : '✓ You left the leaderboard. Your figures are gone from it.'
   })
@@ -632,6 +632,7 @@ const timelineShown = (file: BoardFile) => Boolean(file.isTimelinePublic ?? file
 // an older Codopus or one whose answer was lost. A secret the board no longer knows (left from another Mac) clears this one too.
 // A linked account is told 'ok private' while the person's timeline is private: it then sends none, and one again once it is public
 const boardSentPath = () => `${dir}/leaderboard-sent.json`
+const boardOff = async ($: EngineInterface) => (await boardSave($, {}), await $.fs.write(boardSentPath(), '{}').catch(() => undefined))
 const pushBoard = async ($: EngineInterface, isPublic: boolean, isTimelinePublic: boolean) => {
   const file = boardNow.file
   const figures = await boardFigures($, isTimelinePublic)
@@ -649,7 +650,7 @@ const pushBoard = async ($: EngineInterface, isPublic: boolean, isTimelinePublic
   }
   const first = await send(sent.rev && sent.stats ? sent.stats : undefined)
   const said = first === 'full' ? await send(undefined) : first
-  if (said === 'gone') return (await boardSave($, {}), await $.fs.write(boardSentPath(), '{}').catch(() => undefined), 'gone' as const)
+  if (said === 'gone') return (await boardOff($), 'gone' as const)
   if (said !== 'ok' && said !== 'ok private' && said !== 'same') return 'failed' as const
   await boardSave($, { ...file, isPublic, isTimelinePublic: file.isLinked && said !== 'same' ? said === 'ok' : isTimelinePublic, sentAt: await nowOf($) })
   return 'sent' as const
@@ -658,13 +659,15 @@ const publicBoard = ($: EngineInterface, what: 'stats' | 'timeline', isPublic: b
   boardAct($, `Making your ${what} ${isPublic ? 'public' : 'private'}…`, async () => {
     const file = boardNow.file
     const r = await pushBoard($, what === 'stats' ? isPublic : Boolean(file.isPublic), what === 'timeline' ? isPublic : timelineShown(file))
-    return r === 'gone' ? 'You’re no longer on the leaderboard. Choose a username to join again.' : r === 'failed' ? UNREACHED : `✓ Your ${what} ${what === 'stats' ? 'are' : 'is'} ${isPublic ? 'public' : 'private'}.`
+    return r === 'gone' ? GONE : r === 'failed' ? UNREACHED : `✓ Your ${what} ${what === 'stats' ? 'are' : 'is'} ${isPublic ? 'public' : 'private'}.`
   })
-// Every few minutes, from whichever chat comes first: the time sent is written before sending, so the other chats leave it
+// Every few minutes, from whichever chat comes first: the time sent is written before sending, so the other chats leave it.
+// While the Codopus app sends this name, with its own chats added, it alone sends, or the row would swing between the two
 const sendBoard = async ($: EngineInterface) => {
   const file = await boardLoad($)
   const now = await nowOf($)
-  if (!file.token || boardNow.isBusy || now - (file.sentAt ?? 0) < BOARD_EVERY * (isOnBattery ? 2 : 1)) return
+  const app = parsed<BoardFile>(await readOr($, `${dir}/leaderboard-app.json`), {})
+  if (!file.token || boardNow.isBusy || now - (file.sentAt ?? 0) < BOARD_EVERY * (isOnBattery ? 2 : 1) || (app.token === file.token && now - (app.sentAt ?? 0) < 9e5)) return
   await boardSave($, { ...file, sentAt: now })
   await boardInTurn($, () => (boardNow.file.token ? pushBoard($, Boolean(boardNow.file.isPublic), timelineShown(boardNow.file)) : Promise.resolve('gone' as const)))
 }

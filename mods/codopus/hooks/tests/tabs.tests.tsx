@@ -1579,6 +1579,13 @@ test('the Leaderboard tab shows the board and is where you join with a username 
   expect(last?.body).toMatchObject({ p_public: true, p_timeline: true })
   expect(Object.keys(last?.body.p_stats as object)).toEqual(['timeline'])
   expect(await said(/and a timeline with no task names$/)).toBeDefined()
+  // While the Codopus app sends the same name, with its own chats added, it alone sends; once it stops, this sends again
+  const appAt = sentAt()
+  files.set(`${MEMORY}/leaderboard-app.json`, JSON.stringify({ name: 'dima', token: 'secret-1', sentAt: appAt }))
+  await clock.advance(8 * M)
+  expect(sentAt()).toBe(appAt)
+  await clock.advance(12 * M)
+  expect(await until(async () => (sentAt() > appAt ? true : undefined))).toBe(true)
   // Off takes you off the board at once
   files.set('board:lb_leave', 'true\n200')
   await pressed(stats, 'board-on-switch-Off')
