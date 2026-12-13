@@ -1,0 +1,1 @@
+- When a new version of the Codopus app goes out, codopus.ai, the install line and the Download button hand it to everyone within half a minute: an install right after a release no longer gets the version before.
