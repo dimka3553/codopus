@@ -191,11 +191,11 @@ h2 { max-width: 16ch; font: 700 clamp(34px, 5.2vw, 68px) / 1 var(--font-display)
 .lead-pill svg { width: 18px; height: 18px; }
 .lead-pill span { margin-left: 5px; }
 .lead-pill.is-waiting { background: color-mix(in oklab, var(--waiting) 14%, transparent); color: var(--waiting-text); }
-.ptab { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 8px; color: var(--text-3); font-weight: 500; }
+.ptab { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px 0 9px; border-radius: 8px; color: var(--text-3); font: 500 13px/20px var(--font-sans); letter-spacing: -0.006em; }
 .ptab.is-on { background: var(--fill-2); color: var(--text-1); }
 .ptab svg { width: 14px; height: 14px; }
-.ptab b { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--fill-2); color: var(--text-2); font-size: 11px; font-weight: 600; }
-.ptab b.w { background: color-mix(in oklab, var(--waiting) 20%, transparent); color: var(--waiting-text); }
+.ptab b { display: inline-block; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--fill-2); color: var(--text-2); font: 600 11px/16px var(--font-sans); letter-spacing: 0; font-variant-numeric: tabular-nums; text-align: center; }
+.ptab b.w { background: color-mix(in srgb, var(--waiting) 16%, transparent); color: var(--waiting-text); }
 .chat { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding: 20px 16px 0; }
 .msg { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: end; }
 .msg .face { width: 36px; height: 36px; border-radius: 8px; }
