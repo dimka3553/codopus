@@ -22,6 +22,11 @@ const placeOf = file => {
   return type ? { from: `${RELEASES}/app-latest/${file}`, type } : null
 }
 
+// How long the answers that name the newest version are kept: a new version is what everyone gets within half a minute of
+// going out. No stale answer is served while a fresh one is fetched, or the first visit after a quiet spell, in each region,
+// is offered the version before: the install line then installs it and the Download button gives its .dmg.
+const FRESH = 'public, s-maxage=30'
+
 // The file's text, null when no version is out yet, undefined when GitHub could not be asked (tried twice, 5 s each)
 const read = async url => {
   for (let i = 0; i < 2; i++) {
@@ -43,7 +48,7 @@ export default async function handler(req, res) {
     let disk
     try { disk = JSON.parse(text).files.find(file => file.kind === 'dmg' && file.arch === 'arm64' && BUILT.test(file.name)) } catch {}
     const to = disk && placeOf(disk.name)?.to
-    res.setHeader('Cache-Control', to ? 'public, s-maxage=60, stale-while-revalidate=600' : 'no-store')
+    res.setHeader('Cache-Control', to ? FRESH : 'no-store')
     res.setHeader('Location', to ?? '/app#install')
     return res.status(302).send(`${to ?? '/app#install'}\n`)
   }
@@ -67,8 +72,7 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'public, s-maxage=30')
     return res.status(404).send('No version of the Codopus app is out yet.\n')
   }
-  // A new version shows within a minute; a visit after that gets the last answer at once while the new one is fetched
-  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=600')
+  res.setHeader('Cache-Control', FRESH)
   res.setHeader('Content-Type', place.type)
   return res.status(200).send(text)
 }
