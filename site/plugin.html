@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Codopus: do 3× more with Claude Code, at the same time</title>
+<meta name="description" content="Claude Code does one thing at a time. Codopus is a free mod that runs every request as its own task in the background, all at the same time: measured, 3 weeks of work done in 1 week (19½ days in 6½). One panel shows every task. One line to install.">
+<link rel="canonical" href="https://www.codopus.ai/plugin">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#111112" media="(prefers-color-scheme:dark)">
+<meta name="theme-color" content="#FAF9F5" media="(prefers-color-scheme:light)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Codopus: do 3× more with Claude Code, at the same time">
+<meta property="og:description" content="Claude Code does one thing at a time. Codopus, a free mod, runs every request as its own task, side by side, and one panel shows them all. One line to install.">
+<meta property="og:url" content="https://www.codopus.ai/plugin">
+<meta property="og:image" content="https://www.codopus.ai/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Codopus octopus in 3D, a task on each of its eight arms, beside the words: Do 3× more with Claude Code, at the same time.">
+<meta property="og:site_name" content="Codopus">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Codopus: do 3× more with Claude Code, at the same time">
+<meta name="twitter:description" content="Claude Code does one thing at a time. Codopus, a free mod, runs every request as its own task, side by side, and one panel shows them all. One line to install.">
+<meta name="twitter:image" content="https://www.codopus.ai/og.png">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="Codopus for language models">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Codopus","alternateName":"Codopus for Claude Code","description":"A free, open-source mod for Claude Code. Each message becomes a task that runs in the background, a panel beside the chat shows every task, and what each task found is kept. Not made by Anthropic.","url":"https://www.codopus.ai/plugin","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Windows, Linux","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"codeRepository":"https://github.com/dimka3553/codopus","downloadUrl":"https://github.com/dimka3553/codopus/releases/latest","sameAs":["https://github.com/dimka3553/codopus","https://www.youtube.com/@codopusai"],"author":{"@type":"Person","name":"dimka3553","url":"https://github.com/dimka3553"}}</script>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="os-apple" viewBox="0 0 24 24"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol><symbol id="os-windows" viewBox="0 0 24 24"><path d="M0,0H11.377V11.372H0ZM12.623,0H24V11.372H12.623ZM0,12.623H11.377V24H0Zm12.623,0H24V24H12.623"/></symbol><symbol id="os-linux" viewBox="0 0 24 24"><path d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807-3.17 6.298-.076 1.092-.3 1.953-1.05 3.02-.885 1.051-2.127 2.75-2.716 4.521-.278.832-.41 1.684-.287 2.489a.424.424 0 00-.11.135c-.26.268-.45.6-.663.839-.199.199-.485.267-.797.4-.313.136-.658.269-.864.68-.09.189-.136.394-.132.602 0 .199.027.4.055.536.058.399.116.728.04.97-.249.68-.28 1.145-.106 1.484.174.334.535.47.94.601.81.2 1.91.135 2.774.6.926.466 1.866.67 2.616.47.526-.116.97-.464 1.208-.946.587-.003 1.23-.269 2.26-.334.699-.058 1.574.267 2.577.2.025.134.063.198.114.333l.003.003c.391.778 1.113 1.132 1.884 1.071.771-.06 1.592-.536 2.257-1.306.631-.765 1.683-1.084 2.378-1.503.348-.199.629-.469.649-.853.023-.4-.2-.811-.714-1.376v-.097l-.003-.003c-.17-.2-.25-.535-.338-.926-.085-.401-.182-.786-.492-1.046h-.003c-.059-.054-.123-.067-.188-.135a.357.357 0 00-.19-.064c.431-1.278.264-2.55-.173-3.694-.533-1.41-1.465-2.638-2.175-3.483-.796-1.005-1.576-1.957-1.56-3.368.026-2.152.236-6.133-3.544-6.139zm.529 3.405h.013c.213 0 .396.062.584.198.19.135.33.332.438.533.105.259.158.459.166.724 0-.02.006-.04.006-.06v.105a.086.086 0 01-.004-.021l-.004-.024a1.807 1.807 0 01-.15.706.953.953 0 01-.213.335.71.71 0 00-.088-.042c-.104-.045-.198-.064-.284-.133a1.312 1.312 0 00-.22-.066c.05-.06.146-.133.183-.198.053-.128.082-.264.088-.402v-.02a1.21 1.21 0 00-.061-.4c-.045-.134-.101-.2-.183-.333-.084-.066-.167-.132-.267-.132h-.016c-.093 0-.176.03-.262.132a.8.8 0 00-.205.334 1.18 1.18 0 00-.09.4v.019c.002.089.008.179.02.267-.193-.067-.438-.135-.607-.202a1.635 1.635 0 01-.018-.2v-.02a1.772 1.772 0 01.15-.768c.082-.22.232-.406.43-.533a.985.985 0 01.594-.2zm-2.962.059h.036c.142 0 .27.048.399.135.146.129.264.288.344.465.09.199.14.4.153.667v.004c.007.134.006.2-.002.266v.08c-.03.007-.056.018-.083.024-.152.055-.274.135-.393.2.012-.09.013-.18.003-.267v-.015c-.012-.133-.04-.2-.082-.333a.613.613 0 00-.166-.267.248.248 0 00-.183-.064h-.021c-.071.006-.13.04-.186.132a.552.552 0 00-.12.27.944.944 0 00-.023.33v.015c.012.135.037.2.08.334.046.134.098.2.166.268.01.009.02.018.034.024-.07.057-.117.07-.176.136a.304.304 0 01-.131.068 2.62 2.62 0 01-.275-.402 1.772 1.772 0 01-.155-.667 1.759 1.759 0 01.08-.668 1.43 1.43 0 01.283-.535c.128-.133.26-.2.418-.2zm1.37 1.706c.332 0 .733.065 1.216.399.293.2.523.269 1.052.468h.003c.255.136.405.266.478.399v-.131a.571.571 0 01.016.47c-.123.31-.516.643-1.063.842v.002c-.268.135-.501.333-.775.465-.276.135-.588.292-1.012.267a1.139 1.139 0 01-.448-.067 3.566 3.566 0 01-.322-.198c-.195-.135-.363-.332-.612-.465v-.005h-.005c-.4-.246-.616-.512-.686-.71-.07-.268-.005-.47.193-.6.224-.135.38-.271.483-.336.104-.074.143-.102.176-.131h.002v-.003c.169-.202.436-.47.839-.601.139-.036.294-.065.466-.065zm2.8 2.142c.358 1.417 1.196 3.475 1.735 4.473.286.534.855 1.659 1.102 3.024.156-.005.33.018.513.064.646-1.671-.546-3.467-1.089-3.966-.22-.2-.232-.335-.123-.335.59.534 1.365 1.572 1.646 2.757.13.535.16 1.104.021 1.67.067.028.135.06.205.067 1.032.534 1.413.938 1.23 1.537v-.043c-.06-.003-.12 0-.18 0h-.016c.151-.467-.182-.825-1.065-1.224-.915-.4-1.646-.336-1.77.465-.008.043-.013.066-.018.135-.068.023-.139.053-.209.064-.43.268-.662.669-.793 1.187-.13.533-.17 1.156-.205 1.869v.003c-.02.334-.17.838-.319 1.35-1.5 1.072-3.58 1.538-5.348.334a2.645 2.645 0 00-.402-.533 1.45 1.45 0 00-.275-.333c.182 0 .338-.03.465-.067a.615.615 0 00.314-.334c.108-.267 0-.697-.345-1.163-.345-.467-.931-.995-1.788-1.521-.63-.4-.986-.87-1.15-1.396-.165-.534-.143-1.085-.015-1.645.245-1.07.873-2.11 1.274-2.763.107-.065.037.135-.408.974-.396.751-1.14 2.497-.122 3.854a8.123 8.123 0 01.647-2.876c.564-1.278 1.743-3.504 1.836-5.268.048.036.217.135.289.202.218.133.38.333.59.465.21.201.477.335.876.335.039.003.075.006.11.006.412 0 .73-.134.997-.268.29-.134.52-.334.74-.4h.005c.467-.135.835-.402 1.044-.7zm2.185 8.958c.037.6.343 1.245.882 1.377.588.134 1.434-.333 1.791-.765l.211-.01c.315-.007.577.01.847.268l.003.003c.208.199.305.53.391.876.085.4.154.78.409 1.066.486.527.645.906.636 1.14l.003-.007v.018l-.003-.012c-.015.262-.185.396-.498.595-.63.401-1.746.712-2.457 1.57-.618.737-1.37 1.14-2.036 1.191-.664.053-1.237-.2-1.574-.898l-.005-.003c-.21-.4-.12-1.025.056-1.69.176-.668.428-1.344.463-1.897.037-.714.076-1.335.195-1.814.12-.465.308-.797.641-.984l.045-.022zm-10.814.049h.01c.053 0 .105.005.157.014.376.055.706.333 1.023.752l.91 1.664.003.003c.243.533.754 1.064 1.189 1.637.434.598.77 1.131.729 1.57v.006c-.057.744-.48 1.148-1.125 1.294-.645.135-1.52.002-2.395-.464-.968-.536-2.118-.469-2.857-.602-.369-.066-.61-.2-.723-.4-.11-.2-.113-.602.123-1.23v-.004l.002-.003c.117-.334.03-.752-.027-1.118-.055-.401-.083-.71.043-.94.16-.334.396-.4.69-.533.294-.135.64-.202.915-.47h.002v-.002c.256-.268.445-.601.668-.838.19-.201.38-.336.663-.336zm7.159-9.074c-.435.201-.945.535-1.488.535-.542 0-.97-.267-1.28-.466-.154-.134-.28-.268-.373-.335-.164-.134-.144-.333-.074-.333.109.016.129.134.199.2.096.066.215.2.36.333.292.2.68.467 1.167.467.485 0 1.053-.267 1.398-.466.195-.135.445-.334.648-.467.156-.136.149-.267.279-.267.128.016.034.134-.147.332a8.097 8.097 0 01-.69.468zm-1.082-1.583V5.64c-.006-.02.013-.042.029-.05.074-.043.18-.027.26.004.063 0 .16.067.15.135-.006.049-.085.066-.135.066-.055 0-.092-.043-.141-.068-.052-.018-.146-.008-.163-.065zm-.551 0c-.02.058-.113.049-.166.066-.047.025-.086.068-.14.068-.05 0-.13-.02-.136-.068-.01-.066.088-.133.15-.133.08-.031.184-.047.259-.005.019.009.036.03.03.05v.02h.003z"/></symbol></defs></svg>
+<div class="wrap">
+<header class="top">
+  <a class="brand" href="#top" id="top"><svg class="octo mark" viewBox="0 0 16 16" width="32" height="32" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor"><rect x="5" y="1" width="6" height="1"/><rect x="3" y="2" width="10" height="1"/><rect x="2" y="3" width="12" height="1"/><rect x="2" y="4" width="2" height="1"/><rect x="6" y="4" width="4" height="1"/><rect x="12" y="4" width="2" height="1"/><rect x="2" y="5" width="2" height="1"/><rect x="5" y="5" width="5" height="1"/><rect x="11" y="5" width="3" height="1"/><rect x="2" y="6" width="12" height="1"/><rect x="2" y="7" width="12" height="1"/><rect x="2" y="8" width="2" height="1"/><rect x="5" y="8" width="2" height="1"/><rect x="9" y="8" width="2" height="1"/><rect x="12" y="8" width="2" height="1"/><rect x="2" y="9" width="2" height="1"/><rect x="5" y="9" width="2" height="1"/><rect x="9" y="9" width="2" height="1"/><rect x="12" y="9" width="2" height="1"/><rect x="0" y="10" width="1" height="1"/><rect x="2" y="10" width="2" height="1"/><rect x="5" y="10" width="2" height="1"/><rect x="9" y="10" width="2" height="1"/><rect x="12" y="10" width="2" height="1"/><rect x="15" y="10" width="1" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="5" y="11" width="2" height="1"/><rect x="9" y="11" width="2" height="1"/><rect x="12" y="11" width="4" height="1"/><rect x="5" y="12" width="2" height="1"/><rect x="9" y="12" width="2" height="1"/><rect x="3" y="13" width="1" height="1"/><rect x="5" y="13" width="2" height="1"/><rect x="9" y="13" width="2" height="1"/><rect x="12" y="13" width="1" height="1"/><rect x="3" y="14" width="4" height="1"/><rect x="9" y="14" width="4" height="1"/></g></svg>Codopus</a>
+  <nav aria-label="Pages">
+    <a class="opt" href="#why">Why</a>
+    <a class="opt" href="#video">Video</a>
+    <a class="opt" href="#proof">Proof</a>
+    <a class="opt" href="#panel">What changes</a>
+    <a href="/">The Mac app</a>
+    <a href="tour.html">Tour</a>
+    <a href="/leaderboard">Leaderboard</a>
+    <a href="#install">Install</a>
+    <a class="ext" href="https://github.com/dimka3553/codopus">GitHub <svg class="px" viewBox="0 0 5 5" width="10" height="10" aria-hidden="true"><rect x="1" y="0" width="4" height="1"/><rect x="3" y="1" width="2" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="0" y="4" width="1" height="1"/></svg></a>
+  </nav>
+</header>
+
+<main>
+<section class="hero first">
+  <div class="pitch">
+    <p class="eyebrow">Claude Code, with eight arms</p>
+    <h1>Do 3× more with Claude Code, <span class="name">at the same time.</span></h1>
+    <p class="lead">Claude Code does one thing at a time, so you ask, then wait. With <b>Codopus</b> you keep asking.</p>
+    <div class="quick">
+      <div class="term screen notch">
+        <div class="cmd"><span class="pr os-pr" role="img" aria-label="On macOS and Linux"><svg aria-hidden="true"><use href="#os-apple"/></svg><svg aria-hidden="true"><use href="#os-linux"/></svg></span><code>curl -fsSL <b>https://www.codopus.ai/install.sh</b> | sh</code><button class="copy notch" type="button" data-copy="curl -fsSL https://www.codopus.ai/install.sh | sh" aria-label="Copy: curl -fsSL https://www.codopus.ai/install.sh | sh"><span class="say">Copy</span><span class="said"><svg class="px" viewBox="0 0 7 5" width="14" height="10" aria-hidden="true"><rect x="6" y="0" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/></svg>Copied</span><span class="fail">Selected</span></button></div>
+        <div class="cmd"><span class="pr os-pr" role="img" aria-label="On Windows, in PowerShell"><svg aria-hidden="true"><use href="#os-windows"/></svg></span><code>irm <b>https://www.codopus.ai/install.ps1</b> | iex</code><button class="copy notch" type="button" data-copy="irm https://www.codopus.ai/install.ps1 | iex" aria-label="Copy: irm https://www.codopus.ai/install.ps1 | iex"><span class="say">Copy</span><span class="said"><svg class="px" viewBox="0 0 7 5" width="14" height="10" aria-hidden="true"><rect x="6" y="0" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/></svg>Copied</span><span class="fail">Selected</span></button></div>
+      </div>
+      <p class="note under">One line in Terminal on macOS and Linux, or in PowerShell on Windows. Free, MIT.</p>
+      <p class="note under"><a href="#proof">Measured: 3 weeks of work done in 1 week</a></p>
+    </div>
+  </div>
+  <div class="stage3d" id="hero3d" role="img" aria-label="The Codopus octopus in 3D. Each of its eight arms holds a task: most are working, one waits for you, one is done.">
+    <img class="flat" src="favicon.svg" alt="" width="300" height="300">
+    <canvas width="1200" height="1200" aria-hidden="true"></canvas>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section class="sec" id="why">
+  <div class="body">
+    <p class="eyebrow trouble">The problem</p>
+    <h2>Three requests. Two of them wait.</h2>
+    <p class="lead">With Codopus, each message starts its own task, and tasks work side by side. The chat stays free, and small, for your next one.</p>
+    <figure class="block">
+    <div class="race" id="race">
+      <div class="lane alone notch big">
+        <h3>Claude Code alone</h3>
+        <div class="rows">
+          <div class="row"><span>Fix the login</span><div class="track"><i class="work" style="--a:0;--b:32"></i></div></div>
+          <div class="row"><span>Write tests</span><div class="track"><i class="wait" style="--a:0;--b:32"><b>waits</b></i><i class="work" style="--a:32;--b:66"></i></div></div>
+          <div class="row"><span>Update docs</span><div class="track"><i class="wait" style="--a:0;--b:66"><b>waits</b></i><i class="work" style="--a:66;--b:96"></i></div></div>
+        </div>
+        <p class="end"><b class="fin" style="--at:96">All done</b></p>
+      </div>
+      <div class="lane with notch big">
+        <h3>With Codopus</h3>
+        <div class="rows">
+          <div class="row"><span>Fix the login</span><div class="track"><i class="work" style="--a:0;--b:32"></i></div></div>
+          <div class="row"><span>Write tests</span><div class="track"><i class="work" style="--a:2;--b:36"></i></div></div>
+          <div class="row"><span>Update docs</span><div class="track"><i class="work" style="--a:4;--b:34"></i></div></div>
+        </div>
+        <p class="end"><b class="fin" style="--at:36">All done</b></p>
+      </div>
+    </div>
+    <figcaption class="note">A drawing, not a measurement.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section class="sec" id="video">
+  <div class="body">
+    <p class="eyebrow">The video</p>
+    <h2>Watch it work, in a minute and a half.</h2>
+    <figure class="block">
+      <div class="film notch big">
+        <video id="film" controls playsinline preload="none" poster="tour-poster.jpg" width="1920" height="1080">
+          <source src="tour.mp4" type="video/mp4">
+          <a href="tour.mp4">Download the video</a>
+        </video>
+        <button class="play" id="play" type="button" hidden aria-label="Play the video, which has music"><span class="btn"><span><svg class="px" viewBox="0 0 4 7" width="12" height="21" aria-hidden="true"><rect x="0" y="0" width="1" height="1"/><rect x="0" y="1" width="2" height="1"/><rect x="0" y="2" width="3" height="1"/><rect x="0" y="3" width="4" height="1"/><rect x="0" y="4" width="3" height="1"/><rect x="0" y="5" width="2" height="1"/><rect x="0" y="6" width="1" height="1"/></svg> Play</span></span></button>
+      </div>
+      <figcaption class="note">1 minute 36, with music. It starts only when you press play. An earlier version of Codopus, with made-up tasks. <a href="tour.html">The tour</a> has chapters.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section class="sec" id="proof">
+  <div class="body">
+    <div class="proof">
+      <div>
+        <p class="eyebrow">Proof</p>
+        <h2>3 weeks of work, done in 1 week.</h2>
+        <p class="lead">The author's own Stats tab, 29 Oct to 21 Nov 2026.</p>
+        <ul class="ratio">
+          <li><span>Task time</span><div class="bar"><i style="--w:100"></i><b>19d 14h 49m</b></div></li>
+          <li class="real"><span>Real time</span><div class="bar"><i style="--w:33.5"></i><b>6d 13h 39m</b></div></li>
+        </ul>
+        <ul class="nums">
+          <li><b class="name">2.99×</b><span>task time over real time</span></li>
+          <li><b>825</b><span>tasks done</span></li>
+          <li><b>18</b><span>at once, at most</span></li>
+          <li><b>1m 18s</b><span>chat time per message</span></li>
+        </ul>
+        <ul class="cells">
+          <li>Quiet gaps over 15 minutes are left out.</li>
+          <li class="is-plain">It isn't 3× the output, less typing or cheaper, and it's Codopus's own count.</li>
+        </ul>
+      </div>
+      <figure class="pic">
+        <a href="shots/stats.webp" aria-label="Open the Stats picture at its full size"><img class="shot notch big" src="shots/stats.webp" width="924" height="1332" loading="lazy" alt="The Stats tab of the Codopus panel on 21 Nov 2026, All chats, All time: 825 tasks done and up to 18 at once between 29 Oct and 21 Nov; all task time 19 days 14 hours 49 minutes, real time 6 days 13 hours 39 minutes; 3,387 messages; 20.44 billion tokens, $11,715 at list prices."></a>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section class="sec" id="panel">
+  <div class="body">
+    <h2 class="eyebrow">What changes</h2>
+    <div class="walk block">
+      <div class="feature tall is-work">
+        <div>
+          <p class="n"><svg class="px" viewBox="0 0 3 5" width="24" height="40" role="img" aria-label="1"><rect x="1" y="0" width="1" height="1"/><rect x="0" y="1" width="2" height="1"/><rect x="1" y="2" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="0" y="4" width="3" height="1"/></svg><span class="state">Working</span></p>
+          <h3>One panel shows every task.</h3>
+          <p class="lead">Each card shows its to-dos, what it's doing now, and its helpers and commands. <b>Stop</b> ends one.</p>
+        </div>
+        <figure class="pic">
+          <img class="shot notch big" src="shots/working.webp" width="924" height="1227" loading="lazy" alt="Three task cards, all working, purple. The first shows its to-do, a line on what it is doing, a test command at 31 of 42 tests and a helper reading code. Each card has Stop.">
+        </figure>
+      </div>
+      <div class="feature flip is-ask">
+        <figure class="pic">
+          <img class="shot notch big" src="shots/release.webp" width="924" height="745" loading="lazy" alt="A task's card, amber, with 3 changed files and a question: Release the logout fix? Its buttons are Release it and Answer in words.">
+        </figure>
+        <div>
+          <p class="n"><svg class="px" viewBox="0 0 3 5" width="24" height="40" role="img" aria-label="2"><rect x="0" y="0" width="3" height="1"/><rect x="2" y="1" width="1" height="1"/><rect x="0" y="2" width="3" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="0" y="4" width="3" height="1"/></svg><span class="state">Waiting</span></p>
+          <h3>Questions come to the top. Nothing ships until you press.</h3>
+          <p class="lead">Each question has buttons, shows in the chat too, and never times out. Code changes wait in their own branch for <b>Release it</b>.</p>
+        </div>
+      </div>
+      <div class="feature is-sent">
+        <div>
+          <p class="n"><svg class="px" viewBox="0 0 3 5" width="24" height="40" role="img" aria-label="3"><rect x="0" y="0" width="3" height="1"/><rect x="2" y="1" width="1" height="1"/><rect x="0" y="2" width="3" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="0" y="4" width="3" height="1"/></svg><span class="state">Delivered</span></p>
+          <h3>Results answer what you asked.</h3>
+          <p class="lead">A finished task says <b>Delivered</b>. Its result reaches the chat in a few lines, and each file it made comes as a card you click open. <b>Give feedback</b> puts it back to work.</p>
+        </div>
+        <figure class="pic">
+          <img class="shot notch big" src="shots/delivered.webp" width="924" height="455" loading="lazy" alt="A finished task's card, blue, saying Delivered, Released as 2.4.1, with two buttons: Give feedback and Mark as done.">
+        </figure>
+      </div>
+      <div class="feature flip is-done">
+        <figure class="pic">
+          <img class="shot notch big" src="shots/done.webp" width="924" height="457" loading="lazy" alt="The same task's card after Mark as done, green and outlined, saying Done, Released as 2.4.1.">
+        </figure>
+        <div>
+          <p class="n"><svg class="px" viewBox="0 0 3 5" width="24" height="40" role="img" aria-label="4"><rect x="0" y="0" width="1" height="1"/><rect x="2" y="0" width="1" height="1"/><rect x="0" y="1" width="1" height="1"/><rect x="2" y="1" width="1" height="1"/><rect x="0" y="2" width="3" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/></svg><span class="state">Done</span></p>
+          <h3>You decide when it's done.</h3>
+          <p class="lead"><b>Mark as done</b> turns the card green and moves it under <b>Done</b>. What every task found stays there, a press away, as plain files on your machine.</p>
+        </div>
+      </div>
+      <div class="feature is-soft" id="progress">
+        <div>
+          <p class="n"><svg class="px" viewBox="0 0 3 5" width="24" height="40" role="img" aria-label="5"><rect x="0" y="0" width="3" height="1"/><rect x="0" y="1" width="1" height="1"/><rect x="0" y="2" width="3" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="0" y="4" width="3" height="1"/></svg><span class="state">Progress</span></p>
+          <h3>See what got done, area by area.</h3>
+          <p class="lead"><b>Progress</b> sorts every result into the areas of your work, under the month's north star. <b>Stats</b> counts the time saved, and the <a href="/leaderboard">leaderboard</a> compares it.</p>
+        </div>
+        <figure class="pic">
+          <img class="shot notch big" src="shots/progress.webp" width="924" height="1144" loading="lazy" alt="The Progress tab: the north star, a chart of each day's results for Sign-in, Search, Billing and Docs, then each area under its goal with its newest result; Docs is working.">
+        </figure>
+      </div>
+    </div>
+    <p class="note shots-note">Real pictures of Codopus 0.2.358, with made-up tasks.</p>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section class="sec" id="more">
+  <div class="body">
+    <p class="eyebrow">And more</p>
+    <h2>Small things that add up.</h2>
+    <div class="needs six-up block">
+      <div class="notch big">
+        <h3>Answer from any chat</h3>
+        <p>A task's question shows in the chat with its buttons, and you can answer it from whichever chat you're in.</p>
+      </div>
+      <div class="notch big">
+        <h3>Tasks know your project</h3>
+        <p>Each task starts with its topic's notes and what's true of the repo now. The notes update after every result.</p>
+      </div>
+      <div class="notch big">
+        <h3>Every command shows how far it is</h3>
+        <p>What it does, how far in and how long it has run, with <b>Stop</b> on each.</p>
+      </div>
+      <div class="notch big">
+        <h3>A tab for each state</h3>
+        <p>All, Waiting, Delivered, Working and Done, with search, and ★ to keep a task.</p>
+      </div>
+      <div class="notch big">
+        <h3>Keys stay out of the chat</h3>
+        <p>A task asks for a key on its card. It's saved on your computer and hidden in everything commands print.</p>
+      </div>
+      <div class="notch big">
+        <h3>Picks up after a restart</h3>
+        <p>If the app closes mid-task, its card says <b>Interrupted</b>, and <b>Carry on</b> takes it up again.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec install notch big" id="install">
+  <div class="body">
+    <h2>One line to try it. One turns it off.</h2>
+    <div class="block perch">
+      <span class="octo-spot" id="copy-octo" aria-hidden="true"><svg class="octo working" viewBox="0 0 16 16" width="48" height="48" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor"><rect x="5" y="1" width="6" height="1"/><rect x="3" y="2" width="10" height="1"/><rect x="2" y="3" width="12" height="1"/><rect x="2" y="4" width="2" height="1"/><rect x="6" y="4" width="4" height="1"/><rect x="12" y="4" width="2" height="1"/><rect x="2" y="5" width="2" height="1"/><rect x="5" y="5" width="5" height="1"/><rect x="11" y="5" width="3" height="1"/><rect x="2" y="6" width="12" height="1"/><rect x="2" y="7" width="12" height="1"/><rect x="2" y="8" width="2" height="1"/><rect x="5" y="8" width="2" height="1"/><rect x="9" y="8" width="2" height="1"/><rect x="12" y="8" width="2" height="1"/><rect x="2" y="9" width="2" height="1"/><rect x="5" y="9" width="2" height="1"/><rect x="9" y="9" width="2" height="1"/><rect x="12" y="9" width="2" height="1"/><rect x="5" y="10" width="2" height="1"/><rect x="9" y="10" width="2" height="1"/><rect x="5" y="11" width="2" height="1"/><rect x="9" y="11" width="2" height="1"/><rect x="5" y="12" width="2" height="1"/><rect x="9" y="12" width="2" height="1"/><g visibility="hidden"><animate attributeName="visibility" values="hidden;hidden;hidden;visible" dur="1.2s" calcMode="discrete" repeatCount="indefinite"/><rect x="15" y="8" width="1" height="1"/><rect x="14" y="9" width="2" height="1"/><rect x="3" y="12" width="2" height="1"/></g><g visibility="hidden"><animate attributeName="visibility" values="hidden;visible;hidden;hidden" dur="1.2s" calcMode="discrete" repeatCount="indefinite"/><rect x="0" y="8" width="1" height="1"/><rect x="0" y="9" width="2" height="1"/><rect x="11" y="12" width="2" height="1"/></g><g visibility="visible"><animate attributeName="visibility" values="visible;hidden;visible;visible" dur="1.2s" calcMode="discrete" repeatCount="indefinite"/><rect x="0" y="10" width="1" height="1"/><rect x="2" y="10" width="2" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="9" y="13" width="2" height="1"/><rect x="12" y="13" width="1" height="1"/><rect x="9" y="14" width="4" height="1"/></g><g visibility="visible"><animate attributeName="visibility" values="visible;visible;visible;hidden" dur="1.2s" calcMode="discrete" repeatCount="indefinite"/><rect x="12" y="10" width="2" height="1"/><rect x="15" y="10" width="1" height="1"/><rect x="12" y="11" width="4" height="1"/><rect x="3" y="13" width="1" height="1"/><rect x="5" y="13" width="2" height="1"/><rect x="3" y="14" width="4" height="1"/></g></g></svg><svg class="octo happy" viewBox="0 0 16 16" width="48" height="48" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor"><g visibility="visible"><animate attributeName="visibility" values="visible;hidden;visible;hidden;visible;hidden;visible;visible" dur="2s" calcMode="discrete" fill="freeze"/><rect x="5" y="1" width="6" height="1"/><rect x="3" y="2" width="10" height="1"/><rect x="2" y="3" width="12" height="1"/><rect x="2" y="4" width="3" height="1"/><rect x="6" y="4" width="4" height="1"/><rect x="11" y="4" width="3" height="1"/><rect x="2" y="5" width="2" height="1"/><rect x="5" y="5" width="1" height="1"/><rect x="7" y="5" width="2" height="1"/><rect x="10" y="5" width="1" height="1"/><rect x="12" y="5" width="2" height="1"/><rect x="2" y="6" width="12" height="1"/><rect x="2" y="7" width="4" height="1"/><rect x="7" y="7" width="2" height="1"/><rect x="10" y="7" width="4" height="1"/><rect x="2" y="8" width="5" height="1"/><rect x="9" y="8" width="5" height="1"/><rect x="2" y="9" width="12" height="1"/><rect x="2" y="10" width="2" height="1"/><rect x="5" y="10" width="2" height="1"/><rect x="9" y="10" width="2" height="1"/><rect x="12" y="10" width="2" height="1"/><rect x="0" y="11" width="1" height="1"/><rect x="2" y="11" width="2" height="1"/><rect x="5" y="11" width="2" height="1"/><rect x="9" y="11" width="2" height="1"/><rect x="12" y="11" width="2" height="1"/><rect x="15" y="11" width="1" height="1"/><rect x="0" y="12" width="4" height="1"/><rect x="5" y="12" width="2" height="1"/><rect x="9" y="12" width="2" height="1"/><rect x="12" y="12" width="4" height="1"/><rect x="3" y="13" width="1" height="1"/><rect x="5" y="13" width="2" height="1"/><rect x="9" y="13" width="2" height="1"/><rect x="12" y="13" width="1" height="1"/><rect x="3" y="14" width="4" height="1"/><rect x="9" y="14" width="4" height="1"/></g><g visibility="hidden"><animate attributeName="visibility" values="hidden;visible;hidden;visible;hidden;visible;hidden;hidden" dur="2s" calcMode="discrete" fill="freeze"/><rect x="5" y="0" width="6" height="1"/><rect x="3" y="1" width="10" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="2" y="2" width="12" height="1"/><rect x="15" y="2" width="1" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="2" y="3" width="3" height="1"/><rect x="6" y="3" width="4" height="1"/><rect x="11" y="3" width="3" height="1"/><rect x="15" y="3" width="1" height="1"/><rect x="0" y="4" width="4" height="1"/><rect x="5" y="4" width="1" height="1"/><rect x="7" y="4" width="2" height="1"/><rect x="10" y="4" width="1" height="1"/><rect x="12" y="4" width="4" height="1"/><rect x="1" y="5" width="14" height="1"/><rect x="2" y="6" width="4" height="1"/><rect x="7" y="6" width="2" height="1"/><rect x="10" y="6" width="4" height="1"/><rect x="2" y="7" width="5" height="1"/><rect x="9" y="7" width="5" height="1"/><rect x="2" y="8" width="12" height="1"/><rect x="2" y="9" width="2" height="1"/><rect x="5" y="9" width="2" height="1"/><rect x="9" y="9" width="2" height="1"/><rect x="12" y="9" width="2" height="1"/><rect x="0" y="10" width="1" height="1"/><rect x="2" y="10" width="2" height="1"/><rect x="5" y="10" width="2" height="1"/><rect x="9" y="10" width="2" height="1"/><rect x="12" y="10" width="2" height="1"/><rect x="15" y="10" width="1" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="5" y="11" width="2" height="1"/><rect x="9" y="11" width="2" height="1"/><rect x="12" y="11" width="4" height="1"/><rect x="3" y="12" width="1" height="1"/><rect x="5" y="12" width="2" height="1"/><rect x="9" y="12" width="2" height="1"/><rect x="12" y="12" width="1" height="1"/><rect x="3" y="13" width="4" height="1"/><rect x="9" y="13" width="4" height="1"/></g></g></svg></span>
+      <div class="term screen notch big">
+        <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="cmd"><span class="pr os-pr" role="img" aria-label="On macOS and Linux"><svg aria-hidden="true"><use href="#os-apple"/></svg><svg aria-hidden="true"><use href="#os-linux"/></svg></span><code>curl -fsSL <b>https://www.codopus.ai/install.sh</b> | sh</code><button class="copy notch" type="button" data-copy="curl -fsSL https://www.codopus.ai/install.sh | sh" aria-label="Copy: curl -fsSL https://www.codopus.ai/install.sh | sh"><span class="say">Copy</span><span class="said"><svg class="px" viewBox="0 0 7 5" width="14" height="10" aria-hidden="true"><rect x="6" y="0" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/></svg>Copied</span><span class="fail">Selected</span></button></div>
+        <div class="cmd"><span class="pr os-pr" role="img" aria-label="On Windows, in PowerShell"><svg aria-hidden="true"><use href="#os-windows"/></svg></span><code>irm <b>https://www.codopus.ai/install.ps1</b> | iex</code><button class="copy notch" type="button" data-copy="irm https://www.codopus.ai/install.ps1 | iex" aria-label="Copy: irm https://www.codopus.ai/install.ps1 | iex"><span class="say">Copy</span><span class="said"><svg class="px" viewBox="0 0 7 5" width="14" height="10" aria-hidden="true"><rect x="6" y="0" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/></svg>Copied</span><span class="fail">Selected</span></button></div>
+        <div class="cmd"><span class="pr" aria-hidden="true">&gt;</span><code>/codopus<span class="cmt">in Claude Code, opens the panel</span></code><button class="copy notch" type="button" data-copy="/codopus" aria-label="Copy: /codopus"><span class="say">Copy</span><span class="said"><svg class="px" viewBox="0 0 7 5" width="14" height="10" aria-hidden="true"><rect x="6" y="0" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/></svg>Copied</span><span class="fail">Selected</span></button></div>
+      </div>
+    </div>
+    <div class="two block">
+      <ul class="cells">
+        <li class="is-plain"><code class="long">/plugin disable codopus@codopus</code> turns it off.</li>
+        <li>It needs <a href="#know">a recent Claude Code</a> and <a href="#before">adds its author's working principles</a> to every chat.</li>
+      </ul>
+      <div class="ways">
+        <details>
+          <summary><svg class="px" viewBox="0 0 5 5" width="10" height="10" aria-hidden="true"><rect x="2" y="0" width="1" height="1"/><rect x="2" y="1" width="1" height="1"/><rect x="0" y="2" width="5" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/></svg><svg class="px" viewBox="0 0 5 5" width="10" height="10" aria-hidden="true"><rect x="0" y="2" width="5" height="1"/></svg>In the Claude desktop app</summary>
+          <div class="in"><p>Typing <code>/plugin</code> there opens the plugin screen instead of installing. Click + next to the prompt box, then Plugins. Add a marketplace with <code>dimka3553/codopus</code>, then add the plugin named <code>codopus</code>.</p></div>
+        </details>
+        <details>
+          <summary><svg class="px" viewBox="0 0 5 5" width="10" height="10" aria-hidden="true"><rect x="2" y="0" width="1" height="1"/><rect x="2" y="1" width="1" height="1"/><rect x="0" y="2" width="5" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/></svg><svg class="px" viewBox="0 0 5 5" width="10" height="10" aria-hidden="true"><rect x="0" y="2" width="5" height="1"/></svg>At the Claude Code prompt in a terminal</summary>
+          <div class="in">
+            <div class="term screen notch">
+              <div class="cmd"><span class="pr" aria-hidden="true">&gt;</span><code>/plugin marketplace add <b>dimka3553/codopus</b></code><button class="copy notch" type="button" data-copy="/plugin marketplace add dimka3553/codopus" aria-label="Copy: /plugin marketplace add dimka3553/codopus"><span class="say">Copy</span><span class="said"><svg class="px" viewBox="0 0 7 5" width="14" height="10" aria-hidden="true"><rect x="6" y="0" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/></svg>Copied</span><span class="fail">Selected</span></button></div>
+              <div class="cmd"><span class="pr" aria-hidden="true">&gt;</span><code>/plugin install <b>codopus@codopus</b></code><button class="copy notch" type="button" data-copy="/plugin install codopus@codopus" aria-label="Copy: /plugin install codopus@codopus"><span class="say">Copy</span><span class="said"><svg class="px" viewBox="0 0 7 5" width="14" height="10" aria-hidden="true"><rect x="6" y="0" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/></svg>Copied</span><span class="fail">Selected</span></button></div>
+            </div>
+          </div>
+        </details>
+        <details>
+          <summary><svg class="px" viewBox="0 0 5 5" width="10" height="10" aria-hidden="true"><rect x="2" y="0" width="1" height="1"/><rect x="2" y="1" width="1" height="1"/><rect x="0" y="2" width="5" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/></svg><svg class="px" viewBox="0 0 5 5" width="10" height="10" aria-hidden="true"><rect x="0" y="2" width="5" height="1"/></svg>If the short form fails over SSH</summary>
+          <div class="in"><p>Use the full address in its place:</p><p><code class="long">https://github.com/dimka3553/codopus.git</code></p></div>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec ref" id="know">
+  <div class="body">
+    <h2>Good to know</h2>
+    <div class="needs six-up block">
+      <div class="notch big" id="tokens">
+        <h3>It uses tokens faster</h3>
+        <p>Five tasks at once use them about five times as fast, so limits run out sooner.</p>
+      </div>
+      <div class="notch big" id="before">
+        <h3>It adds its author's principles</h3>
+        <p>Short rules that shape how Claude answers. <a href="https://github.com/dimka3553/codopus/blob/main/mods/codopus/rules/CLAUDE.md">Read the principles</a>.</p>
+      </div>
+      <div class="notch big">
+        <h3>It can ask for your Mac's password</h3>
+        <p>Only for an admin command you allow. Never saved.</p>
+      </div>
+      <div class="notch big">
+        <h3>What it needs</h3>
+        <p>Claude Code (tested with 2.1.325), Opus and Sonnet, and <code>jq</code> for Stats.</p>
+      </div>
+      <div class="notch big">
+        <h3>Where it works</h3>
+        <ul class="os" aria-label="Works on macOS, Windows and Linux"><li><svg width="20" height="20" aria-hidden="true"><use href="#os-apple"/></svg>macOS</li><li><svg width="20" height="20" aria-hidden="true"><use href="#os-windows"/></svg>Windows</li><li><svg width="20" height="20" aria-hidden="true"><use href="#os-linux"/></svg>Linux</li></ul>
+        <p>In a terminal or the desktop app. On Windows, with Git for Windows, which Claude Code needs there. Not under WSL.</p>
+      </div>
+      <div class="notch big">
+        <h3>You can turn it off</h3>
+        <p><code>uninstall</code> removes it, and your memory folder stays.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section class="sec ref" id="code">
+  <div class="body">
+    <h2>Where the code is.</h2>
+    <div class="code-two block">
+      <div class="code-notes">
+        <p class="repo"><span class="addr">github.com/dimka3553/codopus</span></p>
+        <p>The README has every setting. MIT licence.</p>
+        <p><a class="btn" href="https://github.com/dimka3553/codopus"><span>Open on GitHub <svg class="px" viewBox="0 0 5 5" width="15" height="15" aria-hidden="true"><rect x="1" y="0" width="4" height="1"/><rect x="3" y="1" width="2" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="0" y="4" width="1" height="1"/></svg></span></a></p>
+      </div>
+      <figure>
+        <div class="tree screen notch big">
+          <b>~/.claude/codopus</b>
+          <div>index.md<span>your topics, one line each</span></div>
+          <div>streams/<span>notes on each topic</span></div>
+          <div>words/<span>your messages, word for word</span></div>
+          <div>work/<span>what helpers and connected tools found</span></div>
+          <div>reports/<span>results of finished tasks</span></div>
+          <div>asks/<span>what you asked and what was done</span></div>
+          <div>finished/<span>each chat's Finished list</span></div>
+          <div>servers.json<span>local servers it last saw</span></div>
+          <div>log.md<span>its own log</span></div>
+        </div>
+        <figcaption class="note">Everything Codopus saves, as plain files. Delete it to start over.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+</main>
+
+
+<hr class="rule">
+
+<footer class="foot">
+  <a class="brand" href="#top"><svg class="octo mark" viewBox="0 0 16 16" width="32" height="32" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor"><rect x="5" y="1" width="6" height="1"/><rect x="3" y="2" width="10" height="1"/><rect x="2" y="3" width="12" height="1"/><rect x="2" y="4" width="2" height="1"/><rect x="6" y="4" width="4" height="1"/><rect x="12" y="4" width="2" height="1"/><rect x="2" y="5" width="2" height="1"/><rect x="5" y="5" width="5" height="1"/><rect x="11" y="5" width="3" height="1"/><rect x="2" y="6" width="12" height="1"/><rect x="2" y="7" width="12" height="1"/><rect x="2" y="8" width="2" height="1"/><rect x="5" y="8" width="2" height="1"/><rect x="9" y="8" width="2" height="1"/><rect x="12" y="8" width="2" height="1"/><rect x="2" y="9" width="2" height="1"/><rect x="5" y="9" width="2" height="1"/><rect x="9" y="9" width="2" height="1"/><rect x="12" y="9" width="2" height="1"/><rect x="0" y="10" width="1" height="1"/><rect x="2" y="10" width="2" height="1"/><rect x="5" y="10" width="2" height="1"/><rect x="9" y="10" width="2" height="1"/><rect x="12" y="10" width="2" height="1"/><rect x="15" y="10" width="1" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="5" y="11" width="2" height="1"/><rect x="9" y="11" width="2" height="1"/><rect x="12" y="11" width="4" height="1"/><rect x="5" y="12" width="2" height="1"/><rect x="9" y="12" width="2" height="1"/><rect x="3" y="13" width="1" height="1"/><rect x="5" y="13" width="2" height="1"/><rect x="9" y="13" width="2" height="1"/><rect x="12" y="13" width="1" height="1"/><rect x="3" y="14" width="4" height="1"/><rect x="9" y="14" width="4" height="1"/></g></svg>Codopus</a>
+  <span>Codopus is an independent mod for Claude Code. It is not affiliated with or endorsed by Anthropic.</span>
+  <a href="changelog.html">Changelog</a>
+  <a href="privacy.html">Privacy</a>
+  <a href="#cookies" data-cookies>Cookies</a>
+  <a class="ext" href="https://github.com/dimka3553/codopus">GitHub <svg class="px" viewBox="0 0 5 5" width="10" height="10" aria-hidden="true"><rect x="1" y="0" width="4" height="1"/><rect x="3" y="1" width="2" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="0" y="4" width="1" height="1"/></svg></a>
+</footer>
+</div>
+<div id="said" class="note" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
+<script src="octo3d.js"></script>
+<script src="site.js"></script>
+<script src="consent.js"></script>
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)}</script>
+<script defer src="/_vercel/insights/script.js"></script>
+</body>
+</html>

@@ -1,6 +1,8 @@
 # Codopus
 
-> Codopus is a free, open-source (MIT) mod for Claude Code, Anthropic's coding agent, for macOS, Windows and Linux. Each message you send in a chat becomes a task that Claude runs in the background, so the chat is free for your next message straight away. A panel beside the chat shows every task as a card, questions that need you come to the top of it, and what each finished task found is kept in a Results list. Codopus is not made by Anthropic.
+> Codopus is a Mac app that puts your coding agents in one group chat. Each request becomes a task that works beside the others on a screen of its own, questions from every task wait on cards with answer buttons, and what each task found is kept so the next one starts from it. It is installed from https://www.codopus.ai with a download or one line in Terminal: `curl -fsSL https://www.codopus.ai/app.sh | sh` (Macs with an Apple chip). Codopus is an unofficial app based on the T3 Code source, not affiliated with T3 Tools, Inc. or Anthropic.
+
+Codopus also comes as a free, open-source (MIT) plugin for Claude Code, Anthropic's coding agent, for macOS, Windows and Linux, described at https://www.codopus.ai/plugin and in the rest of this page. Each message you send in a chat becomes a task that Claude runs in the background, so the chat is free for your next message straight away. A panel beside the chat shows every task as a card, questions that need you come to the top of it, and what each finished task found is kept in a Results list. Codopus is not made by Anthropic.
 
 - Website: https://www.codopus.ai
 - Source code: https://github.com/dimka3553/codopus

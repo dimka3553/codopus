@@ -1,0 +1,2 @@
+- codopus.ai now opens on the Codopus app for Mac: a new homepage in the app's own look, with a Download button, the one-line install and what each version brought. codopus.ai/app shows the same page.
+- The plugin for Claude Code has its own page at codopus.ai/plugin, linked from the homepage.
