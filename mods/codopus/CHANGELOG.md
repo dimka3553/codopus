@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.513 · 13 December 2026
+- When a new version of the Codopus app goes out, codopus.ai, the install line and the Download button hand it to everyone within half a minute: an install right after a release no longer gets the version before.
+
 ## 0.2.512 · 13 December 2026
 - Every page of codopus.ai now has the Codopus app's look: the plugin page, the tour, the leaderboard, privacy and the changelog share the homepage's top bar, footer, icon and type, and the plugin page opens on the coloured task octopuses.
 - A link to codopus.ai shared in a chat or a post shows a new picture: the task octopuses under the page's headline.
