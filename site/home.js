@@ -1,4 +1,5 @@
-// codopus.ai's homepage: the copy buttons, the newest version of the app, and the chat that plays in the product view.
+// codopus.ai's homepage: the copy buttons, the newest version of the app, the leaderboard's live count, and the chat that
+// plays in the product view.
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]
   const said = $('#said')
@@ -24,7 +25,7 @@
     const date = new Date(`${text}T00:00:00Z`)
     return isNaN(date) ? '' : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   }
-  const SHOWN = 6
+  const SHOWN = 3
   ;(async () => {
     let page
     try {
@@ -33,7 +34,7 @@
     } catch {}
     if (!page || typeof page.version !== 'string') return
     const disk = (page.files ?? []).find(file => file.kind === 'dmg' && file.arch === 'arm64' && /^Codopus-[0-9.]+-arm64\.dmg$/.test(file.name))
-    const facts = [`Version ${page.version}`, day(page.date), 'For Macs with an Apple chip', disk && `${Math.round(disk.size / 1e6)} MB`].filter(Boolean).join(' · ')
+    const facts = `Version ${page.version} · For Macs with an Apple chip`
     for (const line of $$('[data-newest]')) line.textContent = facts
     // straight to the file, without the hop through /app/download
     if (disk) for (const link of $$('[data-download]')) link.href = `/app/${disk.name}`
@@ -60,12 +61,55 @@
     else if (location.hash === '#new') $('#new').scrollIntoView()
   })()
 
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  // ---- The proof: the work the people on the leaderboard have had done so far, added up and counted on as you watch ----
+  const proof = $('#proof')
+  if (proof) {
+    const work = $('[data-work]', proof), clock = $('[data-clock]', proof), people = $('[data-people]', proof), tasks = $('[data-tasks]', proof)
+    const two = n => String(n).padStart(2, '0')
+    // 125d 17h 32m 08s, and without its seconds for the time on the clock
+    const span = (ms, seconds) => {
+      const s = Math.floor(ms / 1000), d = Math.floor(s / 86400)
+      return `${d ? `${d.toLocaleString('en-US')}d ` : ''}${Math.floor(s / 3600) % 24}h ${two(Math.floor(s / 60) % 60)}m${seconds ? ` ${two(s % 60)}s` : ''}`
+    }
+    const EVERY = 30000, AHEAD = 45000
+    let board, at = 0, worked = 0, passed = 0, ticking
+    // Between the board's answers the count goes on at the last seven days' pace: never back, and never further ahead of
+    // an answer than the wait for the next one, so with nobody at work it soon stands still
+    const paint = () => {
+      const since = Math.min(Date.now() - at, AHEAD)
+      worked = Math.max(worked, board.work + board.pace.work * since)
+      passed = Math.max(passed, board.clock + board.pace.clock * since)
+      work.textContent = span(worked, true)
+      clock.textContent = span(passed, false)
+    }
+    const ask = async () => {
+      try {
+        const answer = await fetch('/api/work')
+        if (!answer.ok) return
+        const body = await answer.json()
+        if (!(body.work > 0 && body.clock > 0)) return
+        board = { work: body.work, clock: body.clock, pace: { work: +body.pace?.work || 0, clock: +body.pace?.clock || 0 } }
+        at = Date.now()
+        const count = n => Math.round(+n || 0).toLocaleString('en-US')
+        people.textContent = body.people > body.shown ? `the top ${count(body.shown)} of ${count(body.people)} people` : body.shown === 1 ? '1 person' : `${count(body.shown)} people`
+        tasks.textContent = count(body.tasks)
+        paint()
+        proof.hidden = false
+        ticking ??= setInterval(() => { if (!document.hidden) paint() }, still ? 1000 : 100)
+      } catch {}
+    }
+    ask()
+    setInterval(() => { if (!document.hidden) ask() }, EVERY)
+  }
+
   // ---- The crew of the first screen: tasks finish and new ones start, so there is always work being done ----
-  const crew = $('#crew'), still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const crew = $('#crew')
   if (crew) {
     // the octopuses come up once; after that a hop or a hover must not bring them up again
     setTimeout(() => crew.classList.add('is-up'), 1600)
-    const next = ['Dark mode for emails', 'Fix the flaky test', 'Clean up the old flags', 'Check the new release', 'Cut the bundle in half', 'Add export to CSV', 'Translate to German', 'Test the checkout', 'Update the docs']
+    const next = ['Add dark mode', 'Fix a flaky test', 'Remove old flags', 'Check the release', 'Shrink the bundle', 'Add search', 'Add German', 'Test the checkout', 'Update the docs']
     const mates = $$('.mate', crew).filter(mate => mate.dataset.state !== 'asking')
     let at = 0
     for (const mate of mates) mate.since = at++
