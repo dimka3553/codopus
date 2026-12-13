@@ -1,0 +1,2 @@
+- The leaderboard names every maker's models: GPT-5.5 Codex, Gemini 3 Pro and Grok now read as such on the board, your page and its share picture, each with its own colour on the timeline, and the pages no longer say Claude tasks or Anthropic prices.
+- While the Codopus app is sending your figures to the leaderboard, Codopus in Claude Code leaves it to the app, whose figures also count the app's own chats, so your row no longer swings between the two.
