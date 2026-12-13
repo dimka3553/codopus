@@ -7,109 +7,46 @@
 <meta name="description" content="What changed in each version of Codopus, the mod for Claude Code.">
 <link rel="canonical" href="https://www.codopus.ai/changelog.html">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#111112" media="(prefers-color-scheme:dark)">
-<meta name="theme-color" content="#FAF9F5" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0f0f11" media="(prefers-color-scheme:dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Codopus changelog">
 <meta property="og:description" content="What changed in each version of Codopus, the mod for Claude Code.">
 <meta property="og:url" content="https://www.codopus.ai/changelog.html">
-<meta property="og:image" content="https://www.codopus.ai/og.png">
+<meta property="og:image" content="https://www.codopus.ai/og-plugin.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Codopus octopus in 3D, a task on each of its eight arms, beside the words: Do 3× more with Claude Code, at the same time.">
+<meta property="og:image:alt" content="Seven Codopus octopuses in different colours, each a task of its own, under the words: Do 3× more with Claude Code, at the same time.">
 <meta property="og:site_name" content="Codopus">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Codopus changelog">
 <meta name="twitter:description" content="What changed in each version of Codopus, the mod for Claude Code.">
-<meta name="twitter:image" content="https://www.codopus.ai/og.png">
+<meta name="twitter:image" content="https://www.codopus.ai/og-plugin.png">
 <!-- Made by src/codopus/build.mjs from mods/codopus/CHANGELOG.md and src/codopus/changelog-page.html: change those, never this file -->
-<style>
-/* ---- Codopus design system: tokens and base, as on the home page ---- */
-:root{
-  color-scheme:dark;
-  /* one cell is the unit of everything: the octopus, the corners, the spacing */
-  --cell:4px;
-  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s6:24px;--s8:32px;--s12:48px;--s16:64px;--s24:96px;--s32:128px;
-  /* faces */
-  --sans:"Helvetica Neue",Helvetica,Arial,sans-serif;
-  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
-  /* type scale */
-  --t-note:13px;--t-small:15px;--t-body:18px;--t-lead:22px;--t-title:22px;
-  --t-head:clamp(30px,5vw,44px);--t-display:clamp(40px,7.2vw,68px);
-  /* the page, dark */
-  --ground:#111112;--raised:#1C1C1F;--line:#2F2F35;
-  --ink:#F3F2EF;--soft:#A6A6AB;--faint:#6A6A70;
-  /* purple is the octopus and the one thing to press */
-  --purple:#8A63F0;--purple-lift:#A58BFA;--purple-deep:#6A45D8;--purple-ink:#A58BFA;--on-purple:#111112;
-  /* green only says finished, coral only says trouble */
-  --green:#4EBA65;--green-ink:#5FC553;--coral:#FF6B4A;--coral-ink:#FF8163;
-  /* screens show the app, which is dark, so they stay dark in both themes */
-  --screen:#0A0A0B;--screen-raised:#252527;--screen-line:#34343A;--screen-key:#3A3A41;
-  --screen-ink:#F3F2EF;--screen-soft:#A6A6AB;--screen-purple:#A58BFA;--screen-green:#5FC553;
-  /* motion: quarter-second beats, moved in steps */
-  --beat:250ms;
-  /* measures */
-  --page:1120px;--text:640px;--rail:96px;--gutter:24px;
-}
-@media (prefers-color-scheme:light){:root{
-  color-scheme:light;
-  --ground:#FAF9F5;--raised:#EFEDE5;--line:#D9D6CB;
-  --ink:#18181A;--soft:#5C5C63;--faint:#9A9AA2;
-  --purple-ink:#6A45D8;--green-ink:#2B7A3D;--coral-ink:#C2401F;
-}}
-@media (max-width:640px){:root{--t-body:17px;--t-lead:19px;--t-title:20px;--gutter:16px}}
-
-/* ---- base ---- */
-*,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scroll-padding-top:var(--s6)}
-body{margin:0;background:var(--ground);color:var(--ink);font:400 var(--t-body)/1.55 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-h1,h2,h3,p,ul,ol,figure{margin:0}
-ul,ol{padding:0;list-style:none}
-img,video,svg{display:block;max-width:100%}
-h1{font:700 var(--t-display)/1.04 var(--sans);letter-spacing:-.035em;text-wrap:balance}
-h2{font:700 var(--t-head)/1.1 var(--sans);letter-spacing:-.03em;text-wrap:balance}
-h3{font:700 var(--t-title)/1.25 var(--sans);letter-spacing:-.01em}
-.lead{font-size:var(--t-lead);line-height:1.45;color:var(--soft);max-width:var(--text);text-wrap:pretty}
-.small{font-size:var(--t-small);line-height:1.5}
-.note{font:400 var(--t-note)/1.4 var(--mono);color:var(--soft)}
-.soft{color:var(--soft)}
-.name{color:var(--purple-ink)}
-a{color:inherit;text-decoration:underline;text-decoration-color:var(--purple);text-decoration-thickness:2px;text-underline-offset:4px}
-a:hover{color:var(--purple-ink)}
-:focus-visible{outline:2px solid var(--purple-ink);outline-offset:3px}
-code,kbd{font:400 .88em/1.4 var(--mono)}
-p code,li code{background:var(--raised);padding:0 var(--s1);white-space:nowrap}
-code.long{white-space:normal;overflow-wrap:anywhere}
-::selection{background:var(--purple);color:var(--on-purple)}
-
-/* ---- this page ---- */
-.wrap{max-width:calc(var(--text) + 2*var(--gutter));margin:0 auto;padding:0 var(--gutter)}
-.top{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);padding:var(--s4) 0}
-.brand{display:flex;align-items:center;gap:var(--s3);font-weight:700;text-decoration:none}
-.top nav{display:flex;gap:var(--s6)}
-.top nav a{text-decoration:none;color:var(--soft);font-size:var(--t-small);padding:var(--s3) 0}
-.top nav a:hover{color:var(--ink)}
-.head{padding:var(--s12) 0 var(--s8)}
-.head .lead{margin-top:var(--s3)}
-section{padding:var(--s6) 0;border-top:var(--cell) solid transparent;background:repeating-linear-gradient(90deg,var(--line) 0 var(--cell),transparent var(--cell) var(--s3)) top/100% var(--cell) no-repeat}
-section h2{font-size:var(--t-title)}
-section .note{margin:var(--s1) 0 var(--s3)}
-section li{position:relative;padding-left:var(--s6);margin-top:var(--s2)}
-section li::before{content:"";position:absolute;left:0;top:.6em;width:var(--s2);height:var(--s2);background:var(--purple)}
-.foot{display:flex;flex-wrap:wrap;gap:var(--s3) var(--s6);padding:var(--s12) 0 var(--s16);color:var(--soft);font-size:var(--t-small)}
-</style>
+<link rel="stylesheet" href="/site.css">
 </head>
 <body>
-<div class="wrap">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="mark" viewBox="0 0 96 96"><path fill="currentColor" d="M18 34C18 23.19 17.69 16.96 22.2 13.36C26.7 9.75 34.49 10 48 10C61.51 10 69.3 9.75 73.8 13.36C78.31 16.96 78 23.19 78 34C78 42.61 78.2 48.31 76 52.1V64A6 6 0 0 0 80.45 69.8A6 6 0 0 0 87.2 67A4 4 0 0 1 92.66 65.54A4 4 0 0 1 94.12 71A14 14 0 0 1 78.38 77.52A14 14 0 0 1 68 64V57.14C65.77 57.6 63.13 57.82 60 57.92V82A4 4 0 0 1 56 86A4 4 0 0 1 52 82V58C50.73 58 49.39 58 48 58C46.61 58 45.27 58 44 58V82A4 4 0 0 1 40 86A4 4 0 0 1 36 82V57.92C32.87 57.82 30.23 57.6 28 57.14V64A14 14 0 0 1 17.62 77.52A14 14 0 0 1 1.88 71A4 4 0 0 1 3.34 65.54A4 4 0 0 1 8.8 67A6 6 0 0 0 15.55 69.8A6 6 0 0 0 20 64V52.1C17.8 48.31 18 42.61 18 34ZM38 28A4 4 0 0 0 34 32V40A4 4 0 0 0 38 44A4 4 0 0 0 42 40V32A4 4 0 0 0 38 28ZM58 28A4 4 0 0 0 54 32V40A4 4 0 0 0 58 44A4 4 0 0 0 62 40V32A4 4 0 0 0 58 28Z"/></symbol>
+<symbol id="word" viewBox="0 0 366.05 98.5"><path d="M41.1 67.69A24.25 24.25 0 0 1 7 67.3A24.25 24.25 0 0 1 7 33.2A24.25 24.25 0 0 1 41.1 32.81L35.19 38.92A15.75 15.75 0 0 0 13.05 39.18A15.75 15.75 0 0 0 13.05 61.32A15.75 15.75 0 0 0 35.19 61.58ZM49.2 50.25A24.25 24.25 0 0 1 85.58 29.25A24.25 24.25 0 0 1 85.57 71.25A24.25 24.25 0 0 1 49.2 50.25ZM57.7 50.25A15.75 15.75 0 0 0 81.33 63.89A15.75 15.75 0 0 0 81.33 36.61A15.75 15.75 0 0 0 57.7 50.25ZM106.1 50.25A24.25 24.25 0 0 1 142.47 29.25A24.25 24.25 0 0 1 142.47 71.25A24.25 24.25 0 0 1 106.1 50.25ZM114.6 50.25A15.75 15.75 0 0 0 138.22 63.89A15.75 15.75 0 0 0 138.22 36.61A15.75 15.75 0 0 0 114.6 50.25ZM146.1 4.25H154.6V74.5H146.1ZM165.1 50.25A24.25 24.25 0 0 1 201.47 29.25A24.25 24.25 0 0 1 201.47 71.25A24.25 24.25 0 0 1 165.1 50.25ZM173.6 50.25A15.75 15.75 0 0 0 197.22 63.89A15.75 15.75 0 0 0 197.22 36.61A15.75 15.75 0 0 0 173.6 50.25ZM222 50.25A24.25 24.25 0 0 1 258.38 29.25A24.25 24.25 0 0 1 258.38 71.25A24.25 24.25 0 0 1 222 50.25ZM230.5 50.25A15.75 15.75 0 0 0 254.12 63.89A15.75 15.75 0 0 0 254.12 36.61A15.75 15.75 0 0 0 230.5 50.25ZM222 26H230.5V94.25H222ZM287.4 26V53.05A12.95 12.95 0 0 0 300.35 66A12.95 12.95 0 0 0 313.3 53.05V26H321.8V53.05A21.45 21.45 0 0 1 300.35 74.5A21.45 21.45 0 0 1 278.9 53.05V26ZM313.3 26H321.8V74.5H313.3ZM356.33 36.71A5.75 5.75 0 0 0 351.8 34.5H345.4A5.75 5.75 0 0 0 339.65 40.25A5.75 5.75 0 0 0 345.4 46H351.8A14.25 14.25 0 0 1 366.05 60.25A14.25 14.25 0 0 1 351.8 74.5H345.4A14.25 14.25 0 0 1 334.17 69.02L340.87 63.79A5.75 5.75 0 0 0 345.4 66H351.8A5.75 5.75 0 0 0 357.55 60.25A5.75 5.75 0 0 0 351.8 54.5H345.4A14.25 14.25 0 0 1 331.15 40.25A14.25 14.25 0 0 1 345.4 26H351.8A14.25 14.25 0 0 1 363.03 31.48Z" fill="currentColor"/></symbol></defs></svg>
+<a class="skip" href="#main">Skip to the page</a>
 <header class="top">
-  <a class="brand" href="/"><svg class="octo mark" viewBox="0 0 16 16" width="32" height="32" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor"><rect x="5" y="1" width="6" height="1"/><rect x="3" y="2" width="10" height="1"/><rect x="2" y="3" width="12" height="1"/><rect x="2" y="4" width="2" height="1"/><rect x="6" y="4" width="4" height="1"/><rect x="12" y="4" width="2" height="1"/><rect x="2" y="5" width="2" height="1"/><rect x="5" y="5" width="5" height="1"/><rect x="11" y="5" width="3" height="1"/><rect x="2" y="6" width="12" height="1"/><rect x="2" y="7" width="12" height="1"/><rect x="2" y="8" width="2" height="1"/><rect x="5" y="8" width="2" height="1"/><rect x="9" y="8" width="2" height="1"/><rect x="12" y="8" width="2" height="1"/><rect x="2" y="9" width="2" height="1"/><rect x="5" y="9" width="2" height="1"/><rect x="9" y="9" width="2" height="1"/><rect x="12" y="9" width="2" height="1"/><rect x="0" y="10" width="1" height="1"/><rect x="2" y="10" width="2" height="1"/><rect x="5" y="10" width="2" height="1"/><rect x="9" y="10" width="2" height="1"/><rect x="12" y="10" width="2" height="1"/><rect x="15" y="10" width="1" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="5" y="11" width="2" height="1"/><rect x="9" y="11" width="2" height="1"/><rect x="12" y="11" width="4" height="1"/><rect x="5" y="12" width="2" height="1"/><rect x="9" y="12" width="2" height="1"/><rect x="3" y="13" width="1" height="1"/><rect x="5" y="13" width="2" height="1"/><rect x="9" y="13" width="2" height="1"/><rect x="12" y="13" width="1" height="1"/><rect x="3" y="14" width="4" height="1"/><rect x="9" y="14" width="4" height="1"/></g></svg>Codopus</a>
-  <nav><a href="/">Home</a><a href="/leaderboard">Leaderboard</a></nav>
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Codopus, home"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><svg class="word" viewBox="0 0 366.05 98.5" aria-hidden="true"><use href="#word"/></svg></a>
+    <nav aria-label="Pages">
+      <a class="opt" href="/">The Mac app</a>
+      <a class="opt" href="/plugin">Plugin</a>
+      <a class="opt" href="/leaderboard">Leaderboard</a>
+      <a class="opt" href="https://github.com/dimka3553/codopus">GitHub</a>
+      <a class="go" href="/app/download">Download</a>
+    </nav>
+  </div>
 </header>
-<main>
+<main id="main" class="wrap page">
 <div class="head">
   <h1>Changelog</h1>
   <p class="lead">What changed in each version of Codopus, newest first. Codopus never updates itself. When a new version is out, its panel shows what is new, and you press Download and then Install.</p>
 </div>
+<section id="v0.2.512"><h2>v0.2.512</h2><p class="note">13 December 2026</p><ul><li>Every page of codopus.ai now has the Codopus app's look: the plugin page, the tour, the leaderboard, privacy and the changelog share the homepage's top bar, footer, icon and type, and the plugin page opens on the coloured task octopuses.</li><li>A link to codopus.ai shared in a chat or a post shows a new picture: the task octopuses under the page's headline.</li></ul></section>
 <section id="v0.2.511"><h2>v0.2.511</h2><p class="note">13 December 2026</p><ul><li>codopus.ai now opens on the Codopus app for Mac: a new homepage in the app's own look, with a Download button, the one-line install and what each version brought. codopus.ai/app shows the same page.</li><li>The plugin for Claude Code has its own page at codopus.ai/plugin, linked from the homepage.</li></ul></section>
 <section id="v0.2.510"><h2>v0.2.510</h2><p class="note">13 December 2026</p><ul><li>The leaderboard names every maker's models: GPT-5.5 Codex, Gemini 3 Pro and Grok now read as such on the board, your page and its share picture, each with its own colour on the timeline, and the pages no longer say Claude tasks or Anthropic prices.</li><li>While the Codopus app is sending your figures to the leaderboard, Codopus in Claude Code leaves it to the app, whose figures also count the app's own chats, so your row no longer swings between the two.</li></ul></section>
 <section id="v0.2.509"><h2>v0.2.509</h2><p class="note">13 December 2026</p><ul><li>codopus.ai/app is a new page for the Codopus app on a Mac: one line in Terminal installs it, and the page names the newest version and what each one brought.</li></ul></section>
@@ -624,9 +561,16 @@ section li::before{content:"";position:absolute;left:0;top:.6em;width:var(--s2);
 <section id="v0.2.0"><h2>v0.2.0</h2><p class="note">12 November 2026</p><ul><li>Adds the Stats, Memory, About and Config tabs to the panel.</li><li>Adds a card that shows when a task needs you, a way to store keys and passwords, and a short clip of the panel.</li><li>Adds a website and the details Anthropic's plugin directory asks for.</li></ul></section>
 <section id="v0.1.0"><h2>v0.1.0</h2><p class="note">11 November 2026</p><ul><li>First public version: every chat does its tasks in the background and says how they are going.</li><li>Saves your words and Claude's answers, keeps topics, and keeps chats small.</li></ul></section>
 </main>
-<footer class="foot"><a href="https://github.com/dimka3553/codopus/blob/main/mods/codopus/CHANGELOG.md">The same changelog on GitHub</a> <a href="privacy.html">Privacy</a> <a href="#cookies" data-cookies>Cookies</a></footer>
+<footer class="foot">
+  <div class="wrap">
+    <div class="about">
+      <a class="brand" href="/" aria-label="Codopus, home"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><svg class="word" viewBox="0 0 366.05 98.5" aria-hidden="true"><use href="#word"/></svg></a>
+      <p>Codopus is an independent mod for Claude Code. It is not affiliated with or endorsed by Anthropic.</p>
+    </div>
+    <nav aria-label="More pages"><a href="https://github.com/dimka3553/codopus/blob/main/mods/codopus/CHANGELOG.md">The same changelog on GitHub</a><a href="/">The Mac app</a><a href="/plugin">Plugin</a><a href="/tour.html">Tour</a><a href="/changelog.html">Changelog</a><a href="/leaderboard">Leaderboard</a><a href="https://github.com/dimka3553/codopus">GitHub</a><a href="/privacy.html">Privacy</a><a href="#cookies" data-cookies>Cookies</a></nav>
+  </div>
+</footer>
 <script src="consent.js"></script>
-</div>
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)}</script>
 <script defer src="/_vercel/insights/script.js"></script>
 </body>
