@@ -1,0 +1,1 @@
+- On codopus.ai's leaderboard, a player who shows their tank has a visit icon beside their name: it opens their tank in a frame with their name and level, with Codopus, the fish swimming and the decorations, by day or night. Visitors can only look.
