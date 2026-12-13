@@ -135,9 +135,10 @@ revoke all on tank.meals from public, anon, authenticated;
 
 -- ---- The rules ----
 
--- The XP that reaches a level (1 to 100), the level some XP reaches, and its stage
+-- The XP that reaches a level (1 to 100), the level some XP reaches, and its stage. The curve is set so that the board's average
+-- player (its last 30 days replayed, tests/tank_replay.py) is a Kid in about a week and a Kraken in about three and a half years
 create or replace function tank.xp_at(l int) returns bigint language sql immutable set search_path = '' as $$
-  select round(10 * power(greatest(least(l, 100), 1) - 1, 2.25))::bigint
+  select round(7 * power(greatest(least(l, 100), 1) - 1, 2.17))::bigint
 $$;
 create or replace function tank.level_of(xp bigint) returns int language sql immutable set search_path = '' as $$
   select coalesce(max(l), 1) from generate_series(1, 100) as g(l) where tank.xp_at(l) <= xp

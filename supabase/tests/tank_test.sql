@@ -214,17 +214,17 @@ do $$ declare r jsonb; n int := 0; begin
   end loop;
 end $$;
 select t.eq('each meal 30 xp', (select bool_and((r->>'xp_gained')::int = 30) from t.meals), true);
-select t.eq('meals until full', (select count(*) from t.meals), 30::bigint);
-select t.eq('ate today', (t.state('busy')->>'ate_today')::int, 900);
-select t.eq('the limit at his level', (t.state('busy')->>'eat_limit')::int, 920);
-select t.eq('pearls after eating', (t.state('busy')->>'pearls')::int, 1240 - 900);
-select t.eq('level after eating', (t.state('busy')->>'level')::int, 8);
-select t.eq('the meal that reached level 5', (select min(n) from t.meals where (r->>'level')::int = 5), 8);
-select t.eq('it levelled up', (select r->>'levelled_up' from t.meals where n = 8), 'true');
-select t.eq('Little one at 5', (select r->>'stage' from t.meals where n = 8), 'Little one');
-select t.eq('Hatchling at 4', (select r->>'stage' from t.meals where n = 7), 'Hatchling');
-select t.err('past the limit', $$select public.tank_feed(t.k('busy'), 'bug_bites')$$, 'too full today: he can eat 20 more XP today, and bug_bites is 30');
-select t.eq('refused meals cost nothing', (t.state('busy')->>'pearls')::int, 340);
+select t.eq('meals until full', (select count(*) from t.meals), 33::bigint);
+select t.eq('ate today', (t.state('busy')->>'ate_today')::int, 990);
+select t.eq('the limit at his level', (t.state('busy')->>'eat_limit')::int, 1000);
+select t.eq('pearls after eating', (t.state('busy')->>'pearls')::int, 1240 - 990);
+select t.eq('level after eating', (t.state('busy')->>'level')::int, 10);
+select t.eq('the meal that reached level 5', (select min(n) from t.meals where (r->>'level')::int = 5), 5);
+select t.eq('it levelled up', (select r->>'levelled_up' from t.meals where n = 5), 'true');
+select t.eq('Little one at 5', (select r->>'stage' from t.meals where n = 5), 'Little one');
+select t.eq('Hatchling at 4', (select r->>'stage' from t.meals where n = 4), 'Hatchling');
+select t.err('past the limit', $$select public.tank_feed(t.k('busy'), 'bug_bites')$$, 'too full today: he can eat 10 more XP today, and bug_bites is 30');
+select t.eq('refused meals cost nothing', (t.state('busy')->>'pearls')::int, 250);
 select t.at('2026-12-03 00:00:01+00');
 select t.eq('a new day: hungry again', (public.tank_feed(t.k('busy'), 'bug_bites')->>'ate_today')::int, 30);
 
