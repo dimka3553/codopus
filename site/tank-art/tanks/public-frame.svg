@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
+<!-- v2 Overlay: frame for a visited public tank, white mat with a rounded window that casts a soft shadow in, and a blank nameplate at the bottom (slots: avatar, name, level; no text in the art). 1200 x 675. Ids prefixed "pub-". -->
+<defs>
+<clipPath id="pub-winc"><path d="M40 16H1160A24 24 0 0 1 1184 40V611A24 24 0 0 1 1160 635H40A24 24 0 0 1 16 611V40A24 24 0 0 1 40 16Z"/></clipPath><filter id="pub-in" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="6"/></filter><filter id="pub-pl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4"/></filter><filter id="pub-bs" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.2"/></filter>
+<linearGradient id="pub-white" x1=".3" y1="0" x2=".7" y2="1"><stop offset=".45" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EEF4F8"/></linearGradient>
+<filter id="pub-pv" x="-10%" y="-30%" width="120%" height="160%" color-interpolation-filters="sRGB"><feOffset in="SourceAlpha" dy="-1.2"/><feGaussianBlur stdDeviation=".25"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#F2FBFF" flood-opacity=".9"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="ri"/></feMerge></filter>
+</defs>
+<g clip-path="url(#pub-winc)"><path fill="#123B5C" fill-opacity=".3" fill-rule="evenodd" style="mix-blend-mode:multiply" transform="translate(3 5)" filter="url(#pub-in)" d="M-40 -40H1240V715H-40ZM40 16H1160A24 24 0 0 1 1184 40V611A24 24 0 0 1 1160 635H40A24 24 0 0 1 16 611V40A24 24 0 0 1 40 16Z"/></g>
+<path fill="#FFFFFF" fill-rule="evenodd" d="M0 0H1200V675H0ZM40 16H1160A24 24 0 0 1 1184 40V611A24 24 0 0 1 1160 635H40A24 24 0 0 1 16 611V40A24 24 0 0 1 40 16Z"/>
+<g clip-path="url(#pub-winc)"><rect x="446" y="610" width="312" height="56" rx="28" fill="#123B5C" fill-opacity=".26" style="mix-blend-mode:multiply" filter="url(#pub-pl)"/></g>
+<g filter="url(#pub-pv)"><rect x="444" y="606" width="312" height="56" rx="28" fill="#FFFFFF"/><rect x="444" y="606" width="312" height="56" rx="28" fill="url(#pub-white)" style="mix-blend-mode:multiply"/></g>
+<circle cx="478" cy="634" r="18" fill="#f6f6f7"/><rect x="508" y="626" width="132" height="16" rx="8" fill="#f6f6f7"/><rect x="660" y="626" width="72" height="16" rx="8" fill="#f6f6f7"/>
+</svg>

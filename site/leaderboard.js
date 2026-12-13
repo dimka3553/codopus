@@ -109,16 +109,51 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
   // ---- the data: Supabase, or a small fake set on this computer with ?mock=1 ----
   const local = ['localhost', '127.0.0.1'].includes(location.hostname)
   const mock = local && q.get('mock') ? q.get('mock') : ''
-  const call = async (fn, args) => {
-    if (mock) return fake(fn, args)
+  const rpc = async (fn, args) => {
     const res = await fetch(LB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: LB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args) })
     if (!res.ok) throw new Error(fn + ' ' + res.status)
     return res.json()
   }
+  const call = (fn, args) => mock ? fake(fn, args) : rpc(fn, args)
+
+  // ---- public tanks: the names whose tank is shown get a visit icon; the tank opens over the board (tank.js, loaded when needed).
+  // Only the two read functions are called, always the real ones; if they fail or are missing the board looks as it always has ----
+  // The list is asked again every five minutes with the board, and when the connection comes back
+  let tanks = new Set(), tanksAt = 0, tankScript = null
+  const loadTanks = async () => {
+    tanksAt = Date.now()
+    try {
+      const rows = await rpc('tank_public_list', {})
+      const names = new Set((Array.isArray(rows) ? rows : []).map(r => r && r.name).filter(n => typeof n === 'string'))
+      if ([...names].join('\n') === [...tanks].join('\n')) return
+      tanks = names
+      if (had) paint(who ? person(lastP) : board(lastRows))
+    } catch {}
+  }
+  window.addEventListener('online', loadTanks)
+  const tankParam = () => new URLSearchParams(location.search).get('tank') || ''
+  const withTank = name => {
+    const u = new URLSearchParams(location.search)
+    name ? u.set('tank', name) : u.delete('tank')
+    const s = u.toString()
+    return location.pathname + (s ? '?' + s : '') + location.hash
+  }
+  const openTank = name => {
+    tankScript = tankScript || new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/tank.js'; s.onload = ok; s.onerror = () => { tankScript = null; no() }; document.head.appendChild(s) })
+    tankScript.then(() => window.CodopusTank.open(name, rpc, () => {
+      // closed by the visitor: back to the board's own address
+      if (!tankParam()) return
+      if (history.state && history.state.tank) history.back(); else history.replaceState(null, '', withTank(''))
+    })).catch(() => {})
+  }
+  window.addEventListener('popstate', () => {
+    const name = tankParam()
+    if (name) openTank(name); else if (window.CodopusTank) window.CodopusTank.close()
+  })
 
   // ---- the page ----
   const view = $('#lb-view'), status = $('#lb-status'), title = $('#lb-title'), lead = $('#lb-lead')
-  let shown = '', stamp = '', failed = false, last = 0, busy = false, lastP = null, had = false
+  let shown = '', stamp = '', failed = false, last = 0, busy = false, lastP = null, had = false, lastRows = []
 
   const paintStatus = () => {
     status.textContent = failed ? 'Couldn\'t reach the leaderboard. Trying again in 30 seconds.' : stamp ? 'Updated ' + ago(stamp) : ''
@@ -143,7 +178,8 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
       const name = r.is_public
         ? `<a href="${esc(personLink(r.name))}">${esc(r.name)}</a>`
         : `${esc(r.name)} <span class="lb-private">private</span>`
-      return `<tr><td class="lb-rank">${r.rank}</td><td class="lb-who">${name}</td><td class="num">${hours(f.work)}</td><td class="num">${hours(f.clock)}</td><td class="num">${eff(f)}</td><td>${r.model ? esc(modelName(r.model)) : '–'}</td><td class="num">${tokens(f.tokens)}</td><td class="num">${money(f.cost)}</td><td class="num">${count(f.tasks)}</td></tr>`
+      const tank = tanks.has(r.name) ? `<a class="lb-tank" href="${esc(withTank(r.name))}" data-tank="${esc(r.name)}" aria-label="Visit ${esc(r.name)}'s tank" title="Visit tank"></a>` : ''
+      return `<tr><td class="lb-rank">${r.rank}</td><td class="lb-who">${name}${tank}</td><td class="num">${hours(f.work)}</td><td class="num">${hours(f.clock)}</td><td class="num">${eff(f)}</td><td>${r.model ? esc(modelName(r.model)) : '–'}</td><td class="num">${tokens(f.tokens)}</td><td class="num">${money(f.cost)}</td><td class="num">${count(f.tasks)}</td></tr>`
     }).join('')
     return `<div class="lb-scroll"><table class="lb-table"><thead><tr><th>#</th><th>Username</th>${head('work', 'Time of work')}${head('clock', 'Time on the clock')}${head('efficiency', 'Efficiency')}<th>Favourite model</th>${head('tokens', 'Tokens')}${head('cost', 'API cost')}<th class="num">Tasks done</th></tr></thead><tbody>${body}</tbody></table></div>
 <p class="lb-count">${total === 1 ? '1 person' : count(total) + ' people'} on the board</p>
@@ -170,7 +206,8 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
       tile('Tasks done', count(s.tasks)),
     ].join('')}</ul>`
     const back = `<p class="lb-back"><a href="${esc(boardLink())}">Back to the leaderboard</a></p>`
-    if (!p.is_public) return rank + tiles + (p.timeline ? timelineHtml(p.timeline, range) : '') + `<p class="lb-private-line soft">${esc(p.name)} keeps the rest of their stats private.</p>` + back
+    const tankLine = tanks.has(p.name) ? `<p class="lb-tankline"><a href="${esc(withTank(p.name))}" data-tank="${esc(p.name)}"><i class="lb-tank" aria-hidden="true"></i>Visit tank</a></p>` : ''
+    if (!p.is_public) return rank + tankLine + tiles + (p.timeline ? timelineHtml(p.timeline, range) : '') + `<p class="lb-private-line soft">${esc(p.name)} keeps the rest of their stats private.</p>` + back
     const all = s.tokens || ((s.read || 0) + (s.write || 0) + (s.input || 0) + (s.output || 0))
     const parts = [['read', 'Cache reads', s.read], ['write', 'Cache writes', s.write], ['input', 'Fresh input', s.input], ['output', 'Output', s.output]]
     const bar = `<div class="lb-stack" role="img" aria-label="${parts.map(([, l, v]) => l + ' ' + pct(v || 0, all)).join(', ')}">${parts.map(([k, , v]) => all && v ? `<i class="lb-${k}" style="width:${(v / all * 100).toFixed(2)}%"></i>` : '').join('')}</div>`
@@ -183,7 +220,7 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
       ['Messages', count(s.messages)], ['To-dos done', count(s.todos)], ['Workflows', count(s.flows)],
       ['Most at work at once', count(s.most)], ['Average time per task', s.tasks ? span(s.per_task) : '–'],
     ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`
-    return rank + tiles + timelineHtml(p.timeline, range) + `<div class="lb-blocks">
+    return rank + tankLine + tiles + timelineHtml(p.timeline, range) + `<div class="lb-blocks">
 <section class="lb-block"><h2>Tokens</h2>${bar}${legend}</section>
 <section class="lb-block"><h2>Models</h2>${modelRows}</section>
 <section class="lb-block"><h2>Work</h2>${work}</section>
@@ -199,12 +236,14 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
         lastP = p; had = true; paint(person(p)); stamp = p ? p.updated_at : ''
       } else {
         const rows = await call('lb_board', { p_range: range, p_sort: sort })
-        paint(board(rows || []))
+        lastRows = rows || []; had = true
+        paint(board(lastRows))
         stamp = (rows || []).reduce((m, r) => !m || Date.parse(r.updated_at) > Date.parse(m) ? r.updated_at : m, '')
       }
       failed = false
     } catch { failed = true }
     busy = false; view.classList.remove('is-loading'); paintStatus()
+    if (Date.now() - tanksAt > 300000) loadTanks()
   }
 
   const keep = () => {
@@ -223,12 +262,20 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     view.classList.add('is-loading'); load()
   })
   view.addEventListener('click', e => {
+    const a = e.target.closest('a[data-tank]')
+    if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+      e.preventDefault()
+      history.pushState({ tank: a.dataset.tank }, '', withTank(a.dataset.tank))
+      openTank(a.dataset.tank)
+      return
+    }
     const b = e.target.closest('button[data-sort]')
     if (!b || b.dataset.sort === sort) return
     sort = b.dataset.sort; keep(); view.classList.add('is-loading'); load()
   })
 
-  paintRange(); load()
+  paintRange(); load(); loadTanks()
+  if (tankParam()) openTank(tankParam()) // a link straight to a tank
   setInterval(() => { if (document.visibilityState === 'visible') load() }, EVERY)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last >= EVERY) load() })
   setInterval(() => { if (document.visibilityState === 'visible') paintStatus() }, 1000)
