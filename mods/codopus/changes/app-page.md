@@ -1,0 +1,1 @@
+- codopus.ai/app is a new page for the Codopus app on a Mac: one line in Terminal installs it, and the page names the newest version and what each one brought.

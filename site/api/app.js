@@ -1,0 +1,63 @@
+// codopus.ai/app/<file> and codopus.ai/app.sh: the Codopus app's files. They are kept beside this repository's releases on
+// GitHub: each version's big files (the .dmg, the .zip, their block maps, light packages) in the release app-v<version>, and
+// the small ones that say which version is the newest in the release app-latest. A big file is sent on to where it is kept; a
+// small one is answered here, so the page can read it and the install line and installed apps have one address, codopus.ai/app
+const RELEASES = 'https://github.com/dimka3553/codopus/releases/download'
+
+const SMALL = {
+  'version.json': 'application/json; charset=utf-8',
+  'latest-mac.yml': 'text/yaml; charset=utf-8',
+  SHA256SUMS: 'text/plain; charset=utf-8',
+  'app.sh': 'text/plain; charset=utf-8',
+}
+const LIGHT = /^codopus-light-[a-z0-9]+-[a-z0-9]+\.json$/
+// Codopus-1.2.3-arm64.dmg, Codopus-1.2.3-arm64.zip.blockmap, Codopus-light-1.2.3-darwin-arm64.tar.gz
+const BUILT = /^Codopus-(?:light-)?(\d+\.\d+\.\d+)-[A-Za-z0-9][A-Za-z0-9.-]*$/
+
+// Where a file of the app is: { to } for a big one, { from, type } for a small one, null for anything else
+export const placeOf = file => {
+  const built = BUILT.exec(file)
+  if (built) return { to: `${RELEASES}/app-v${built[1]}/${file}` }
+  const type = Object.hasOwn(SMALL, file) ? SMALL[file] : LIGHT.test(file) ? SMALL['version.json'] : undefined
+  return type ? { from: `${RELEASES}/app-latest/${file}`, type } : null
+}
+
+// The file's text, null when no version is out yet, undefined when GitHub could not be asked (tried twice, 5 s each)
+const read = async url => {
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(5000) })
+      if (r.ok) return await r.text()
+      if (r.status === 404) return null
+    } catch {}
+  }
+  return undefined
+}
+
+export default async function handler(req, res) {
+  const place = placeOf(String(req.query.file ?? '').slice(0, 120))
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+  if (!place) {
+    res.setHeader('Cache-Control', 'public, s-maxage=300')
+    return res.status(404).send('Codopus has no such file. The app is at https://www.codopus.ai/app\n')
+  }
+  // A version's files never change, so where they are can be remembered for a day
+  if (place.to) {
+    res.setHeader('Cache-Control', 'public, s-maxage=86400')
+    res.setHeader('Location', place.to)
+    return res.status(302).send(`${place.to}\n`)
+  }
+  const text = await read(place.from)
+  if (text === undefined) {
+    res.setHeader('Cache-Control', 'no-store')
+    return res.status(502).send('The Codopus app could not be reached just now. Try again in a moment.\n')
+  }
+  if (text === null) {
+    res.setHeader('Cache-Control', 'public, s-maxage=30')
+    return res.status(404).send('No version of the Codopus app is out yet.\n')
+  }
+  // A new version shows within a minute; a visit after that gets the last answer at once while the new one is fetched
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=600')
+  res.setHeader('Content-Type', place.type)
+  return res.status(200).send(text)
+}
