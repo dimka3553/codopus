@@ -1,0 +1,1 @@
+- New fish tanks start public on the leaderboard; a tank already there keeps the choice its owner made.
