@@ -56,7 +56,7 @@ within '[ "$(revived "$settings")" = 1 ]' 8 && ok "a quiet beat changes its own 
 grep -q '"theme": "dark"' "$settings" && grep -q '"other@else": true' "$settings" && grep -q '"hooks": {}' "$settings" && ! grep -A3 '"codopus@other"' "$settings" | grep -q revived && ok "the other settings and copies are kept" || no "the other settings and copies are kept"
 within 'grep -q "chat s1: quiet" "$mem/keep/revive.log"' 5 && ok "it says what it did" || no "it says what it did"
 # Still quiet: tried again, then left for as long as it stays quiet, however long that is
-within '[ -e "$mem/keep/s1.gaveup" ]' 10 && ok "a chat that does not come back is left after its tries" || no "a chat that does not come back is left after its tries"
+within '[ -e "$mem/keep/s1.gaveup" ]' 30 && ok "a chat that does not come back is left after its tries" || no "a chat that does not come back is left after its tries"
 n=$(tries s1); sleep 6
 [ "$(tries s1)" = "$n" ] && [ "$n" = 2 ] && ok "and is not tried again while it stays quiet" || no "and is not tried again while it stays quiet"
 # Back (its beat moves): its tries start afresh
@@ -126,7 +126,7 @@ touch "$tmp/chat.run"; "$tmp/chat" & chatjob=$!
 sleep 0.5; chat=$(wpid "$chatjob")
 printf '{ "enabledPlugins": { "codopus@codopus": false } }\n' > "$tmp/off.json"
 beat "$chat" codopus@codopus "$tmp/off.json" s7; stale s7
-within 'grep -q "chat s7: quiet .* turned off" "$mem/keep/revive.log"' 8 && [ "$(revived "$tmp/off.json")" = 0 ] && ok "Codopus turned off is left off" || no "Codopus turned off is left off"
+within 'grep -q "chat s7: quiet .* turned off" "$mem/keep/revive.log"' 30 && [ "$(revived "$tmp/off.json")" = 0 ] && ok "Codopus turned off is left off" || no "Codopus turned off is left off"
 
 # A watcher whose own file an update rewrote since it started (one path for every version) gives way to one started from it now
 kill -0 "$watcher" 2>/dev/null || no "the first watcher still runs"

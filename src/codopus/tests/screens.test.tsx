@@ -194,6 +194,10 @@ test("a press on a screen's name opens the person's window onto it and a second 
   expect(await until(async () => ((await pane.findAll({ type: 'Button' })).some(one => /^screen-view-a2-/.test(one.key ?? '')) ? undefined : true))).toBe(true)
   expect(await label('a1')).toBe('Its own screen')
   expect(ran.filter(one => / stop$/.test(one))).toEqual(['fix-the-ear stop'])
+  // (the person closes the windows still open, so what the mod does as each closes runs within this test, not after its end)
+  for (const go of Object.values(open)) go()
+  await clock.advance(600)
+  await pane.unmount()
 })
 
 test("a task's own screen is a row of its own in its tree for as long as it runs, never a server, with View screen and Stop, saying In use now only while the task works there, and named Its own screen, never hidden", SLOW, async ($, on) => {

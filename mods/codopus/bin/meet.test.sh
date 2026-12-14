@@ -96,6 +96,8 @@ printf '# Topics\n- Shop work | /repo |  | building | The seed shop\n' > "$MEET_
 MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= TMPDIR=$tmp/browser-tmp "$here/meet" open "Plan review!" > "$tmp/log" 2>&1 & pids+=($!)
 check "it opens a meeting's folder under meetings, dated and named" 'within "[ -f \"$room/room.json\" ]" 10'
 [ -f "$room/room.json" ] || { echo "meet open printed:"; sed 's/^/  /' "$tmp/log"; }
+# (the room writes room.json before context.md: wait for context.md's last part before reading it)
+within 'grep -q "^- Shop work" "$room/context.md" 2>/dev/null' 10 || true
 check "the room gathers by itself what the meeting is about, what the person wrote as they pressed Meet, its topic and the rest of Codopus" 'grep -q "in their own words as they pressed Meet: \"Which receipts need a VAT line\"" "$room/context.md" && grep -q "^>> \[to do\] Send the receipts" "$room/context.md" && grep -q "\[delivered\] Fit the checkout" "$room/context.md" && grep -q "Receipts go by email" "$room/context.md" && grep -q "Garden beds" "$room/context.md" && grep -q "^- Shop work" "$room/context.md"'
 check "as the call opens, the old live face is removed, and the log says so in plain words" 'within "! [ -e \"$MEET_HOME/face\" ]" 10 && within "grep -qxF \"meet: the old live face was removed from $(shown "$MEET_HOME/face") to free disk space: the room now draws her mouth itself\" \"$tmp/log\"" 5'
 check "it says where the meeting is kept and counts what is said" 'within "grep -q \"^progress: 0 lines of talk\" \"$tmp/log\"" 15 && grep -qF "folder: $(shown "$room")" "$tmp/log"'

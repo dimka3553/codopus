@@ -109,8 +109,11 @@ test('Update pressed while a look reads the version page waits for the look to e
   await until(() => panel.find({ type: 'Text', text: 'Codopus v0.1.2 is out' }))
   slow = true
   files.set(`${MEMORY}/update-seen.json`, JSON.stringify({ at: (await clock.now()) - 2 * 3_600_000, version: '0.1.2', result: 'seen' }))
-  // Second by second up to the timed look, and the press comes while it reads the page
-  for (let s = 0; s < 20 * 60 && !isReading; s++) await clock.advance(1000)
+  // To two minutes before the timed look (every 15 minutes), then second by second up to it, and the press comes while it reads the
+  // page (in one step to there: second by second all the way took GitHub's Windows past the engine's 10 s for a timer's hook)
+  await clock.advance(10 * 60_000)
+  expect(isReading).toBe(false)
+  for (let s = 0; s < 10 * 60 && !isReading; s++) await clock.advance(1000)
   expect(isReading).toBe(true)
   await pressed(panel, 'update-download')
   expect(isReading).toBe(true)
