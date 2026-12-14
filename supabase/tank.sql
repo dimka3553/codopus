@@ -472,16 +472,19 @@ end $$;
 -- What the trader pays for a fish, grown `p_growth` of the way (0 to 1). Grown, a bought fish is worth its full cost (its price and
 -- two servings of its food a day it takes to grow) and a margin, 2% a day it takes to grow, at least 10%; a fish hatched from an
 -- egg (or a secret one) is worth its food cost and the margin, and a quarter of its book value (its price, or a secret fish's
--- parents' prices together), as its egg cost nothing. Smaller, he pays from half that (just born) to all of it (grown), so a fish
--- sold young sells at a loss. A golden one is worth twice
+-- parents' prices together), as its egg cost nothing. Smaller, he pays from half its cost (just born) to all of it, the margin
+-- growing in with it, so a fish sold young sells at a clear loss. A golden one is worth twice
 drop function if exists tank.value(text, boolean);
 create or replace function tank.value(p_species text, p_golden boolean, p_bred boolean default false, p_growth numeric default 1)
 returns int language sql stable set search_path = '' as $$
-  select round(case when p_bred or s.price is null then 2 * s.days * f.price * (1 + m.m) + 0.25 * coalesce(s.price, pa.price + pb.price)
-      else (s.price + 2 * s.days * f.price) * (1 + m.m) end
-    * (0.5 + 0.5 * least(1, greatest(0, coalesce(p_growth, 1)))) * case when p_golden then 2 else 1 end)::int
+  select round((b.cost * (0.5 + 0.5 * g.g) + b.earns * m.m * g.g) * case when p_golden then 2 else 1 end)::int
   from tank.species s join tank.items f on f.id = s.food left join tank.species pa on pa.id = s.a left join tank.species pb on pb.id = s.b,
-    lateral (select greatest(0.10, 0.02 * s.days) as m) m
+    lateral (select greatest(0.10, 0.02 * s.days) as m) m,
+    lateral (select least(1, greatest(0, coalesce(p_growth, 1))) as g) g,
+    -- what it costs, and the part of it the margin is paid on (all of a bought fish's; a bred one's food)
+    lateral (select case when p_bred or s.price is null then 2 * s.days * f.price + 0.25 * coalesce(s.price, pa.price + pb.price)
+        else s.price + 2 * s.days * f.price end as cost,
+      case when p_bred or s.price is null then 2 * s.days * f.price else s.price + 2 * s.days * f.price end as earns) b
   where s.id = p_species
 $$;
 -- How far a fish has grown, 0 to 1: the seconds its meals gave it, and those since its last meal (at most 12 h), over its days

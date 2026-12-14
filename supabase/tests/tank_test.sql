@@ -358,8 +358,9 @@ select t.eq('fish values', array[tank.value('byte_minnow', false), tank.value('l
     tank.value('legacy_coelacanth', false), tank.value('byte_minnow', true), tank.value('byte_minnow', false, true), tank.value('closure_eel', false, true),
     tank.value('zero_day_dragonfish', true, true)],
   array[48, 1003, 189440, 736000, 97, 14, 8144, 304280]);
-select t.eq('smaller, the trader pays from half (just born) to all of it (grown)', array[tank.value('byte_minnow', false, false, 0), tank.value('pixel_tetra', false, false, 0.25),
-    tank.value('legacy_coelacanth', false, false, 0), tank.value('zero_day_dragonfish', false, true, 0)], array[24, 109, 368000, 76070]);
+select t.eq('smaller, the trader pays from half its cost (just born) to all of it and the margin (grown)', array[tank.value('byte_minnow', false, false, 0),
+    tank.value('pixel_tetra', false, false, 0.25), tank.value('legacy_coelacanth', false, false, 0), tank.value('legacy_coelacanth', false, false, 0.5),
+    tank.value('zero_day_dragonfish', false, true, 0)], array[22, 103, 230000, 483000, 67250]);
 select t.eq('catalogue: the bowl and the trench', array[t.state('angler')#>'{catalogue,tanks,0}', t.state('angler')#>'{catalogue,tanks,6}'],
   array['{"id": "bowl", "price": 0, "cap": 4, "slots": 3}'::jsonb, '{"id": "trench", "price": 750000, "cap": 40, "slots": 16}'::jsonb]);
 select t.eq('catalogue: coves and fish food', t.pick(t.state('angler')->'catalogue', array['coves', 'fish_foods']),
@@ -374,7 +375,7 @@ select t.eq('bought: 40 pearls, in the book', t.pick(t.state('angler'), array['p
   '{"pearls": 960, "seen": ["byte_minnow"]}'::jsonb);
 select t.eq('a new fish arrives fed', t.fish('angler', (select id from t.ids where k = 'minnow')) - 'id',
   '{"species": "byte_minnow", "golden": false, "bred": false, "grown": false, "growth": 0, "hungry": false, "can_feed": false, "fed_at": "2026-12-05T10:00:00+00:00",
-    "grown_at": null, "value": 24, "value_grown": 48, "cost": 40, "pair_id": null}'::jsonb);
+    "grown_at": null, "value": 22, "value_grown": 48, "cost": 40, "pair_id": null}'::jsonb);
 select public.tank_food_buy(t.k('angler'), 'flakes_tub', 1);
 select t.err('a drop refused when its fish is full (under 12 h)', $$select public.tank_food_drop(t.k('angler'), 'flakes_tub')$$, 'no fish wants flakes_tub now%');
 select t.at('2026-12-05 22:00+00');
@@ -514,10 +515,10 @@ select t.eq('5 grown sold in a day, with no task pearls earned, 48 each', array[
   (select sum((r->>'paid')::int) from t.sold)::int], array[5, 240, 240]);
 select t.pay('seller', 100);
 insert into t.ids select 'young', t.id(public.tank_fish_buy(t.k('seller'), 'pixel_tetra'), 'fish_id');
-select t.eq('just bought: he pays about half its price', (t.fish('seller', (select id from t.ids where k = 'young'))->>'value')::int, 87);
+select t.eq('just bought: he pays about half its price', (t.fish('seller', (select id from t.ids where k = 'young'))->>'value')::int, 79);
 select t.at('2026-12-05 22:00+00');
-select t.eq('a quarter grown: still a loss', (public.tank_fish_sell(t.k('seller'), (select id from t.ids where k = 'young'))->>'paid')::int, 109);
-select t.eq('sold young: a loss of 41', (select sum(amount) from tank.ledger where name = 'seller' and ref in ('pixel_tetra', 'fish:' || (select id from t.ids where k = 'young'))), -41::bigint);
+select t.eq('a quarter grown: still a loss', (public.tank_fish_sell(t.k('seller'), (select id from t.ids where k = 'young'))->>'paid')::int, 103);
+select t.eq('sold young: a loss of 47', (select sum(amount) from tank.ledger where name = 'seller' and ref in ('pixel_tetra', 'fish:' || (select id from t.ids where k = 'young'))), -47::bigint);
 select t.eq('a golden fish is worth twice', (t.fish('seller', t.grown('seller', 'byte_minnow', true))->>'value')::int, 97);
 
 -- ---- The auto feeder feeds missed meals as if on time, from his fish food, while servings last ----
