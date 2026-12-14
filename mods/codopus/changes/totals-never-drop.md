@@ -1,0 +1,1 @@
+- The leaderboard never lets an outdated copy of Codopus lower your all-time hours or messages: a send that clearly would is refused, and your figures stay as they were
