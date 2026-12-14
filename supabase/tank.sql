@@ -574,24 +574,22 @@ end $$;
 
 -- What happened while no one asked, done on any call for that player (so its time is the server's alone): fish that grew up are
 -- stamped; with the auto feeder placed, each hungry fish is fed for every 12 h it went without, as if fed when it got hungry, a
--- portion each time while pearls last; and each pair whose hidden egg time the clock passed lays its egg, at that time. The fish
+-- serving of its food from his supply each time while servings last (none left: it feeds nothing); and each pair whose hidden egg time the clock passed lays its egg, at that time. The fish
 -- the feeder fed go to state_of's auto_fed (for this answer only)
 create or replace function tank.wake(who text) returns void language plpgsql set search_path = '' as $$
-declare t_now timestamptz := tank.clock(); fed jsonb := '[]'; has bigint; r record; n int; pr tank.pairs; c record; d date; paused timestamptz;
+declare t_now timestamptz := tank.clock(); fed jsonb := '[]'; has int; r record; n int; pr tank.pairs; c record; d date; paused timestamptz;
 begin
   select tank.today(tz), cove_paused_at into d, paused from tank.players where name = who for update;
   if not found then return; end if;
   perform tank.ripen(who);
   if exists (select 1 from tank.owned where name = who and item = 'auto_feeder' and placed_at is not null) then
-    has := tank.pearls(who);
-    for r in select f.id, f.grown_s, f.fed_at, s.days * 86400 as total, i.id as food, i.price from tank.fish f join tank.species s on s.id = f.species
-        join tank.items i on i.id = s.food
+    for r in select f.id, f.grown_s, f.fed_at, s.days * 86400 as total, s.food from tank.fish f join tank.species s on s.id = f.species
       where f.name = who and f.sold_at is null and f.grown_at is null and f.fed_at + interval '12 hours' <= t_now order by f.fed_at, f.id loop
-      n := least(floor(extract(epoch from t_now - r.fed_at) / 43200)::int, ceil((r.total - r.grown_s) / 43200)::int - 1, (has / r.price)::int);
+      has := coalesce((select servings from tank.food_stock where name = who and food = r.food for update), 0);
+      n := least(floor(extract(epoch from t_now - r.fed_at) / 43200)::int, ceil((r.total - r.grown_s) / 43200)::int - 1, has);
       if n > 0 then
         update tank.fish set grown_s = grown_s + n * 43200, fed_at = fed_at + n * interval '12 hours' where id = r.id;
-        insert into tank.ledger(name, at, day, amount, what, ref) values (who, t_now, d, -n * r.price, 'fishfood', r.food || ':' || r.id);
-        has := has - n * r.price;
+        update tank.food_stock set servings = servings - n where name = who and food = r.food;
         fed := fed || to_jsonb(r.id);
       end if;
     end loop;
@@ -981,35 +979,12 @@ begin
   return tank.state_of(p.name) || jsonb_build_object('fish_id', fid, 'spent', s.price, 'discovered', new_one > 0);
 end $$;
 
--- Feed a fish its food (null: every fish that can eat): each meal adds the time since its last, at most 12 h, to its growth. Refused
--- for a fish that is grown or full (fed under 6 h ago), and when the pearls do not pay for every meal asked
+-- Fish are no longer fed one by one for pearls: food is dropped from his supply (tank_food_drop). Kept, refusing, for older apps
 create or replace function public.tank_fish_feed(p_token text, p_fish bigint default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare p tank.players; d date; t_now timestamptz := tank.clock(); f tank.fish; ids bigint[]; cost bigint; has bigint; r record;
 begin
-  p := tank.player(p_token);
-  d := tank.today(p.tz);
-  if p_fish is not null then
-    select * into f from tank.fish where id = p_fish and name = p.name and sold_at is null;
-    if not found then raise exception 'no such fish' using errcode = '22023'; end if;
-    if f.grown_at is not null then raise exception 'fish % is grown: it needs no more food', f.id using errcode = '42501'; end if;
-    if t_now < f.fed_at + interval '6 hours' then
-      raise exception 'fish % is full: it can eat again at %', f.id, f.fed_at + interval '6 hours' using errcode = '42501';
-    end if;
-    ids := array[f.id];
-  else
-    select coalesce(array_agg(id order by id), '{}') into ids from tank.fish
-    where name = p.name and sold_at is null and grown_at is null and fed_at + interval '6 hours' <= t_now;
-  end if;
-  select coalesce(sum(i.price), 0) into cost from tank.fish x join tank.species s on s.id = x.species join tank.items i on i.id = s.food where x.id = any(ids);
-  has := tank.pearls(p.name);
-  if has < cost then raise exception 'not enough pearls: the food costs %, you have %', cost, has using errcode = '42501'; end if;
-  for r in select x.id, i.id as food, i.price from tank.fish x join tank.species s on s.id = x.species join tank.items i on i.id = s.food
-      where x.id = any(ids) order by x.id loop
-    update tank.fish set grown_s = grown_s + greatest(0, least(extract(epoch from t_now - fed_at), 43200)), fed_at = t_now where id = r.id;
-    insert into tank.ledger(name, at, day, amount, what, ref) values (p.name, t_now, d, -r.price, 'fishfood', r.food || ':' || r.id);
-  end loop;
-  return tank.state_of(p.name) || jsonb_build_object('fed', to_jsonb(ids), 'spent', cost);
+  perform tank.player(p_token);
+  raise exception 'fish are fed by dropping food from the Food tab' using errcode = '42501';
 end $$;
 
 -- Top up a fish food: `p_count` servings (1 to 100) at its price each, into his supply. Spending, so it adds to his XP
@@ -1030,26 +1005,28 @@ begin
   return tank.state_of(p.name) || jsonb_build_object('food', i.id, 'bought', p_count, 'spent', cost, 'servings', left_now);
 end $$;
 
--- Drop one serving of a fish food in the tank: the fish that eats that food and can eat now (not grown, fed 6 h ago or more) and
--- went longest without eats it, as tank_fish_feed would feed it. Refused, the serving kept, with none left or no fish to eat it
+-- Drop fish food in the tank: every fish that eats that food and can eat now (not grown, fed 6 h ago or more) eats a serving
+-- of it, as long as servings last, the one that went longest without first. Each meal adds the time since its last, at most
+-- 12 h, to its growth. `wanted` is how many could eat; refused, nothing taken, with none left or no fish to eat it
 create or replace function public.tank_food_drop(p_token text, p_food text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare i tank.items; p tank.players; t_now timestamptz := tank.clock(); f tank.fish; left_now int;
+declare i tank.items; p tank.players; t_now timestamptz := tank.clock(); has int; ids bigint[]; wanted int; left_now int;
 begin
   select * into i from tank.items where id = tank.item_id(p_food) and kind = 'fishfood';
   if not found then raise exception 'unknown fish food' using errcode = '22023'; end if;
   p := tank.player(p_token);
-  if coalesce((select servings from tank.food_stock where name = p.name and food = i.id), 0) < 1 then
-    raise exception 'no % left: top it up first', i.id using errcode = '54000';
-  end if;
-  select x.* into f from tank.fish x join tank.species s on s.id = x.species
-  where x.name = p.name and x.sold_at is null and x.grown_at is null and s.food = i.id and x.fed_at + interval '6 hours' <= t_now
-  order by x.fed_at, x.id limit 1 for update of x;
-  if not found then raise exception 'no fish wants % now: the fish that eat it are grown or full', i.id using errcode = '42501'; end if;
-  update tank.fish set grown_s = grown_s + greatest(0, least(extract(epoch from t_now - fed_at), 43200)), fed_at = t_now where id = f.id;
-  update tank.food_stock set servings = servings - 1 where name = p.name and food = i.id returning servings into left_now;
+  has := coalesce((select servings from tank.food_stock where name = p.name and food = i.id for update), 0);
+  if has < 1 then raise exception 'no % left: top it up first', i.id using errcode = '54000'; end if;
+  with can as (
+    select x.id, x.fed_at from tank.fish x join tank.species s on s.id = x.species
+    where x.name = p.name and x.sold_at is null and x.grown_at is null and s.food = i.id and x.fed_at + interval '6 hours' <= t_now
+    for update of x)
+  select count(*)::int, (array_agg(id order by fed_at, id))[1:has] into wanted, ids from can;
+  if wanted = 0 then raise exception 'no fish wants % now: the fish that eat it are grown or full', i.id using errcode = '42501'; end if;
+  update tank.fish set grown_s = grown_s + greatest(0, least(extract(epoch from t_now - fed_at), 43200)), fed_at = t_now where id = any(ids);
+  update tank.food_stock set servings = servings - cardinality(ids) where name = p.name and food = i.id returning servings into left_now;
   perform tank.ripen(p.name);
-  return tank.state_of(p.name) || jsonb_build_object('fed', jsonb_build_array(f.id), 'food', i.id, 'servings', left_now);
+  return tank.state_of(p.name) || jsonb_build_object('fed', to_jsonb(ids), 'wanted', wanted, 'food', i.id, 'servings', left_now);
 end $$;
 
 -- Sell a grown fish, not in the cove, to the trader, for its value: at most 3 a day and at most half the day's task pearls in all
