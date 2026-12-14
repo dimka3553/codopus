@@ -49,10 +49,11 @@ create or replace function leaderboard.num(v jsonb) returns numeric language sql
   select case when jsonb_typeof(v) = 'number' and (v #>> '{}')::numeric between 0 and 1e18 then (v #>> '{}')::numeric else 0 end
 $$;
 
--- One range's headline figures, as the board shows them
+-- One range's headline figures, as the board shows them. talk: the time spent in chat, from each message sent to the end of the
+-- reply (a Codopus that sends none reads as 0)
 create or replace function leaderboard.f(s jsonb) returns jsonb language sql immutable set search_path = '' as $$
   select jsonb_build_object(
-    'work', leaderboard.num(s->'work'), 'clock', leaderboard.num(s->'clock'),
+    'work', leaderboard.num(s->'work'), 'talk', leaderboard.num(s->'talk'), 'clock', leaderboard.num(s->'clock'),
     'tokens', leaderboard.num(s->'tokens'), 'input', leaderboard.num(s->'input'),
     'write', leaderboard.num(s->'write'), 'read', leaderboard.num(s->'read'),
     'output', leaderboard.num(s->'output'), 'cost', leaderboard.num(s->'cost'),
@@ -85,7 +86,7 @@ create or replace function leaderboard.models_of(s jsonb) returns jsonb language
 $$;
 create or replace function leaderboard.add(a jsonb, b jsonb) returns jsonb language sql immutable set search_path = '' as $$
   select jsonb_build_object(
-    'work', leaderboard.num(a->'work') + leaderboard.num(b->'work'), 'clock', leaderboard.num(a->'clock') + leaderboard.num(b->'clock'),
+    'work', leaderboard.num(a->'work') + leaderboard.num(b->'work'), 'talk', leaderboard.num(a->'talk') + leaderboard.num(b->'talk'), 'clock', leaderboard.num(a->'clock') + leaderboard.num(b->'clock'),
     'tokens', leaderboard.num(a->'tokens') + leaderboard.num(b->'tokens'), 'input', leaderboard.num(a->'input') + leaderboard.num(b->'input'),
     'write', leaderboard.num(a->'write') + leaderboard.num(b->'write'), 'read', leaderboard.num(a->'read') + leaderboard.num(b->'read'),
     'output', leaderboard.num(a->'output') + leaderboard.num(b->'output'), 'cost', round(leaderboard.num(a->'cost') + leaderboard.num(b->'cost'), 2),
@@ -147,12 +148,33 @@ $$;
 
 create or replace function leaderboard.score(s jsonb, sort text) returns numeric language sql immutable set search_path = '' as $$
   select case sort
+    when 'talk' then leaderboard.num(s->'talk')
     when 'tokens' then leaderboard.num(s->'tokens')
     when 'clock' then leaderboard.num(s->'clock')
     when 'cost' then leaderboard.num(s->'cost')
     when 'efficiency' then case when leaderboard.num(s->'clock') > 0 then leaderboard.num(s->'work') / (s->>'clock')::numeric else 0 end
     else leaderboard.num(s->'work') end
 $$;
+
+-- A person's tank as the board shows it, only where tank_public_list shows it (its owner shows it, it isn't hidden and
+-- tank.may_show lets it), else null: its level, its stage by number (1 Hatchling to 10 Kraken), its size and the fish its owner
+-- has now. tank_xp: its XP, by which the Tank sort ranks, 0 for a tank not shown. In PL/pgSQL, whose queries are planned only
+-- when they first run, so this file loads before or after tank.sql (with no tank schema yet: null and 0)
+create or replace function leaderboard.tank_xp(who text) returns bigint language plpgsql stable set search_path = '' as $$
+begin
+  if to_regprocedure('tank.may_show(text)') is null then return 0; end if;
+  return coalesce((select xp from tank.players where name = who and shown and not hidden and tank.may_show(name)), 0);
+end $$;
+create or replace function leaderboard.tank_of(who text) returns jsonb language plpgsql stable set search_path = '' as $$
+declare p record; l int;
+begin
+  if to_regprocedure('tank.may_show(text)') is null then return null; end if;
+  select name, xp, tank into p from tank.players where name = who and shown and not hidden and tank.may_show(name);
+  if not found then return null; end if;
+  l := tank.level_of(p.xp);
+  return jsonb_build_object('level', l, 'stage', array_position(array['Hatchling', 'Little one', 'Kid', 'Teen', 'Grown-up', 'Senior',
+    'Elder', 'Ancient', 'Leviathan', 'Kraken'], tank.stage(l)), 'size', p.tank, 'fish', tank.fish_count(p.name));
+end $$;
 
 -- Only the four ranges and the timeline are kept, and no more than 100,000 characters of them: the timeline Codopus sends is
 -- at most 40,000, which the database writes out as up to 60,000. (Until 21 Nov the limit was 64 KB as the database holds numbers
@@ -283,20 +305,24 @@ begin
   return found;
 end $$;
 
--- The top 10 of a range by one figure, with how many are on the board
+-- The top 10 of a range by one figure ('work', 'talk', 'tank': the tank's XP, or as before 'clock', 'efficiency', 'tokens', 'cost'),
+-- ties by work, with how many are on the board and each one's tank where it shows (else null)
 create or replace function public.lb_board(p_range text default 'd7', p_sort text default 'work') returns jsonb
 language sql stable security definer set search_path = '' as $$
   with r as (select case when p_range in ('today', 'd7', 'd30', 'all') then p_range else 'd7' end as r),
-  rows as (select p.name, p.is_public, leaderboard.sent_at(p) as updated_at, leaderboard.whole(p, (select r from r)) as s from leaderboard.people p),
+  rows as (select p.name, p.is_public, leaderboard.sent_at(p) as updated_at, leaderboard.whole(p, (select r from r)) as s,
+    case when p_sort = 'tank' then leaderboard.tank_xp(p.name) else 0 end as xp from leaderboard.people p),
   ranked as (
-    select *, row_number() over (order by leaderboard.score(s, p_sort) desc, leaderboard.score(s, 'work') desc, name) as rank, count(*) over () as total from rows
+    select *, row_number() over (order by case when p_sort = 'tank' then xp else leaderboard.score(s, p_sort) end desc, leaderboard.score(s, 'work') desc, name) as rank,
+      count(*) over () as total from rows
   )
-  select coalesce(jsonb_agg(jsonb_build_object('rank', rank, 'name', name, 'is_public', is_public, 'updated_at', updated_at, 'total', total, 'model', leaderboard.top_model(s), 'f', leaderboard.f(s)) order by rank), '[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('rank', rank, 'name', name, 'is_public', is_public, 'updated_at', updated_at, 'total', total,
+    'model', leaderboard.top_model(s), 'f', leaderboard.f(s), 'tank', leaderboard.tank_of(name)) order by rank), '[]'::jsonb)
   from ranked where rank <= 10
 $$;
 
--- One person, all their accounts added up: their rank by hours of work in each range, their headline figures, and the rest only when
--- they made it public
+-- One person, all their accounts added up: their rank by hours of work in each range, their headline figures (talk among them), the
+-- rest only when they made it public, and their tank where it shows (else null)
 create or replace function public.lb_person(p_name text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare p leaderboard.people; ranks jsonb := '{}'; stats jsonb := '{}'; models jsonb := '{}'; r text; s jsonb; n bigint;
@@ -316,7 +342,7 @@ begin
   return jsonb_build_object('name', p.name, 'is_public', p.is_public, 'joined_at', p.joined_at, 'updated_at', leaderboard.sent_at(p),
     'accounts', 1 + (select count(*) from leaderboard.parts where name = p.name),
     'total', (select count(*) from leaderboard.people), 'ranks', ranks, 'stats', stats, 'model', models,
-    'timeline_public', p.timeline_public,
+    'timeline_public', p.timeline_public, 'tank', leaderboard.tank_of(p.name),
     'timeline', case when p.timeline_public then leaderboard.timeline_whole(p) end);
 end $$;
 

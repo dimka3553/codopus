@@ -1029,6 +1029,37 @@ select t.eq('unusual earning hides it until tank.look', jsonb_build_array(public
 select t.eq('hidden: why', (select hidden_reason from tank.players where name = 'dima'), 'the day cap reached on 5 of the last 7 days');
 select t.eq('tank.look shows it again', tank.look('dima') @> '{"hidden": false}', true);
 select t.eq('looked: public again', public.tank_public('dima')->>'name', 'dima');
+-- The board: a tank shows only as tank_public_list shows it, ranks the Tank sort by its XP (others as none, ties by work), and
+-- every row keeps what older apps read
+create function t.row(rg text, by text, who text) returns jsonb language sql as $$
+  select e from jsonb_array_elements(public.lb_board(rg, by)) e where e->>'name' = who $$;
+select t.eq('a shown tank on the board: level, stage by number, size, fish', t.row('all', 'tank', 'dima')->'tank',
+  '{"level": 29, "stage": 4, "size": "medium", "fish": 3}'::jsonb);
+select t.eq('stage 4 is a Teen, and 3 fish are his unsold ones', (select tank.stage(tank.level_of(xp)) from tank.players where name = 'dima') || ' ' ||
+  (select count(*) from tank.fish where name = 'dima' and sold_at is null), 'Teen 3');
+select t.eq('the Tank sort: the shown tank first', public.lb_board('all', 'tank')->0->>'name', 'dima');
+select t.eq('a tank not shown: none on the board', jsonb_build_array(t.row('all', 'tank', 'eve')->'tank', public.lb_person('eve')->'tank'), '[null, null]'::jsonb);
+select t.eq('the rest of the Tank sort goes by work', (select bool_and(leaderboard.num(a->'f'->'work') >= leaderboard.num(b->'f'->'work'))
+  from jsonb_array_elements(public.lb_board('all', 'tank')) with ordinality x(a, i) join jsonb_array_elements(public.lb_board('all', 'tank')) with ordinality y(b, j) on j = i + 1 where i > 1), true);
+select t.eq('every row keeps its keys', (select jsonb_agg(distinct k order by k) from jsonb_array_elements(public.lb_board('all', 'tank')) e, jsonb_object_keys(e) k),
+  '["f", "is_public", "model", "name", "rank", "tank", "total", "updated_at"]'::jsonb);
+select t.eq('the person: the same tank', public.lb_person('dima')->'tank', t.row('all', 'tank', 'dima')->'tank');
+update tank.players set hidden = true where name = 'dima';
+select t.eq('hidden: no tank, and no place by it', jsonb_build_array(public.lb_person('dima')->'tank', leaderboard.tank_xp('dima'), t.row('all', 'work', 'dima')->'tank'), '[null, 0, null]'::jsonb);
+update tank.players set hidden = false where name = 'dima';
+update tank.settings set allowed = '{}';
+select t.eq('not allowed to show: no tank', jsonb_build_array(public.lb_person('dima')->'tank', leaderboard.tank_xp('dima')), '[null, 0]'::jsonb);
+update tank.settings set allowed = '{dima}';
+-- talk: the time in chat, added over a person's accounts like work, its own sort, and 0 from a Codopus that sends none
+select t.join('talker', null);
+update leaderboard.people set stats = '{"all": {"work": 60000, "talk": 18000000}, "d7": {"work": 60000, "talk": 18000000}}' where name = 'talker';
+insert into t.tok select 'talker-2', (public.lb_link(public.lb_link_code(t.k('talker')), '{"all": {"talk": 7200000}}'::jsonb))->>'token';
+select t.eq('talk added over accounts, first by talk', public.lb_board('all', 'talk')->0->>'name' || ' ' || (public.lb_board('all', 'talk')->0->'f'->>'talk'), 'talker 25200000');
+select t.eq('the person: talk in each range', jsonb_build_array(public.lb_person('talker')#>'{stats,all,talk}', public.lb_person('talker')#>'{stats,d7,talk}', public.lb_person('talker')#>'{stats,today,talk}'),
+  '[25200000, 18000000, 0]'::jsonb);
+select t.eq('none sent reads as 0', jsonb_build_array(public.lb_board('all', 'talk')->1->'f'->'talk', public.lb_person('dima')#>'{stats,all,talk}'), '[0, 0]'::jsonb);
+select t.eq('leaderboard.add and score carry talk', leaderboard.score(leaderboard.add('{"talk": 5}', '{"talk": 7, "work": 100}'), 'talk'), 12::numeric);
+select public.lb_leave(t.k('talker'));
 select t.task('dima', 'after', '2026-12-20 14:00+00', 3);
 select t.eq('only patterns after the look hide it again', (t.state('dima')#>>'{public,hidden}')::boolean, false);
 -- more than 40 paid tasks in a day (after the look)
