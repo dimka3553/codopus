@@ -159,10 +159,12 @@ create table if not exists tank.ledger (
 );
 -- Phase 2's kinds: fish food, and what the trader pays for a fish (fish, tanks, decorations and coves are items); and head_start,
 -- the one row of pearls for past work that hatching pays. Only task rows count toward the day cap, the trader's half of the day's
--- task pearls, earned_today and the unusual-earning checks
+-- task pearls, earned_today and the unusual-earning checks. And bonus: a one-time reward (tank_bonus), its ref the reward's key
 alter table tank.ledger drop constraint if exists ledger_what_check;
-alter table tank.ledger add constraint ledger_what_check check (what in ('task', 'food', 'item', 'fishfood', 'trade', 'head_start'));
+alter table tank.ledger add constraint ledger_what_check check (what in ('task', 'food', 'item', 'fishfood', 'trade', 'head_start', 'bonus'));
 create index if not exists ledger_name_day on tank.ledger(name, day);
+-- A reward pays a player once whatever is sent, or sent twice at once: the ledger itself takes no second bonus row with its key
+create unique index if not exists ledger_bonus_once on tank.ledger(name, ref) where what = 'bonus';
 alter table tank.ledger enable row level security;
 revoke all on tank.ledger from public, anon, authenticated;
 create or replace function tank.ledger_kept() returns trigger language plpgsql set search_path = '' as $$
@@ -449,6 +451,11 @@ $$;
 -- The most pearls tasks pay in a player's day
 create or replace function tank.day_cap() returns int language sql immutable set search_path = '' as $$
   select 1200
+$$;
+-- What each one-time reward pays, by its key (tank_bonus): set here, as the app only names the reward and never its pearls. Null
+-- for a key that is no reward
+create or replace function tank.bonus_pay(p_key text) returns int language sql immutable set search_path = '' as $$
+  select case p_key when 'first_drawing' then 50 when 'first_intro' then 50 end
 $$;
 -- What marking a task done pays now, its delegated tasks' work already in its helper minutes (tank_done pays it, tank_preview shows
 -- it). Its own part is 25 for finishing (tank.finish_pay) and a pearl a minute, at most 240; its helpers' part a pearl a minute, at
@@ -950,6 +957,21 @@ begin
     'capped', r.capped, 'reason', r.reason);
 end $$;
 
+-- A one-time reward for a first step in the app (`p_key`: tank.bonus_pay holds each and what it pays): one bonus row in the ledger,
+-- on his day, which its index lets in once, so it is safe to send again after a lost answer. Not a task's: it counts toward no
+-- day's limits and no unusual earning, and is spent like any pearl. Again: paid 0 and already true
+create or replace function public.tank_bonus(p_token text, p_key text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare pay int := tank.bonus_pay(p_key); p tank.players; n int;
+begin
+  if pay is null then raise exception 'unknown bonus' using errcode = '22023'; end if;
+  p := tank.player(p_token);
+  insert into tank.ledger(name, at, day, amount, what, ref) values (p.name, tank.clock(), tank.today(p.tz), pay, 'bonus', p_key)
+  on conflict (name, ref) where what = 'bonus' do nothing;
+  get diagnostics n = row_count;
+  return tank.state_of(p.name) || jsonb_build_object('bonus', p_key, 'paid', pay * n, 'already', n = 0);
+end $$;
+
 -- Codopus is not fed: he grows by the pearls spent. Kept so an older app is told so
 create or replace function public.tank_feed(p_token text, p_food text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -1419,6 +1441,8 @@ grant execute on function public.tank_preview(text, text[], jsonb), public.tank_
   public.tank_food_buy(text, text, int, text), public.tank_food_drop(text, text, int, text),
   public.tank_use(text, text), public.tank_place(text, text, boolean), public.tank_move(text, text, numeric, numeric), public.tank_pair(text, bigint, bigint),
   public.tank_unpair(text, bigint), public.tank_egg_open(text, bigint), public.tank_show(text, boolean), public.tank_public(text), public.tank_public_list() to anon, authenticated;
+revoke all on function public.tank_bonus(text, text) from public;
+grant execute on function public.tank_bonus(text, text) to anon, authenticated;
 
 -- Sizes came after some placed pieces and coves: what is too big for the tank its owner is in now is put away, to come back when he
 -- moves into one it fits, and a cove too big waits put away (each run finds nothing more to do)

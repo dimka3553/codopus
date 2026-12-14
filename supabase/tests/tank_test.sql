@@ -1197,10 +1197,10 @@ select t.err('no token, no change: ' || x, format('select public.%s', x), 'not j
   'tank_wear(''nope'', ''hat'', null)', 'tank_hatch(''nope'', ''UTC'')', 'tank_fish_buy(''nope'', ''byte_minnow'')', 'tank_fish_feed(''nope'', null)', 'tank_fish_sell(''nope'', 1)',
   'tank_food_buy(''nope'', ''flakes_tub'')', 'tank_food_drop(''nope'', ''flakes_tub'')',
   'tank_use(''nope'', ''bowl'')', 'tank_place(''nope'', ''starfish'', true)', 'tank_move(''nope'', ''starfish'', 0.5, 0.5)', 'tank_pair(''nope'', 1, 2)', 'tank_unpair(''nope'', 1)', 'tank_egg_open(''nope'', 1)',
-  'tank_show(''nope'', true)', 'tank_preview(''nope'', array[''x''])']) x;
+  'tank_show(''nope'', true)', 'tank_preview(''nope'', array[''x''])', 'tank_bonus(''nope'', ''first_drawing'')']) x;
 select t.eq('bad tokens changed nothing', t.tables(), (select h from t.counts));
-select t.eq('every public tank_* function is granted to anon (23)', (select count(*) filter (where has_function_privilege('anon', p.oid, 'execute')) || ' of ' || count(*)
-  from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'tank\_%'), '23 of 23');
+select t.eq('every public tank_* function is granted to anon (24)', (select count(*) filter (where has_function_privilege('anon', p.oid, 'execute')) || ' of ' || count(*)
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'tank\_%'), '24 of 24');
 select t.eq('no anon-granted function changes state without a token: all but the two public reads take the token first, and those only read',
   (select jsonb_agg(p.proname order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'tank\_%'
     and has_function_privilege('anon', p.oid, 'execute') and coalesce(p.proargnames[1], '') <> 'p_token'),
@@ -1210,6 +1210,37 @@ select t.eq('no public function takes a name but the public read', (select jsonb
   where n.nspname = 'public' and p.proname like 'tank\_%' and 'p_name' = any(p.proargnames)), '["tank_public"]'::jsonb);
 select t.eq('tank.look is not callable by anon', array[has_function_privilege('anon', 'tank.look(text)', 'execute'), has_function_privilege('authenticated', 'tank.look(text)', 'execute'),
   has_function_privilege('anon', 'public.tank_public(text)', 'execute'), has_function_privilege('anon', 'public.tank_public_list()', 'execute')], array[false, false, true, true]);
+
+-- ---- One-time rewards: a first step in the app pays its pearls once, whatever is sent again ----
+select t.at('2027-03-10 09:00+00');
+select t.join('newcomer', null);
+select t.err('a reward for a secret that is no one''s', $$select public.tank_bonus('nope', 'first_drawing')$$, 'not joined%');
+select t.err('a reward before hatching', $$select public.tank_bonus(t.k('newcomer'), 'first_drawing')$$, 'not hatched%');
+select public.tank_hatch(t.k('newcomer'), 'UTC');
+select t.err('an unknown reward', $$select public.tank_bonus(t.k('newcomer'), 'first_million')$$, 'unknown bonus');
+select t.err('no reward named', $$select public.tank_bonus(t.k('newcomer'), null)$$, 'unknown bonus');
+select t.eq('refused rewards paid nothing', (t.state('newcomer')->>'pearls')::int, 100);
+select t.has('the first drawing pays 50', public.tank_bonus(t.k('newcomer'), 'first_drawing'), '{"bonus": "first_drawing", "paid": 50, "already": false, "pearls": 150}');
+select t.has('sent again: already, nothing more', public.tank_bonus(t.k('newcomer'), 'first_drawing'), '{"bonus": "first_drawing", "paid": 0, "already": true, "pearls": 150}');
+select t.has('each reward by itself: the first intro pays its 50', public.tank_bonus(t.k('newcomer'), 'first_intro'), '{"bonus": "first_intro", "paid": 50, "already": false, "pearls": 200}');
+select t.has('and it too only once', public.tank_bonus(t.k('newcomer'), 'first_intro'), '{"paid": 0, "already": true, "pearls": 200}');
+select t.eq('one bonus row for each, on his day, its ref the key', (select array_agg(array[amount::text, what, day::text, ref] order by id) from tank.ledger where name = 'newcomer' and what = 'bonus'),
+  array[array['50', 'bonus', '2027-03-10', 'first_drawing'], array['50', 'bonus', '2027-03-10', 'first_intro']]);
+select t.err('the ledger itself takes no second row for a key', $$insert into tank.ledger(name, at, day, amount, what, ref) values ('newcomer', tank.clock(), '2027-03-10', 50, 'bonus', 'first_intro')$$,
+  '%ledger_bonus_once%');
+-- A linked Mac shares the one tank: a reward paid from one is already paid from the other
+insert into t.tok select 'newcomer-mac', (public.lb_link(public.lb_link_code(t.k('newcomer')), '{}'::jsonb))->>'token';
+select t.has('already paid from his other Mac', public.tank_bonus(t.k('newcomer-mac'), 'first_drawing'), '{"paid": 0, "already": true, "pearls": 200}');
+-- Not a task's: no day's limits, no head start, no XP
+select t.has('a reward counts toward no day''s limits', t.state('newcomer'), '{"earned_today": 0, "tasks_today": 0, "head_start_pearls": 100, "xp": 0, "level": 1}');
+-- Spent like any pearl: shrimp cubes at 150 are more than the 100 welcome pearls alone buy
+select t.has('a reward is spent like any pearl', public.tank_food_buy(t.k('newcomer'), 'shrimp_cube', 1), '{"food": "shrimp_cube", "spent": 150, "pearls": 50, "xp": 150}');
+-- Nor are rewards unusual earning, or any of the day's 1,200: 1,200 a day on the four days before, were they tasks, would hide his
+-- tank at today's cap, and 1,190 task pearls today leave 10 for the next task
+insert into tank.ledger(name, at, day, amount, what, ref) select 'newcomer', d + interval '12 hours', d, 1200, 'bonus', 'test ' || d from generate_series('2027-03-06'::date, '2027-03-09', '1 day') d;
+insert into tank.ledger(name, at, day, amount, what, ref) values ('newcomer', tank.clock(), '2027-03-10', 1190, 'task', 'test');
+select t.has('a reward takes none of the day''s 1,200', t.task('newcomer', 'nb1', '2027-03-10 10:00+00', 30), '{"paid": 10, "capped": true, "earned_today": 1200, "tasks_today": 1}');
+select t.eq('rewards are no unusual earning: not hidden', (select hidden from tank.players where name = 'newcomer'), false);
 
 -- ---- tank.sql loaded again over a tank set before sizes: what is too big for the tank he is in is put away, to come back, and
 -- his cove waits ----

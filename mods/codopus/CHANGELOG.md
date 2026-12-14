@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.527 · 14 December 2026
+- Your first drawing and your first introduction each pay 50 pearls into your fish tank, once.
+
 ## 0.2.526 · 14 December 2026
 - The leaderboard masks slurs in names with stars, on codopus.ai's board, people's pages, tank visits and link previews, for names already there too.
 
