@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.519 · 14 December 2026
+- You can open the leaderboard from the top of codopus.ai, including on your phone.
+
 ## 0.2.518 · 14 December 2026
 - The leaderboard on codopus.ai shows AI time again: every task and helper added up, as if they ran one after another. Beside it is real time, how long anything was working, and efficiency, one divided by the other. Chat time is gone, and the board can be ranked by real time again.
 
