@@ -1,0 +1,1 @@
+- Codopus's tank: a fish's hunger is a percentage. A new fish comes full, its food lasts 12 hours and it grows while some is left; each flake fills it 10%, any time it has room. A sprinkle or a top-up sent twice is counted once.
