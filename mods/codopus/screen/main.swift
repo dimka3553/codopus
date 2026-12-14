@@ -5508,9 +5508,11 @@ struct Aim {
     var amounts: [String] = [], lines: [String] = []
     /// Where on the screen the part it presses is drawn, for the picture on the person's card that marks it (`shot --box`).
     var box: CGRect?
-    /// A press in a Mac app rather than a page; an app or a folder not on the person's list ("app", "folder"), and its name in
-    /// that list (a bundle's id, a folder's path)
+    /// A press in a Mac app rather than a page; an app, a folder or a single file not on the person's list ("app", "folder",
+    /// "file"), and its name in that list (a bundle's id, a folder's or a file's path)
     var isApp = false, allow = "", allowed = ""
+    /// For a folder or a file to allow: the file it opens (the home shown as ~) and the app that opens it, for the card's plain words
+    var file = "", using = ""
     /// What a grant names: the site, the button and the sums, so a grant for one press counts for no other; for an app or a
     /// folder to allow, that app or folder.
     var fingerprint: String { !allow.isEmpty ? "allow\n\(allow)\n\(allowed)" : site + "\n" + (button.isEmpty ? "script" : button.lowercased()) + "\n" + amounts.joined(separator: ",") }
@@ -5520,12 +5522,14 @@ struct Aim {
         if let b = box { o["box"] = [b.minX, b.minY, b.width, b.height].map { Int($0.rounded()) } }
         if isApp { o["app"] = true }
         if !allow.isEmpty { o["allow"] = allow }
+        if !file.isEmpty { o["file"] = file }
+        if !using.isEmpty { o["using"] = using }
         return o
     }
     var json: String {
         guard need else { return "{\"need\":false}" }
         func j(_ v: Any) -> String { (try? JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed, .withoutEscapingSlashes])).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\"" }
-        let order = ["need", "site", "url", "title", "button", "how", "why", "amounts", "lines", "print", "box", "app", "allow"], d = dict
+        let order = ["need", "site", "url", "title", "button", "how", "why", "amounts", "lines", "print", "box", "app", "allow", "file", "using"], d = dict
         return "{" + order.compactMap { k in d[k].map { "\"\(k)\":\(j($0))" } }.joined(separator: ",") + "}"
     }
 }
@@ -5566,21 +5570,24 @@ func allowSeal(_ kind: String, _ value: String, key: String) -> String {
     return mac.map { String(format: "%02x", $0) }.joined()
 }
 /// What the person allowed, each entry checked against its seal; read again when the file changes.
-var allowedRead: (at: Date, apps: Set<String>, folders: [String]) = (.distantPast, [], [])
-func personAllowed() -> (apps: Set<String>, folders: [String]) {
+var allowedRead: (at: Date, apps: Set<String>, folders: [String], files: Set<String>) = (.distantPast, [], [], [])
+func personAllowed() -> (apps: Set<String>, folders: [String], files: Set<String>) {
     let at = ((try? FileManager.default.attributesOfItem(atPath: allowedPath))?[.modificationDate] as? Date) ?? .distantPast
-    if at == allowedRead.at { return (allowedRead.apps, allowedRead.folders) }
-    var apps = Set<String>(), folders: [String] = []
+    if at == allowedRead.at { return (allowedRead.apps, allowedRead.folders, allowedRead.files) }
+    var apps = Set<String>(), folders: [String] = [], files = Set<String>()
     if let d = FileManager.default.contents(atPath: allowedPath), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], let key = gateKey() {
         for (v, seal) in o["apps"] as? [String: String] ?? [:] where seal == allowSeal("app", v, key: key) { apps.insert(v) }
-        for (v, seal) in o["folders"] as? [String: String] ?? [:] where seal == allowSeal("folder", v, key: key) { folders.append(v) }
+        // (a folder too wide for one file counts for nothing, though a card once asked for it: 15 Dec, a press on a web page's
+        // reload button asked to allow / and the person allowed it)
+        for (v, seal) in o["folders"] as? [String: String] ?? [:] where seal == allowSeal("folder", v, key: key) && !isWide(v) { folders.append(v) }
+        for (v, seal) in o["files"] as? [String: String] ?? [:] where seal == allowSeal("file", v, key: key) { files.insert(v) }
     }
-    allowedRead = (at, apps, folders)
-    return (apps, folders)
+    allowedRead = (at, apps, folders, files)
+    return (apps, folders, files)
 }
-/// Adds an app or a folder to the person's list, sealed; on their press on the card that allowed it (`held`).
+/// Adds an app, a folder or a single file to the person's list, sealed; on their press on the card that allowed it (`held`).
 @discardableResult func allow(_ kind: String, _ value: String) -> Bool {
-    guard ["app", "folder"].contains(kind), let key = gateKey() else { return false }
+    guard ["app", "folder", "file"].contains(kind), let key = gateKey() else { return false }
     var o = (FileManager.default.contents(atPath: allowedPath).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
     var list = o[kind + "s"] as? [String: String] ?? [:]
     list[value] = allowSeal(kind, value, key: key)
@@ -5596,22 +5603,41 @@ func personAllowed() -> (apps: Set<String>, folders: [String]) {
 func forget(_ value: String) -> Bool {
     guard var o = FileManager.default.contents(atPath: allowedPath).flatMap({ try? JSONSerialization.jsonObject(with: $0) }) as? [String: Any] else { return false }
     var gone = false
-    for k in ["apps", "folders"] { if var l = o[k] as? [String: String] { for v in l.keys where v == value || v == fullPath(value) { l[v] = nil; gone = true }; o[k] = l } }
+    for k in ["apps", "folders", "files"] { if var l = o[k] as? [String: String] { for v in l.keys where v == value || v == fullPath(value) { l[v] = nil; gone = true }; o[k] = l } }
     if gone, let d = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys]) { try? d.write(to: URL(fileURLWithPath: allowedPath), options: .atomic) }
     return gone
 }
-/// The folder a file is in, or the folder itself, when it is on no list: nil when it is on one.
-func folderNotAllowed(_ path: String) -> String? {
-    let p = fullPath(path)
-    if builtInFolders.contains(where: { isUnder(p, $0) }) || personAllowed().folders.contains(where: { isUnder(p, $0) }) { return nil }
+/// A folder too wide to allow for one file: the disk's top or a folder right under it (/, /etc, /Users), a disk (/Volumes/X),
+/// a home folder or its Library. Opening a file there allows that one file, never all of it.
+func isWide(_ p: String) -> Bool {
+    // (/etc is /private/etc once its link is followed)
+    let parts = (p.hasPrefix("/private/") ? String(p.dropFirst(8)) : p).split(separator: "/")
+    return parts.count <= 1 || p == ownHome || p == ownHome + "/Library" || (parts.count == 2 && ["Volumes", "Users"].contains(String(parts[0])))
+}
+/// What opening a file or a folder on a screen needs the person to allow: nil when it is on a list (built in, or theirs), else
+/// the folder it is in ("folder"), or the file alone ("file") where that folder is too wide, or where the path names nothing
+/// that is there and no folder of it is either. Never more than the path asks for.
+func toAllowPath(_ path: String) -> (kind: String, value: String)? {
+    let p = fullPath(path), mine = personAllowed()
+    if builtInFolders.contains(where: { isUnder(p, $0) }) || mine.folders.contains(where: { isUnder(p, $0) }) || mine.files.contains(p) { return nil }
     var isDir: ObjCBool = false
-    return FileManager.default.fileExists(atPath: p, isDirectory: &isDir) && isDir.boolValue ? p : (p as NSString).deletingLastPathComponent
+    let exists = FileManager.default.fileExists(atPath: p, isDirectory: &isDir)
+    let folder = exists && isDir.boolValue ? p : (p as NSString).deletingLastPathComponent
+    var parentIsDir: ObjCBool = false
+    if isWide(folder) || !(FileManager.default.fileExists(atPath: folder, isDirectory: &parentIsDir) && parentIsDir.boolValue) { return ("file", p) }
+    return ("folder", folder)
+}
+/// The path a window's document names, only where it is a file on this Mac: a browser's window names its page's address (15 Dec,
+/// a press on Chrome's reload button read http://127.0.0.1:8765/form.html as the file /form.html and asked to allow the whole disk)
+func documentPath(_ doc: String?) -> String {
+    guard let doc, let u = URL(string: doc), u.isFileURL else { return "" }
+    return u.path
 }
 /// An app a task built itself, to try what it made: kept in a folder on the list, out of /Applications, and signed by no one
 /// (or only for this Mac), so it is no copy of an app of the person's.
 func isOwnBuild(_ url: URL) -> Bool {
     let p = fullPath(url.path)
-    guard !isUnder(p, "/Applications"), !isUnder(p, "/System"), folderNotAllowed(p) == nil else { return false }
+    guard !isUnder(p, "/Applications"), !isUnder(p, "/System"), toAllowPath(p) == nil else { return false }
     var code: SecStaticCode?
     guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code else { return true }
     var info: CFDictionary?
@@ -5829,7 +5855,7 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
         }
         if !a.allow.isEmpty {
             say("Held for the person's press: \(a.site) is not on their list")
-            let what = a.allow == "app" ? "the app \(a.site) is not on the person's list of apps a task's screen may open" : "\(a.site) is not on the person's list of folders a task's screen may open files in"
+            let what = a.allow == "app" ? "the app \(a.site) is not on the person's list of apps a task's screen may open" : a.allow == "file" ? "the file \(a.site) is not on the person's list of files a task's screen may open" : "\(a.site) is not on the person's list of folders a task's screen may open files in"
             return ["ok": false, "code": 7, "aim": a.dict, "text": "Codopus holds this: \(what), so it waits for their press on a card that allows it, once, for good. Run the same command again through your Bash tool, where Codopus asks them; it goes through once they allow it. Where there is another way that needs nothing outside the list, take that instead."]
         }
         let does = a.why == "an agreement" ? "accepts terms or creates an account in the person's name"
@@ -5844,9 +5870,15 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
         return ["ok": false, "code": 7, "aim": a.dict, "text": "Codopus holds this press: \(what) \(place) \(does), so it waits for the person's own press on a confirmation card. Run the same command again through your Bash tool, where Codopus asks them; it goes through once they confirm."]
     }
 
-    /// An app or a folder off the person's list that a press would open; nil where all it opens is on it.
+    /// An app, a folder or a file off the person's list that a press would open; nil where all it opens is on it.
     func toAllow(_ press: Press) -> Aim? {
         var a = Aim(); a.need = true; a.how = "open"
+        func path(_ p: String, by app: String) -> Aim? {
+            guard let g = toAllowPath(p) else { return nil }
+            a.allow = g.kind; a.allowed = g.value; a.site = tilde(g.value); a.url = g.value; a.button = "Open \(tilde(g.value))"
+            a.why = g.kind == "file" ? "a file not on your list" : "a folder not on your list"; a.file = tilde(fullPath(p)); a.using = app
+            return a
+        }
         switch press {
         case .open(let app, let args):
             guard let url = appURL(app) else { return nil }
@@ -5857,13 +5889,12 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
             }
             for arg in args where arg.hasPrefix("/") || arg.hasPrefix("~") || arg.hasPrefix("file:") {
                 let p = arg.hasPrefix("file:") ? (URL(string: arg)?.path ?? arg) : arg
-                if let f = folderNotAllowed(p) { a.allow = "folder"; a.allowed = f; a.site = tilde(f); a.url = f; a.button = "Open \(tilde(f))"; a.why = "a folder not on your list"; return a }
+                if let one = path(p, by: appName(url)) { return one }
             }
             return nil
         case .page(let u):
-            guard u.lowercased().hasPrefix("file:"), let p = URL(string: u)?.path, let f = folderNotAllowed(p) else { return nil }
-            a.allow = "folder"; a.allowed = f; a.site = tilde(f); a.url = f; a.button = "Open \(tilde(f))"; a.why = "a folder not on your list"
-            return a
+            guard u.lowercased().hasPrefix("file:"), let p = URL(string: u)?.path else { return nil }
+            return path(p, by: "the browser")
         default: return nil
         }
     }
@@ -5919,11 +5950,12 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
         }
         let app = NSRunningApplication(processIdentifier: pid), kind = appKind(app?.bundleIdentifier ?? "")
         let win = hit.flatMap { axElement($0, kAXWindowAttribute) } ?? axElement(AXUIElementCreateApplication(pid), kAXFocusedWindowAttribute)
-        let doc: String = win.flatMap { axValue($0, kAXDocumentAttribute) as String? }.flatMap { URL(string: $0)?.path } ?? ""
+        let doc = documentPath(win.flatMap { axValue($0, kAXDocumentAttribute) as String? })
         var a = Aim()
         a.isApp = true; a.site = app?.localizedName ?? "an app"; a.url = doc; a.title = win.map { oneLine(ownText($0), 100) } ?? ""; a.how = how; a.box = box
-        if !doc.isEmpty, let f = folderNotAllowed(doc) {
-            a.need = true; a.allow = "folder"; a.allowed = f; a.site = tilde(f); a.url = f; a.button = "Open \(tilde(f))"; a.why = "a folder not on your list"; a.how = "open"
+        if !doc.isEmpty, let g = toAllowPath(doc) {
+            a.need = true; a.allow = g.kind; a.allowed = g.value; a.using = a.site; a.file = tilde(doc); a.site = tilde(g.value); a.url = g.value; a.button = "Open \(tilde(g.value))"
+            a.why = g.kind == "file" ? "a file not on your list" : "a folder not on your list"; a.how = "open"
             return a
         }
         var inBox = false, up = hit
@@ -7284,10 +7316,10 @@ if args[0] == "actions" {
 if args[0] == "allowed" {
     if args.count == 3, args[1] == "--forget" { print(forget(args[2]) ? "\(args[2]) is off the list: a screen asks the person again before it opens it" : "\(args[2]) is not among what the person allowed"); exit(0) }
     let mine = personAllowed()
-    if asJSON { print(jsonLine(["ok": true, "code": 0, "apps": builtInApps.sorted(), "folders": builtInFolders, "allowedApps": mine.apps.sorted(), "allowedFolders": mine.folders.sorted()])); exit(0) }
+    if asJSON { print(jsonLine(["ok": true, "code": 0, "apps": builtInApps.sorted(), "folders": builtInFolders, "allowedApps": mine.apps.sorted(), "allowedFolders": mine.folders.sorted(), "allowedFiles": mine.files.sorted()])); exit(0) }
     print("apps a task screen opens without asking: \(builtInApps.sorted().joined(separator: ", ")), and an app a task built itself")
     print("folders it opens files in without asking: \(builtInFolders.map(tilde).joined(separator: ", "))")
-    print("allowed by the person: \(mine.apps.isEmpty && mine.folders.isEmpty ? "nothing yet" : (mine.apps.sorted() + mine.folders.map(tilde).sorted()).joined(separator: ", "))")
+    print("allowed by the person: \(mine.apps.isEmpty && mine.folders.isEmpty && mine.files.isEmpty ? "nothing yet" : (mine.apps.sorted() + mine.folders.map(tilde).sorted() + mine.files.map(tilde).sorted()).joined(separator: ", "))")
     print("anything else waits for the person's press on a card that allows it, once, for good")
     exit(0)
 }

@@ -1,0 +1,5 @@
+- A press on a web page on a task's screen no longer asks you to allow a folder: a page's address was read as a file, and a press on Chrome's reload button asked to let tasks open files anywhere on your disk.
+- A task's screen asks for an app, a folder or a file in plain words: "Can I open files in ~/Projects/site on my own screen?", naming the file and the app that opens it, and saying exactly what your press allows and that it lasts.
+- Opening a file at the top of your disk, a disk or your home folder asks to allow that one file, never the whole folder around it.
+- That question no longer carries a picture of the screen, which showed nothing of the folder.
+- If you allowed your whole disk, your home folder or another folder that wide on such a question, that allowance no longer counts: a task asks you again, for the one file it opens.
