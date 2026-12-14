@@ -369,7 +369,8 @@ for try in 1 2 3 4 5; do
     setv "$VERSION_FILE" "$ver"
   fi
   put_status running "building${ver:+ version $ver} and running its checks"
-  if [ -n "$BUILD" ]; then out=$(bash -c "$BUILD" 2>&1) || { echo "$out" | tail -20 >&2; die "the build failed on $MAIN with $branch ($(last_said "$out")); nothing pushed" 3; }; fi
+  # the build may need a line saying what this changes for people: it is given the release's own title for it
+  if [ -n "$BUILD" ]; then out=$(RELEASE_TITLE="${title:-$(git log --no-merges -1 --format=%s "$base..$branch" 2>/dev/null)}" bash -c "$BUILD" 2>&1) || { echo "$out" | tail -20 >&2; die "the build failed on $MAIN with $branch ($(last_said "$out")); nothing pushed" 3; }; fi
   for f in $DERIVED; do [ -e "$f" ] && git add -- "$f"; done
   stray=$(git ls-files --others --exclude-standard)
   [ -n "$stray" ] && die "the build left files the repo does not track: $(echo $stray | cut -c1-300). Nothing pushed." 3

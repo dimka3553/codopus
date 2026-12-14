@@ -204,6 +204,9 @@ const version = JSON.parse(read(join(hooks, '../.claude-plugin/plugin.json'))).v
 let changelog = read(CHANGELOG)
 const newest = versionsIn(changelog)[0]?.version ?? '0.0.0'
 const waiting = pending()
+// A release whose work wrote no changes file says what it changes in its own title, which the runner hands on
+const given = (process.env.RELEASE_TITLE || '').replace(/\s+/g, ' ').trim()
+if (isNewer(version, newest) && !waiting.length && given) waiting.push({ name: '', lines: [`- ${given}`] })
 if (isNewer(version, newest)) {
   if (!waiting.length) {
     console.error(`Version ${version} has no changelog entry: say what it changed for the person, in plain words, a "- " line each, in mods/codopus/changes/<your branch>.md, commit it and release again.`)
@@ -215,8 +218,8 @@ if (isNewer(version, newest)) {
     const at = changelog.search(/^## /m)
     changelog = at < 0 ? `${changelog.trimEnd()}\n\n${entry}` : `${changelog.slice(0, at)}${entry}${changelog.slice(at)}`
     writeFileSync(CHANGELOG, changelog)
-    for (const one of waiting) rmSync(join(CHANGES, one.name))
-    console.log(`Changelog: ${version} from ${waiting.map(one => one.name).join(', ')}`)
+    for (const one of waiting) if (one.name) rmSync(join(CHANGES, one.name))
+    console.log(`Changelog: ${version} from ${waiting.map(one => one.name || 'the release title').join(', ')}`)
   }
 }
 // `--notes` prints the GitHub release's text for plugin.json's version, from its changelog entry, and writes nothing: release
