@@ -1,0 +1,1 @@
+- Your first drawing and your first introduction each pay 50 pearls into your fish tank, once.
