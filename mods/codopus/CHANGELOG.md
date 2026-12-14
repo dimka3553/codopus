@@ -2,6 +2,13 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.517 · 14 December 2026
+- On codopus.ai's leaderboard, the tanks you can visit come first, as cards that come alive with the tank itself, and each shown player's row has a small picture of their tank with their level.
+- A visited tank is the app's own tank, moving as it does in Codopus, with the player's stage and level and a few chips: the tank, the fish, the rarest fish, golden fish and decorations. It has a link you can copy and share, and a way back to the board.
+- On codopus.ai's leaderboard, a player who shows their tank has a visit icon beside their name: it opens their tank in a frame with their name and level, with Codopus, the fish swimming and the decorations, by day or night. Visitors can only look.
+- The leaderboard on codopus.ai ranks by task time, chat time, efficiency or the fish tank, and each row shows Codopus at their tank's stage, their level, both times, their efficiency and their fish, with far less text. A person's page shows the same and their tank. Efficiency is task time divided by the time anything was working: above 1× means tasks ran side by side.
+- A release can start a new minor version (0.4.x to 0.5.0) when asked, instead of only adding one to the last number.
+
 ## 0.2.516 · 14 December 2026
 - The plugin and the Codopus app keep their memory in separate folders: the helper tools the app ships use the app's own folder, and the plugin's use the plugin's.
 

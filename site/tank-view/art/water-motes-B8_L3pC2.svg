@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+<!-- Codopus tank: a seamless tile of soft specks drifting in the water (motes). -->
+<defs><radialGradient id="m"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".45" stop-color="#FFFFFF" stop-opacity=".7"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs>
+<g fill="url(#m)"><circle cx="33.8" cy="17.9" r="1.22" opacity="0.39"/><circle cx="53.3" cy="37.6" r="0.75" opacity="0.60"/><circle cx="7.4" cy="43.9" r="0.76" opacity="0.40"/><circle cx="43.1" cy="80.1" r="0.80" opacity="0.46"/><circle cx="61.7" cy="91.2" r="1.16" opacity="0.55"/><circle cx="93.8" cy="8.3" r="1.39" opacity="0.49"/><circle cx="17.3" cy="14.8" r="0.95" opacity="0.76"/></g>
+</svg>

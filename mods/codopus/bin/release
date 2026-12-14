@@ -1,5 +1,5 @@
 #!/bin/bash -p
-# release [-m "title"] [branch]: the one way work reaches a repo's main branch, so two pieces of work never release at once.
+# release [-m "title"] [branch [--minor]]: the one way work reaches a repo's main branch, so two pieces of work never release at once.
 # Run it from the work's own worktree, its work committed on its own branch. On this Mac one release per repo runs at a time
 # (a lock others wait on); across Macs, git's refusal of a push that is not a fast-forward makes it take main again. It takes
 # main as it is now, merges the branch, numbers the version from main, rebuilds what the build makes, refuses files the build
@@ -94,6 +94,8 @@ fi
 title=
 if [ "${1:-}" = -m ]; then title=${2:-}; shift 2 || die "-m needs a title"; fi
 branch=${1:-$(git -C "$top" rev-parse --abbrev-ref HEAD)}
+# --minor after the branch starts a new minor version (0.4.63 to 0.5.0) in place of main's number plus one
+step=patch; [ "${2:-}" = --minor ] && step=minor
 [ "$branch" = HEAD ] && die "you are on no branch: commit your work on a branch of your own"
 [ "$branch" = "$MAIN" ] && die "release a branch of your own, never $MAIN itself"
 git -C "$top" rev-parse -q --verify "refs/heads/$branch" >/dev/null || die "no branch $branch"
@@ -288,7 +290,8 @@ for try in 1 2 3 4 5; do
     old=$(git show "$base:$VERSION_FILE" 2>/dev/null > "$tmp.v" && getv "$tmp.v"; rm -f "$tmp.v")
     [ -n "$old" ] || old=$(getv "$VERSION_FILE")
     [ -n "$old" ] || die "no version in $VERSION_FILE"
-    ver=$(echo "$old" | awk -F. '{ print $1 "." $2 "." $3 + 1 }')
+    if [ "$step" = minor ]; then ver=$(echo "$old" | awk -F. '{ print $1 "." $2 + 1 ".0" }')
+    else ver=$(echo "$old" | awk -F. '{ print $1 "." $2 "." $3 + 1 }'); fi
     setv "$VERSION_FILE" "$ver"
   fi
   if [ -n "$BUILD" ]; then out=$(bash -c "$BUILD" 2>&1) || { echo "$out" | tail -20 >&2; die "the build failed on $MAIN with $branch; nothing pushed" 3; }; fi

@@ -1,0 +1,6 @@
+<!-- Pearl counter chip mockup, light Graphite tokens: panel #f6f6f7, text #111114, icon #6e6e78. 1x px. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 74 24" width="74" height="24">
+<rect width="74" height="24" rx="12" fill="#f6f6f7"/>
+<g transform="translate(7 5) scale(.5833)" fill="none" stroke="#6e6e78" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M9 9h.01"/></g>
+<text x="25" y="16.5" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#111114" style="font-variant-numeric:tabular-nums">1,314</text>
+</svg>

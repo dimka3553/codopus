@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192"><defs><filter id="srv-vol-gold-s" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feOffset in="SourceAlpha" dx="0" dy="-1.2" /><feGaussianBlur stdDeviation="0.24" /><feComposite in="SourceAlpha" operator="out" result="rm" /><feFlood flood-color="#E3F6FF" flood-opacity="0.34" /><feComposite in2="rm" operator="in" result="ri" /><feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="ri" /></feMerge></filter>
+<filter id="srv-blur-xs" filterUnits="userSpaceOnUse" x="-60" y="-60" width="420" height="320"><feGaussianBlur stdDeviation="1.2" /></filter>
+<linearGradient id="srv-gold" x1=".3" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#FFC21F" /><stop offset=".5" stop-color="#F2B51B" /><stop offset="1" stop-color="#C98A00" /></linearGradient>
+<path id="srv-flag" d="M97.5 9.9Q97.5 7.5 99.76 8.3L117.74 14.7Q120 15.5 117.74 16.3L99.76 22.7Q97.5 23.5 97.5 21.1Z" /><clipPath id="srv-flag-c"><use href="#srv-flag" /></clipPath>
+</defs><g transform="translate(3.84 -1.64) scale(0.96)"><g filter="url(#srv-vol-gold-s)"><use href="#srv-flag" fill="#F2B51B" /><use href="#srv-flag" fill="url(#srv-gold)" style="mix-blend-mode:normal" /></g>
+<g clip-path="url(#srv-flag-c)"><ellipse cx="104" cy="12.4" rx="5" ry="1.4" transform="rotate(16 104 12.4)" fill="#FFFFFF" opacity="0.45" filter="url(#srv-blur-xs)" /></g>
+</g></svg>

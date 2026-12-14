@@ -3,26 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Codopus leaderboard: how long their AI tasks worked</title>
-<meta name="description" content="People who use Codopus, by how long their AI tasks worked, with efficiency, tokens and API cost.">
+<title>Codopus leaderboard: task time, chat time, tanks</title>
+<meta name="description" content="Codopus users by task time, chat time, efficiency and their fish tanks.">
 <link rel="canonical" href="https://www.codopus.ai/leaderboard">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#0f0f11" media="(prefers-color-scheme:dark)">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
 <meta property="og:type" content="website">
 <meta property="og:title" content="The Codopus leaderboard">
-<meta property="og:description" content="People who use Codopus, by how long their AI tasks worked.">
+<meta property="og:description" content="Codopus users by task time, chat time, efficiency and their fish tanks.">
 <meta property="og:url" content="https://www.codopus.ai/leaderboard">
 <meta property="og:image" content="https://www.codopus.ai/og/leaderboard.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Codopus leaderboard: the top people by how long their AI tasks worked">
+<meta property="og:image:alt" content="The Codopus leaderboard: task time, chat time and tanks">
 <meta property="og:site_name" content="Codopus">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="The Codopus leaderboard">
-<meta name="twitter:description" content="People who use Codopus, by how long their AI tasks worked.">
+<meta name="twitter:description" content="Codopus users by task time, chat time, efficiency and their fish tanks.">
 <meta name="twitter:image" content="https://www.codopus.ai/og/leaderboard.png">
 <link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/tank.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="mark" viewBox="0 0 96 96"><path fill="currentColor" d="M18 34C18 23.19 17.69 16.96 22.2 13.36C26.7 9.75 34.49 10 48 10C61.51 10 69.3 9.75 73.8 13.36C78.31 16.96 78 23.19 78 34C78 42.61 78.2 48.31 76 52.1V64A6 6 0 0 0 80.45 69.8A6 6 0 0 0 87.2 67A4 4 0 0 1 92.66 65.54A4 4 0 0 1 94.12 71A14 14 0 0 1 78.38 77.52A14 14 0 0 1 68 64V57.14C65.77 57.6 63.13 57.82 60 57.92V82A4 4 0 0 1 56 86A4 4 0 0 1 52 82V58C50.73 58 49.39 58 48 58C46.61 58 45.27 58 44 58V82A4 4 0 0 1 40 86A4 4 0 0 1 36 82V57.92C32.87 57.82 30.23 57.6 28 57.14V64A14 14 0 0 1 17.62 77.52A14 14 0 0 1 1.88 71A4 4 0 0 1 3.34 65.54A4 4 0 0 1 8.8 67A6 6 0 0 0 15.55 69.8A6 6 0 0 0 20 64V52.1C17.8 48.31 18 42.61 18 34ZM38 28A4 4 0 0 0 34 32V40A4 4 0 0 0 38 44A4 4 0 0 0 42 40V32A4 4 0 0 0 38 28ZM58 28A4 4 0 0 0 54 32V40A4 4 0 0 0 58 44A4 4 0 0 0 62 40V32A4 4 0 0 0 58 28Z"/></symbol>
@@ -45,23 +46,21 @@
 <main id="lb" class="lb">
   <div class="lb-head">
     <h1 id="lb-title">Leaderboard</h1>
-    <p class="lead" id="lb-lead">People who use Codopus, by how long their AI tasks worked.</p>
   </div>
   <div class="lb-bar">
-    <div class="lb-switch" id="lb-range" role="group" aria-label="Range">
-      <button type="button" data-range="today">Today</button><button type="button" data-range="d7">7 days</button><button type="button" data-range="d30">30 days</button><button type="button" data-range="all">All time</button>
+    <div class="lb-switches">
+      <div class="lb-switch" id="lb-range" role="group" aria-label="Range">
+        <button type="button" data-range="today">Today</button><button type="button" data-range="d7">7 days</button><button type="button" data-range="d30">30 days</button><button type="button" data-range="all">All time</button>
+      </div>
+      <div class="lb-switch" id="lb-sort" role="group" aria-label="Rank by">
+        <button type="button" data-sort="work" title="How long their tasks and helpers worked">Task time</button><button type="button" data-sort="talk" title="How long Codopus spent answering them in chat">Chat time</button><button type="button" data-sort="efficiency" title="Task time divided by the time anything was working. Above 1× means tasks ran side by side">Efficiency</button><button type="button" data-sort="tank" title="Their Codopus's level">Tank</button>
+      </div>
     </div>
     <p class="note" id="lb-status" role="status" aria-live="polite"></p>
   </div>
+  <div id="lb-visit" class="tv" hidden></div>
   <div id="lb-view"><noscript><p class="lead">The leaderboard needs JavaScript to show.</p></noscript></div>
-  <section class="lb-join" id="join">
-    <h2>How to join</h2>
-    <ul class="cells">
-      <li>In Codopus, open the Leaderboard tab, choose a username and press Join.</li>
-      <li>Nothing about you is sent until you do.</li>
-      <li>Leave takes you off the board at once.</li>
-    </ul>
-  </section>
+  <p class="lb-join note" id="join" title="Nothing about you is sent until you join, and Leave takes you off at once">Join from the Leaderboard tab in Codopus.</p>
 </main>
 
 </div>

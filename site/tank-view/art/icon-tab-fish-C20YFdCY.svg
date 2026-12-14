@@ -1,0 +1,4 @@
+<!-- Fish icon. 24 grid, stroke 2, round caps and joins, currentColor, lucide-compatible. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M7 12c1.7-3.4 4.6-5.5 8-5.5 3.2 0 5.6 2.2 6.5 5.5-.9 3.3-3.3 5.5-6.5 5.5-3.4 0-6.3-2.1-8-5.5Z"/><path d="M7 12 2.5 8.5v7Z"/><path d="M17 10.5h.01"/>
+</svg>

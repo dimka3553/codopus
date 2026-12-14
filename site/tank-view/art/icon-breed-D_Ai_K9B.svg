@@ -1,0 +1,4 @@
+<!-- Breed icon. 24 grid, stroke 2, round caps and joins, currentColor, lucide-compatible. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 20s-9-5.2-9-11a4.5 4.5 0 0 1 9-1.6A4.5 4.5 0 0 1 21 9c0 .9-.2 1.7-.5 2.5"/><path d="M18 14v6"/><path d="M15 17h6"/>
+</svg>
