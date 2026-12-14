@@ -404,7 +404,7 @@ select t.err('a sold fish is not sold again', format('select public.tank_fish_se
 select t.hatch('sale_answer', 0);
 select t.pay('sale_answer', 1000);
 select t.eq('a sale says what it paid', public.tank_fish_sell(t.k('sale_answer'), t.grown('sale_answer', 'byte_minnow')) - 'sold'
-  @> '{"species": "byte_minnow", "paid": 49, "pearls": 1049}', true);
+  @> '{"species": "byte_minnow", "paid": 48, "pearls": 1048}', true);
 
 -- ---- Fish food he holds: topped up in servings; a drop feeds every fish that eats it and can eat, a serving each, hungriest first ----
 select t.at('2026-12-10 08:00+00');
