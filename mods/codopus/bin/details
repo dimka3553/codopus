@@ -29,8 +29,10 @@ secret=$here/secret
 # The memory folder, found as the secret runner finds it: under the home folder the user database names, never $HOME
 own_home=$(/usr/bin/perl -e 'print((getpwuid($<))[7] // "")' 2>/dev/null); case $(uname -s) in MINGW* | MSYS* | CYGWIN*) p=$(cygpath -F 40 2>/dev/null); own_home=$(cygpath -u "${p:-${USERPROFILE:-}}" 2>/dev/null) ;; esac
 [ -n "$own_home" ] || own_home=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)
-memory_dir=$own_home/.claude/codopus; [ -d "$memory_dir" ] || [ ! -d "$own_home/.claude/claudopus" ] || memory_dir=$own_home/.claude/claudopus
+if [ -f "$(cd -P "$(dirname "$0")/.." && pwd)/FROM" ]; then memory_dir=$own_home/.codopus/memory
+else memory_dir=$own_home/.claude/codopus; [ -d "$memory_dir" ] || [ ! -d "$own_home/.claude/claudopus" ] || memory_dir=$own_home/.claude/claudopus; fi
 # (a test keeps its own)
+screens_home=$memory_dir
 memory_dir=${CODOPUS_DETAILS_DIR:-$memory_dir}
 file=$memory_dir/details.json
 page=$memory_dir/details.md
@@ -243,7 +245,7 @@ trap '/bin/rm -f "$said" "$said.db" "$said.db-journal" "$said.rows" "$file.part"
 if [ "$1" = saved ]; then
   [ $# -le 2 ] || { echo "details: saved takes a site, or nothing" >&2; exit 2; }
   [ "$(uname -s)" = Darwin ] || { echo "details: what Chrome has saved is read on a Mac only" >&2; exit 1; }
-  kept=${CODOPUS_SCREENS_DIR:-$own_home/.claude/codopus/screens}/chrome
+  kept=${CODOPUS_SCREENS_DIR:-$screens_home/screens}/chrome
   theirs=${CODOPUS_DETAILS_CHROME:-$own_home/Library/Application Support/Google/Chrome}/Local\ State
   mark=$(/usr/bin/stat -f '%m %z' "$kept/Default/Login Data" "$kept/Default/Login Data For Account" "$kept/Default/Preferences" "$theirs" 2>/dev/null | /usr/bin/tr '\n' ' ')
   if [ "$mark" != "$(/bin/cat "$memory_dir/details.saved" 2>/dev/null)" ] || [ ! -f "$file" ]; then

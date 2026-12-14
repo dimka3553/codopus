@@ -1,0 +1,1 @@
+- The plugin and the Codopus app keep their memory in separate folders: the helper tools the app ships use the app's own folder, and the plugin's use the plugin's.
