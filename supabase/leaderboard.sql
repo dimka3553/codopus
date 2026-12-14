@@ -258,13 +258,14 @@ begin
   return s || jsonb_build_object('rev', left(coalesce(p_now, ''), 40));
 end $$;
 
--- Whether new figures would lower an account's all-time AI time, tasks or messages. Every Codopus on a computer reads the same
--- records and sends as the same account, so an outdated copy left open sends smaller sums: totals only go up, and such a send is refused
+-- Whether new figures would clearly lower an account's all-time AI time or messages. Every Codopus on a computer reads the same
+-- records and sends as the same account, so an outdated copy left open sends far smaller sums: totals only go up, and such a send
+-- is refused. A small dip passes: a finished task that is taken up again stops counting as finished until it ends again, so its
+-- hours and its task leave the sums for a while (tasks are not compared at all)
 create or replace function leaderboard.lowers(old jsonb, s jsonb) returns boolean language sql immutable set search_path = '' as $$
   select jsonb_typeof(old->'all') = 'object' and jsonb_typeof(s->'all') = 'object' and (
-    leaderboard.num(s#>'{all,work}') < leaderboard.num(old#>'{all,work}')
-    or leaderboard.num(s#>'{all,tasks}') < leaderboard.num(old#>'{all,tasks}')
-    or leaderboard.num(s#>'{all,messages}') < leaderboard.num(old#>'{all,messages}'))
+    leaderboard.num(s#>'{all,work}') < leaderboard.num(old#>'{all,work}') - greatest(3600000, leaderboard.num(old#>'{all,work}') * 0.02)
+    or leaderboard.num(s#>'{all,messages}') < leaderboard.num(old#>'{all,messages}') - greatest(10, leaderboard.num(old#>'{all,messages}') * 0.02))
 $$;
 
 -- What changed since an account's figures were last sent (Codopus 0.2.265 on): only the ranges whose figures did, and of the
