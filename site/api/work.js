@@ -39,6 +39,7 @@ export default async function handler(req, res) {
     // how fast the two grew over the last seven days: time of work, and time on the clock, for each moment that passes
     pace: { work: week ? sum(week, 'work') / WEEK : 0, clock: week ? sum(week, 'clock') / WEEK : 0 },
   }
-  res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=300')
+  // kept for half a minute and never handed out older, so the count always starts from the board's figures of now
+  res.setHeader('Cache-Control', 'public, s-maxage=30')
   return res.status(200).send(`${JSON.stringify(body)}\n`)
 }

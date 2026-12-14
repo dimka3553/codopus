@@ -1,0 +1,1 @@
+- The live count of work on the codopus.ai homepage keeps counting at this week's pace for as long as the page is open, instead of stopping after a few seconds, and always starts from the leaderboard's figures of now.

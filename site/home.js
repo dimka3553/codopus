@@ -96,14 +96,15 @@
       const s = Math.floor(ms / 1000), d = Math.floor(s / 86400)
       return `${d ? `${d.toLocaleString('en-US')}d ` : ''}${Math.floor(s / 3600) % 24}h ${two(Math.floor(s / 60) % 60)}m${seconds ? ` ${two(s % 60)}s` : ''}`
     }
-    const EVERY = 30000, AHEAD = 45000
-    let board, at = 0, worked = 0, passed = 0, ticking
-    // Between the board's answers the count goes on at the last seven days' pace: never back, and never further ahead of
-    // an answer than the wait for the next one, so with nobody at work it soon stands still
+    const EVERY = 30000
+    let board, last = 0, worked = 0, passed = 0, ticking
+    // The board's figures change only when someone's app sends its own, so between them the count goes on at the last
+    // seven days' pace for as long as the page is open: it never stands still or goes back, and a figure ahead of it moves it up
     const paint = () => {
-      const since = Math.min(Date.now() - at, AHEAD)
-      worked = Math.max(worked, board.work + board.pace.work * since)
-      passed = Math.max(passed, board.clock + board.pace.clock * since)
+      const now = Date.now(), gone = last ? now - last : 0
+      last = now
+      worked = Math.max(worked + board.pace.work * gone, board.work)
+      passed = Math.max(passed + board.pace.clock * gone, board.clock)
       work.textContent = span(worked, true)
       clock.textContent = span(passed, false)
     }
@@ -114,7 +115,6 @@
         const body = await answer.json()
         if (!(body.work > 0 && body.clock > 0)) return
         board = { work: body.work, clock: body.clock, pace: { work: +body.pace?.work || 0, clock: +body.pace?.clock || 0 } }
-        at = Date.now()
         const count = n => Math.round(+n || 0).toLocaleString('en-US')
         people.textContent = body.people > body.shown ? `the top ${count(body.shown)} of ${count(body.people)} people` : body.shown === 1 ? '1 person' : `${count(body.shown)} people`
         tasks.textContent = count(body.tasks)
