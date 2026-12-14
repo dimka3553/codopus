@@ -258,11 +258,21 @@ begin
   return s || jsonb_build_object('rev', left(coalesce(p_now, ''), 40));
 end $$;
 
+-- Whether new figures would lower an account's all-time AI time, tasks or messages. Every Codopus on a computer reads the same
+-- records and sends as the same account, so an outdated copy left open sends smaller sums: totals only go up, and such a send is refused
+create or replace function leaderboard.lowers(old jsonb, s jsonb) returns boolean language sql immutable set search_path = '' as $$
+  select jsonb_typeof(old->'all') = 'object' and jsonb_typeof(s->'all') = 'object' and (
+    leaderboard.num(s#>'{all,work}') < leaderboard.num(old#>'{all,work}')
+    or leaderboard.num(s#>'{all,tasks}') < leaderboard.num(old#>'{all,tasks}')
+    or leaderboard.num(s#>'{all,messages}') < leaderboard.num(old#>'{all,messages}'))
+$$;
+
 -- What changed since an account's figures were last sent (Codopus 0.2.265 on): only the ranges whose figures did, and of the
 -- timeline only its end (`line`: of the tasks kept here, `drop` from the start go, the `keep` after them stay, and `add` follow).
 -- p_was is the mark the sender believes the board holds for them, p_now the mark it holds once this is taken; null p_was replaces
 -- everything. 'ok': taken. 'full': the board holds something else (an older Codopus sent since, or an answer was lost), so the
--- sender sends everything. 'gone': the secret is no one's. A private timeline is never kept.
+-- sender sends everything. 'lower': refused, as it would lower the all-time totals (see lowers). 'gone': the secret is no one's.
+-- A private timeline is never kept.
 -- From a linked account: its own figures, and whether its stats and timeline are public is the person's, set from the account that
 -- joined; it answers 'ok private' when the person's timeline is private, so that account stops sending one
 create or replace function public.lb_send(p_token text, p_public boolean, p_timeline boolean, p_was text, p_now text, p_stats jsonb) returns text
@@ -273,6 +283,7 @@ begin
   if found then
     s := leaderboard.taken(p.stats, p_was, p_now, p_stats, p_timeline);
     if s is null then return 'full'; end if;
+    if leaderboard.lowers(p.stats, s) then return 'lower'; end if;
     update leaderboard.people set is_public = coalesce(p_public, is_public), timeline_public = coalesce(p_timeline, false), stats = s, updated_at = now() where name = p.name;
     return 'ok';
   end if;
@@ -281,6 +292,7 @@ begin
   select * into p from leaderboard.people where name = x.name;
   s := leaderboard.taken(x.stats, p_was, p_now, p_stats, coalesce(p_timeline, false) and p.timeline_public);
   if s is null then return 'full'; end if;
+  if leaderboard.lowers(x.stats, s) then return 'lower'; end if;
   update leaderboard.parts set stats = s, updated_at = now() where id = x.id;
   return case when p.timeline_public then 'ok' else 'ok private' end;
 end $$;
