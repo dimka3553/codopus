@@ -364,7 +364,7 @@ select t.eq('new: tanks, slots and decorations', t.pick(t.state('angler'), array
   'fish', 'trader', 'cove', 'auto_fed', 'season', 'hatch_day', 'public']),
   '{"tank": "bowl", "tanks_owned": ["bowl"], "tank_cap": 4, "decor_slots": 3, "decorations": [],
     "decor_owned": [], "fish": [], "trader": {"sold_today": 0}, "cove": null,
-    "auto_fed": [], "season": "winter", "hatch_day": true, "public": {"shown": false, "hidden": false, "may_show": false}}'::jsonb);
+    "auto_fed": [], "season": "winter", "hatch_day": true, "public": {"shown": true, "hidden": false, "may_show": false}}'::jsonb);
 select t.eq('new: an empty fish book of 38', t.state('angler')->'book', '{"seen": [], "total": 38, "pairs": {}}'::jsonb);
 select t.eq('catalogue: 13 shop fish, 25 secret, 7 tanks, 37 decorations, 2 coves, 4 fish foods',
   array[jsonb_array_length(c->'fish'), jsonb_array_length(c->'secret'), jsonb_array_length(c->'tanks'), jsonb_array_length(c->'decor'), jsonb_array_length(c->'coves'),
@@ -994,9 +994,13 @@ select t.has('the next day a tiny press pays 1 again', public.tank_done(t.k('aga
 select t.at('2026-12-20 12:00+00');
 select t.hatch('dima', 0);
 select t.hatch('eve', 0);
-select t.eq('a tank stays private until shown', jsonb_build_array(public.tank_public('dima'), public.tank_public_list()), '[null, []]'::jsonb);
+select t.eq('a new tank is public: its link and the list show it, but only for the allowed while the game is not open',
+  jsonb_build_array(public.tank_public('dima')->>'name', public.tank_public('eve'), public.tank_public_list()->0->>'name', jsonb_array_length(public.tank_public_list())), '["dima", null, "dima", 1]'::jsonb);
 select t.eq('may show: the allowed name only', jsonb_build_array(t.state('dima')->'public', t.state('eve')->'public'),
-  '[{"shown": false, "hidden": false, "may_show": true}, {"shown": false, "hidden": false, "may_show": false}]'::jsonb);
+  '[{"shown": true, "hidden": false, "may_show": true}, {"shown": true, "hidden": false, "may_show": false}]'::jsonb);
+select t.eq('made private', public.tank_show(t.k('dima'), false)->'public', '{"shown": false, "hidden": false, "may_show": true}'::jsonb);
+select t.eq('a private tank stays private', jsonb_build_array(public.tank_public('dima'), public.tank_public_list()), '[null, []]'::jsonb);
+select t.eq('hatching again keeps it private', jsonb_build_array((public.tank_hatch(t.k('dima'), 'UTC')->>'hatched_now')::boolean, public.tank_public('dima')), '[false, null]'::jsonb);
 select t.err('only allowed names may show while the game is not open', $$select public.tank_show(t.k('eve'), true)$$, 'tanks cannot be shown yet: the game is not open to everyone');
 select t.eq('shown', public.tank_show(t.k('dima'), true)->'public', '{"shown": true, "hidden": false, "may_show": true}'::jsonb);
 select t.eq('in the public list', public.tank_public_list(), '[{"name": "dima", "level": 1, "stage": "Hatchling", "tank": "small"}]'::jsonb);
