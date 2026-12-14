@@ -17,8 +17,10 @@
 # Handed to a shell as a script, the -p above was not read: it starts again with it, leaving behind whatever BASH_ENV brought in
 case $- in *p*) ;; *) exec /bin/bash -p "$0" "$@" ;; esac
 set -u
-# The memory folder: ~/.claude/codopus, or ~/.claude/claudopus on a computer Codopus has not moved it on yet
-memory_dir=$HOME/.claude/codopus; [ -d "$memory_dir" ] || [ ! -d "$HOME/.claude/claudopus" ] || memory_dir=$HOME/.claude/claudopus
+# The memory folder: Codopus's own, ~/.codopus/memory, for the runners the app ships (its FROM beside their folder); the
+# plugin's for its own: ~/.claude/codopus, or ~/.claude/claudopus on a computer Codopus has not moved it on yet
+if [ -f "$(cd -P "$(dirname "$0")/.." && pwd)/FROM" ]; then memory_dir=$HOME/.codopus/memory
+else memory_dir=$HOME/.claude/codopus; [ -d "$memory_dir" ] || [ ! -d "$HOME/.claude/claudopus" ] || memory_dir=$HOME/.claude/claudopus; fi
 unset PERL5OPT PERL5LIB PERLLIB PERL5DB
 # The runner uses only the system's own programs, so nothing earlier on the PATH is handed the password (on Windows Git's own,
 # whose openssl is in /mingw64/bin)

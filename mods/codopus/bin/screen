@@ -53,6 +53,8 @@
 #                                     or changed nothing; --save NAME keeps it for `replay NAME`; skill: what tasks learned on a
 #                                     site or in an app, and steps of its own; film: a page to go through what was done, step by step
 here=$(cd "$(dirname "$0")" && pwd)
+# (the copy the app ships keeps its screens in Codopus's own memory folder, as its program does)
+[ -n "${CODOPUS_SCREENS_DIR:-}" ] || [ ! -f "$(cd -P "$here/.." && pwd)/FROM" ] || export CODOPUS_SCREENS_DIR=$HOME/.codopus/memory/screens
 # (the skills Codopus ships, beside the program: its own copy for each screen is elsewhere)
 export CODOPUS_SCREEN_SKILLS="${CODOPUS_SCREEN_SKILLS:-$here/../screen/skills}"
 if [ "${1:-}" = schema ]; then cat "$here/../screen/schema.json"; exit 0; fi

@@ -163,7 +163,15 @@ var asJSON = false
 func jsonLine(_ o: [String: Any]) -> String {
     (try? JSONSerialization.data(withJSONObject: o, options: [.withoutEscapingSlashes, .sortedKeys])).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
 }
-let screensDir = env["CODOPUS_SCREENS_DIR"] ?? (NSHomeDirectory() + "/.claude/codopus/screens")
+/// The memory folder under `home`: Codopus's own for the program the app ships (its FROM beside the runners' folder), else the
+/// plugin's. Found from where the program is, as a screen's own copy has the runners beside it too (`asItsOwn`), never from the environment
+func memoryFolder(_ home: String) -> String {
+    let exe = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0]).resolvingSymlinksInPath()
+    let bin = exe.deletingLastPathComponent().appendingPathComponent("../bin").standardizedFileURL.resolvingSymlinksInPath()
+    let shipped = FileManager.default.fileExists(atPath: bin.deletingLastPathComponent().appendingPathComponent("FROM").path)
+    return home + (shipped ? "/.codopus/memory" : "/.claude/codopus")
+}
+let screensDir = env["CODOPUS_SCREENS_DIR"] ?? (memoryFolder(NSHomeDirectory()) + "/screens")
 
 func statePath(_ name: String) -> String { "\(screensDir)/\(name).json" }
 func socketPath(_ name: String) -> String {
@@ -5536,7 +5544,7 @@ let builtInFolders: [String] = ["Documents", "Desktop", "Downloads", "Music", "M
     + ["/private/tmp", "/tmp", "/private/var/folders", "/var/folders", "/Applications", "/System/Applications", "/Users/Shared"]
 /// The list the person added to with their presses: each entry sealed with the key in this Mac's keychain, so only their press
 /// on a card adds one (screen-allowed.json in the memory folder).
-let allowedPath = ownHome + "/.claude/codopus/screen-allowed.json"
+let allowedPath = memoryFolder(ownHome) + "/screen-allowed.json"
 func fullPath(_ p: String) -> String { URL(fileURLWithPath: (p as NSString).expandingTildeInPath).standardizedFileURL.resolvingSymlinksInPath().path }
 func tilde(_ p: String) -> String { p == ownHome ? "~" : p.hasPrefix(ownHome + "/") ? "~" + p.dropFirst(ownHome.count) : p }
 func isUnder(_ p: String, _ folder: String) -> Bool { p == folder || p.hasPrefix(folder.hasSuffix("/") ? folder : folder + "/") }
@@ -6052,7 +6060,7 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
         let exe = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0]).resolvingSymlinksInPath()
         let keyring = exe.deletingLastPathComponent().appendingPathComponent("../bin/keyring").standardizedFileURL
         guard let pw = getpwuid(getuid()), let home = pw.pointee.pw_dir else { return false }
-        let grants = String(cString: home) + "/.claude/codopus/admin-grants"
+        let grants = memoryFolder(String(cString: home)) + "/admin-grants"
         let check = """
         my $k = <STDIN>; $k = "" unless defined $k; chomp $k;
         my ($grants, $host, $command) = @ARGV;

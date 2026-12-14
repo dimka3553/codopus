@@ -22,7 +22,8 @@
 #   {"host": "...", "user": "...", "key": "~/.ssh/...", "group": "...", "vm": "...", "idleMinutes": 20}
 # CODOPUS_CLOUD_CONFIG names another file, and CODOPUS_CLOUD_SSH, CODOPUS_CLOUD_RSYNC and CODOPUS_CLOUD_AZ other programs (the tests)
 set -u
-memory_dir=$HOME/.claude/codopus; [ -d "$memory_dir" ] || [ ! -d "$HOME/.claude/claudopus" ] || memory_dir=$HOME/.claude/claudopus
+if [ -f "$(cd -P "$(dirname "$0")/.." && pwd)/FROM" ]; then memory_dir=$HOME/.codopus/memory
+else memory_dir=$HOME/.claude/codopus; [ -d "$memory_dir" ] || [ ! -d "$HOME/.claude/claudopus" ] || memory_dir=$HOME/.claude/claudopus; fi
 config=${CODOPUS_CLOUD_CONFIG:-$memory_dir/cloud.json}
 SSH=${CODOPUS_CLOUD_SSH:-ssh}
 RSYNC=${CODOPUS_CLOUD_RSYNC:-rsync}
