@@ -1,0 +1,1 @@
+- A release asks once, says in plain words what it puts out and where, and keeps your press until it is out, even when a check fails or main moved first

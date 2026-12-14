@@ -281,7 +281,7 @@ release_grant() {
 $3" "$at" "$s" >"$memory/admin-grants/$1.json"
 }
 release() { (cd "$r/work" && "$here/release"); }
-RELEASE_REFUSED='this release was not allowed on its card in the Codopus panel, so nothing was released'
+RELEASE_REFUSED='refused, nothing was released'
 expect 'a release with no grant: refused' 6 "$RELEASE_REFUSED" -- release
 release_grant rel1 release-grant other-branch
 expect 'a release granted for another branch: refused' 6 "$RELEASE_REFUSED" -- release
@@ -344,6 +344,47 @@ else
 fi
 n=$((n + 1))
 [ "$(git -C "$r/origin.git" show main:file)" = three ] && echo "ok $n - main has the person's release" || { echo "NOT OK $n - main does not have the person's release"; failed=1; }
+# A press as Codopus keeps it, an approval in its memory that the plugin's copy finds too (14 Dec): it lasts through runs that stop
+# (a failed check, a clash with main) and commits added after it, says how each run went beside it, and is spent once the branch is
+# on main; one for a branch rewritten since, or older than its day, allows nothing
+apdir=$HOME/.codopus/memory/release-approvals
+mkdir -p "$apdir"
+# release_approval <name> <branch> [until]: pressed on the branch's commit now
+release_approval() {
+  local at until s commit
+  at=$(now); until=${3:-$((at + 86400000))}; commit=$(git -C "$r/work" rev-parse "$2")
+  s=$(seal "$(printf 'release-approval\n%s\n%s\n%s\n%s\n%s\n%s' "$1" "$at" "$until" "$top" "$2" "$commit")")
+  perl -MJSON::PP -e 'print JSON::PP->new->canonical->encode({id => $ARGV[0], at => $ARGV[1] + 0, until => $ARGV[2] + 0, top => $ARGV[3], branch => $ARGV[4], commit => $ARGV[5], seal => $ARGV[6]})' "$1" "$at" "$until" "$top" "$2" "$commit" "$s" >"$apdir/$1.approval.json"
+}
+status_of() { perl -MJSON::PP -e 'local $/; open(my $f, "<", $ARGV[0]) or exit 1; my $j = decode_json(<$f>); print "$j->{state}: $j->{reason}"' "$apdir/$1.status.json"; }
+on() { (cd "$r/work" && git checkout -q "$1" && "$here/release"); }
+check_that() { n=$((n + 1)); if eval "$2"; then echo "ok $n - $1"; else echo "NOT OK $n - $1"; failed=1; fi; }
+(cd "$r/work" && git fetch -q origin && git checkout -q -B main origin/main && printf '%s\n' "CHECK='test ! -e broken || { echo \"the welcome test failed: broken is there\"; exit 1; }'" >.release && git add -A && git commit -q -m checks && RELEASE_PUSH=1 git push -q origin main \
+  && git checkout -q -b kept && echo kept >kept.txt && touch broken && git add -A && git commit -q -m kept \
+  && git checkout -q -B clash main && echo clash >file && git commit -q -am clash \
+  && git checkout -q -B redone main && echo redone >redone.txt && git add -A && git commit -q -m redone \
+  && git checkout -q -B old main && echo old >old.txt && git add -A && git commit -q -m old) || { echo "NOT OK - the repo for approvals was not set up"; failed=1; }
+release_approval ap-kept kept
+expect 'an approved release whose check fails: nothing pushed' 3 'the welcome test failed: broken is there' -- on kept
+check_that 'the failed run says why beside its approval, which still stands' '[ "$(status_of ap-kept)" = "failed: the checks failed on main with kept (the welcome test failed: broken is there); nothing pushed" ] && [ -e "$apdir/ap-kept.approval.json" ]'
+(cd "$r/work" && git checkout -q kept && git rm -q broken && git commit -q -m fixed)
+expect 'the same approval, once the branch is fixed: released, with nothing asked again' 0 'released' -- on kept
+check_that 'its approval is spent and its status says released' '[ ! -e "$apdir/ap-kept.approval.json" ] && [ "$(status_of ap-kept)" = "released: on main" ] && [ "$(git -C "$r/origin.git" show main:kept.txt)" = kept ]'
+expect 'run again once out: says it is released already, and pushes nothing' 0 'already released' -- on kept
+expect 'and with its approval spent, a new commit on it is not allowed' 6 "$RELEASE_REFUSED" -- sh -c 'cd "$1" && git checkout -q kept && git commit -q --allow-empty -m more && "$2"' sh "$r/work" "$here/release"
+(cd "$r/work" && git fetch -q origin && git checkout -q -B main origin/main && echo moved >file && git commit -q -am moved && RELEASE_PUSH=1 git push -q origin main) || { echo "NOT OK - main was not moved for the clash"; failed=1; }
+release_approval ap-clash clash
+expect 'an approved release that clashes with main: nothing pushed' 2 'both changed' -- on clash
+check_that 'the clash is told as blocked, and its approval stands' '[ "$(status_of ap-clash | cut -d: -f1)" = blocked ] && [ -e "$apdir/ap-clash.approval.json" ]'
+(cd "$r/work" && git checkout -q clash && { git merge -q origin/main >/dev/null 2>&1; echo both >file && git commit -q -am merged; })
+expect 'main merged into it and run again: released on the same press' 0 'released' -- on clash
+release_approval ap-redone redone
+(cd "$r/work" && git checkout -q redone && git commit -q --amend -m 'redone again')
+expect 'a branch rewritten after its press: refused, saying so' 6 'no longer holds that commit' -- on redone
+release_approval ap-old old $(( $(now) - 1000 ))
+expect 'a press older than its day: refused, saying so' 6 'more than a day ago' -- on old
+check_that 'refused releases pushed nothing and wrote no status' '! git -C "$r/origin.git" cat-file -e main:redone.txt 2>/dev/null && ! git -C "$r/origin.git" cat-file -e main:old.txt 2>/dev/null && [ ! -e "$apdir/ap-redone.status.json" ]'
+rm -f "$apdir"/*
 # Each numbered release puts its version's tag on the remote, on main's very commit, read back from there; where it cannot, main is
 # out already, so it ends 4 saying why and the one command that finishes it, and a tag already there is never moved (29 Nov)
 (cd "$r/work" && git fetch -q origin && git checkout -q -B main origin/main && printf 'CHECK=true\nVERSION_FILE=version\n' >.release && echo 0.1.0 >version && git add -A && git commit -q -m numbered && RELEASE_PUSH=1 git push -q origin main && for b in tagged taken refused; do git checkout -q -B "$b" main && echo "$b" >"$b.txt" && git add -A && git commit -q -m "$b" || exit 1; done) || { echo "NOT OK - the repo for version tags was not set up"; failed=1; }

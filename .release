@@ -13,3 +13,8 @@ ENGINE=${CLAUDE_CODE_EXECPATH:-claude}
 CHECK="node src/codopus/build.mjs --check && sh mods/codopus/notifier/check.sh && sh mods/codopus/screen/check.sh && sh mods/codopus/window/check.sh && ENGINE='$ENGINE' node src/codopus/guard.mjs area welcome && '$ENGINE' plugin validate --strict mods/codopus && '$ENGINE' plugin validate --strict ."
 # Every version is made a GitHub release marked latest, with its changelog entry, so the repo page and its badge name it
 GITHUB_RELEASE="node src/codopus/build.mjs --notes"
+# What the person's press is said to do, in plain words, on the question that asks for it and in the runner's last line: what is
+# released, what follows by itself once main moves, and the public page that names the version once it is out
+TARGET="the Codopus plugin and the codopus.ai website"
+EFFECT="makes its GitHub release, redeploys codopus.ai within a few minutes, and offers the plugin update to everyone using it"
+PUBLIC_CHECK=https://www.codopus.ai/version.json

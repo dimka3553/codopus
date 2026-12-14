@@ -22,9 +22,13 @@
 # after 40 minutes, and nothing reaches main; CHECK runs here while GitHub checks, and both must pass). `release.local` in the repo's git folder, never committed, can set the same for this Mac only, such as AFTER.
 # The settings are read in a shell of their own and only as values, main's own committed `.release` (never the branch's) and this Mac's
 # release.local, so nothing a branch writes there runs here, before the lock or after it.
-# Inside Claude Code it releases only what the person allowed with a press on the work's card in the Codopus panel: the hook that
-# holds the call leaves a grant naming this worktree and this branch, sealed as bin/admin's are, which this runner takes once. Run by
-# hand outside Claude Code at a terminal, it asks there instead. Exit 6 when neither said yes: nothing is done.
+# Inside Claude Code it releases only what the person allowed with a press on the work's card in the Codopus panel. Codopus keeps
+# that press as an approval naming this worktree, this branch and the commit it was pressed on, sealed as bin/admin's are: it lasts
+# a day and through every run that stops (a clash with main, a failed check, a restart), and is spent once the branch is on main.
+# The branch may gain commits after the press (a fix, main merged in); one that no longer holds the pressed commit needs a new
+# press. The plugin's hook leaves a one-use grant instead, under two minutes old. Run by hand outside Claude Code at a terminal, it
+# asks there. Exit 6 when none said yes: nothing is done. With an approval, how the release goes is written beside it
+# (<name>.status.json: waiting, running, blocked, failed, partial or released, with the reason), for Codopus to show.
 set -uo pipefail
 # The memory folder: Codopus's own, ~/.codopus/memory, for the runners the app ships (its FROM beside their folder); the
 # plugin's for its own: ~/.claude/codopus, or ~/.claude/claudopus on a computer Codopus has not moved it on yet
@@ -55,7 +59,21 @@ PATH=/usr/bin:/bin:/usr/sbin:/sbin${windows:+:/mingw64/bin}${PATH:+:$PATH}
 export PATH
 unset CDPATH
 say() { echo "release: $*" >&2; }
-die() { say "$1"; exit "${2:-1}"; }
+# How the release goes, beside the person's approval, for Codopus to show on the press: the state and a reason fit to show
+status_file= last_state=
+put_status() {
+  [ -n "$status_file" ] || return 0
+  last_state=$1
+  STATE=$1 REASON=$(printf %s "${2:-}" | tr -s '\r\n\t' '   ' | /usr/bin/perl -pe 's/[A-Za-z0-9_\-]{40,}/…/g' | cut -c1-400) VER=${ver:-} SHA=${sha:-} \
+    /usr/bin/perl -MJSON::PP -e 'my %s = (state => $ENV{STATE}, reason => $ENV{REASON}, version => $ENV{VER}, sha => $ENV{SHA}, at => int(time() * 1000));
+      open(my $f, ">", "$ARGV[0].tmp") or exit 0; print $f JSON::PP->new->canonical->encode(\%s); close $f; rename("$ARGV[0].tmp", $ARGV[0])' "$status_file" 2>/dev/null
+  return 0
+}
+die() {
+  say "$1"
+  case ${2:-1} in 2) put_status blocked "$1" ;; 4) put_status partial "$1" ;; 6) ;; *) put_status failed "$1" ;; esac
+  exit "${2:-1}"
+}
 # The home folder is the one the user database names for this user, never $HOME, which whoever runs this can set to a folder of
 # their own (with a key and grants made there); on Windows the profile Windows names for this user, as bin/keyring finds it
 own_home=$(/usr/bin/perl -e 'print((getpwuid($<))[7] // "")' 2>/dev/null); case $(uname -s) in MINGW* | MSYS* | CYGWIN*) p=$(cygpath -F 40 2>/dev/null); own_home=$(cygpath -u "${p:-${USERPROFILE:-}}" 2>/dev/null) ;; esac
@@ -63,6 +81,10 @@ own_home=$(/usr/bin/perl -e 'print((getpwuid($<))[7] // "")' 2>/dev/null); case 
 [ -n "$own_home" ] && [ -d "$own_home" ] || die "this user has no home folder"
 HOME=$own_home
 export HOME
+# Where the person's presses are kept: Codopus's memory, and this copy's own when it is the plugin's, so a press in the app reaches
+# the plugin repo's copy too; and one lock for both, so the app's copy and the plugin's never release one repo at once
+press_dirs=$HOME/.codopus/memory; [ "$memory_dir" = "$HOME/.codopus/memory" ] || press_dirs="$press_dirs $memory_dir"
+lock_home=$memory_dir; [ -d "$HOME/.codopus/memory" ] && lock_home=$HOME/.codopus/memory
 
 top=$(git rev-parse --show-toplevel 2>/dev/null) || die "not in a git repo"
 common=$(cd "$top" && cd "$(git rev-parse --git-common-dir)" && pwd)
@@ -84,7 +106,7 @@ if [ -z "$MAIN" ]; then
   [ -n "$MAIN" ] || MAIN=$(git -C "$top" ls-remote --symref "$REMOTE" HEAD 2>/dev/null | sed -n 's#^ref: refs/heads/\([^[:space:]]*\).*#\1#p')
   [ -n "$MAIN" ] || MAIN=main
 fi
-locks=${RELEASE_LOCKS:-$memory_dir/locks}
+locks=${RELEASE_LOCKS:-$lock_home/locks}
 lock="$locks/$(printf %s "$url" | { shasum 2>/dev/null || sha1sum; } | cut -c1-12).lock"
 
 if [ "${1:-}" = --status ]; then
@@ -101,28 +123,66 @@ step=patch; [ "${2:-}" = --minor ] && step=minor
 git -C "$top" rev-parse -q --verify "refs/heads/$branch" >/dev/null || die "no branch $branch"
 [ -z "$(git -C "$top" status --porcelain --untracked-files=no)" ] || die "uncommitted changes in $top: commit them to $branch or drop them first"
 
-# The person's press: a grant for this worktree and this branch, under two minutes old, sealed with the admin gate's key, taken once
+# The person's press, as Codopus keeps it: an approval for this worktree and branch, sealed with the admin gate's key, within its day,
+# and on a branch that still holds the commit it was pressed on. Kept, not taken: a run that stops leaves it for the next
 here_bin=$(cd -P "$(dirname "$0")" && pwd)
-granted=$("$here_bin/keyring" get claudopus-admin-gate seal 2>/dev/null | /usr/bin/perl -MJSON::PP -MDigest::SHA=hmac_sha256_hex -e '
-  my $k = <STDIN>; $k = "" unless defined $k; chomp $k;
-  my ($grants, $want) = @ARGV;
-  my $read = sub { my $text = do { local $/; open(my $f, "<", $_[0]) or return {}; <$f> }; my $j = eval { decode_json($text) }; ref $j eq "HASH" ? $j : {} };
-  my $bytes = sub { my $v = shift; return "" if !defined $v || ref $v; $v = "$v"; utf8::encode($v); $v };
-  exit 1 unless length $k && opendir(my $d, $grants);
-  for my $name (sort grep { /\.json$/ } readdir $d) {
-    my $g = $read->("$grants/$name");
-    my ($id, $at) = ($bytes->($g->{id}), $bytes->($g->{at}));
-    next unless $at =~ /^\d+$/ && abs(time() * 1000 - $at) <= 120_000;
-    next unless $bytes->($g->{host}) eq "release" && $bytes->($g->{command}) eq $want;
-    next unless $bytes->($g->{seal}) eq hmac_sha256_hex("release-grant\n$id\n$at\nrelease\n$want", $k);
-    next unless rename("$grants/$name", "$grants/$name.$$");
-    unlink "$grants/$name.$$";
-    print "granted";
-    exit 0;
-  }
-  exit 1;
-' "$memory_dir/admin-grants" "$top
+gate_key=$("$here_bin/keyring" get claudopus-admin-gate seal 2>/dev/null)
+granted= approval= refusal=
+for d in $press_dirs; do
+  said=$(printf '%s\n' "$gate_key" | /usr/bin/perl -MJSON::PP -MDigest::SHA=hmac_sha256_hex -e '
+    my $k = <STDIN>; $k = "" unless defined $k; chomp $k;
+    my ($dir, $top, $branch) = @ARGV;
+    my $bytes = sub { my $v = shift; return "" if !defined $v || ref $v; $v = "$v"; utf8::encode($v); $v };
+    exit 0 unless length $k && opendir(my $d, $dir);
+    my $why = "";
+    for my $name (sort grep { /\.approval\.json$/ } readdir $d) {
+      my $text = do { local $/; open(my $f, "<", "$dir/$name") or next; <$f> };
+      my $g = eval { decode_json($text) }; next unless ref $g eq "HASH";
+      next unless $bytes->($g->{top}) eq $top && $bytes->($g->{branch}) eq $branch;
+      my ($id, $at, $until, $commit) = map { $bytes->($g->{$_}) } qw(id at until commit);
+      next unless $at =~ /^\d+$/ && $until =~ /^\d+$/ && $commit =~ /^[0-9a-f]{40}$/;
+      next unless $bytes->($g->{seal}) eq hmac_sha256_hex("release-approval\n$id\n$at\n$until\n$top\n$branch\n$commit", $k);
+      if (time() * 1000 > $until) { $why = "the press for it was more than a day ago"; next }
+      print "ok:$dir/$name\t$commit"; exit 0;
+    }
+    print "no:$why" if length $why;
+  ' "$d/release-approvals" "$top" "$branch")
+  case $said in
+    ok:*)
+      path=${said#ok:}; commit=${path##*	}; path=${path%	*}
+      if git -C "$top" merge-base --is-ancestor "$commit" "$branch" 2>/dev/null; then approval=$path; granted=granted; break; fi
+      refusal="the press was for $branch at $(printf %.7s "$commit"), and the branch no longer holds that commit (it was rewritten or reset), so this is not what was allowed" ;;
+    no:?*) refusal=${said#no:} ;;
+  esac
+done
+[ -n "$approval" ] && { status_file=${approval%.approval.json}.status.json; [ -L "$status_file" ] && status_file=; }
+# A one-use grant from the plugin's hook: under two minutes old, taken once
+if [ "$granted" != granted ]; then
+  for d in $press_dirs; do
+    granted=$(printf '%s\n' "$gate_key" | /usr/bin/perl -MJSON::PP -MDigest::SHA=hmac_sha256_hex -e '
+      my $k = <STDIN>; $k = "" unless defined $k; chomp $k;
+      my ($grants, $want) = @ARGV;
+      my $read = sub { my $text = do { local $/; open(my $f, "<", $_[0]) or return {}; <$f> }; my $j = eval { decode_json($text) }; ref $j eq "HASH" ? $j : {} };
+      my $bytes = sub { my $v = shift; return "" if !defined $v || ref $v; $v = "$v"; utf8::encode($v); $v };
+      exit 1 unless length $k && opendir(my $d, $grants);
+      for my $name (sort grep { /\.json$/ } readdir $d) {
+        my $g = $read->("$grants/$name");
+        my ($id, $at) = ($bytes->($g->{id}), $bytes->($g->{at}));
+        next unless $at =~ /^\d+$/ && abs(time() * 1000 - $at) <= 120_000;
+        next unless $bytes->($g->{host}) eq "release" && $bytes->($g->{command}) eq $want;
+        next unless $bytes->($g->{seal}) eq hmac_sha256_hex("release-grant\n$id\n$at\nrelease\n$want", $k);
+        next unless rename("$grants/$name", "$grants/$name.$$");
+        unlink "$grants/$name.$$";
+        print "granted";
+        exit 0;
+      }
+      exit 1;
+    ' "$d/admin-grants" "$top
 $branch")
+    [ "$granted" = granted ] && break
+  done
+fi
+unset gate_key
 # A person releasing by hand, outside Claude Code and at a terminal, says yes there instead; anything else with no grant (a run with no
 # terminal, or one inside Claude Code) is refused
 if [ "$granted" != granted ] && [ -z "${CLAUDECODE:-}" ] && [ -t 0 ] && [ -t 2 ]; then
@@ -130,7 +190,13 @@ if [ "$granted" != granted ] && [ -z "${CLAUDECODE:-}" ] && [ -t 0 ] && [ -t 2 ]
   read -r -t 300 yes </dev/tty || yes=
   case $yes in y | Y | yes | Yes) granted=granted ;; esac
 fi
-[ "$granted" = granted ] || die "refused: this release was not allowed on its card in the Codopus panel, so nothing was released. Send it as one Bash call of its own from the work's worktree: cd $top && $0. The card then asks." 6
+# Run again once it is out (its press spent): said as released, never as refused, and nothing pushed
+if [ "$granted" != granted ] && git -C "$top" fetch -q "$REMOTE" "+refs/heads/$MAIN:refs/remotes/$REMOTE/$MAIN" 2>/dev/null \
+  && git -C "$top" merge-base --is-ancestor "$branch" "$REMOTE/$MAIN" 2>/dev/null; then
+  echo "already released: everything on $branch is on $MAIN, so nothing more was pushed"
+  exit 0
+fi
+[ "$granted" = granted ] || die "refused, nothing was released: ${refusal:-no press allows releasing $branch from $top}. If it was never pressed, ask for the press once as your rules say (its release set to $top) and run this once it is pressed. Never ask again for a release that was pressed: its press stands until it is out." 6
 
 # The guard: in this repo a push of main from inside Claude Code that does not come from release is refused. Put in once,
 # only where the repo has no pre-push hook of its own; a person pushing outside Claude Code is never stopped
@@ -171,12 +237,13 @@ until mkdir "$lock" 2>/dev/null && echo $$ >"$lock/pid"; do
       rmdir "$lock.clearing"; continue
     fi
   fi
-  [ $waited -eq 0 ] && say "waiting: $(cat "$lock/who" 2>/dev/null || echo another release) is releasing"
+  [ $waited -eq 0 ] && { say "waiting: $(cat "$lock/who" 2>/dev/null || echo another release) is releasing"; put_status waiting "another release of this repo goes first"; }
   sleep 0.5; waited=$((waited + 1))
   [ $waited -gt 10800 ] && die "waited 90 minutes for the other releases; nothing done"
 done
 echo "$branch from $top, since $(date '+%H:%M:%S')" >"$lock/who"
 [ $waited -gt 0 ] && say "my turn after $((waited / 2)) s"
+put_status running "merging it with the newest $MAIN"
 
 # A release cut off before it let go left its checkout: holding the lock, every other release checkout of this repo is such a one
 git -C "$top" worktree list --porcelain | sed -n 's#^worktree \(.*/codopus-release\.[^/]*/release\)$#\1#p' | while read -r old; do
@@ -191,8 +258,10 @@ lpid=
 # On Windows a program the checks start may be Windows' own (node, a build tool), which a signal to their group never reaches: their
 # whole tree is ended by Windows too
 kill_tree() { [ -n "$windows" ] && [ -r "/proc/$1/winpid" ] && taskkill //T //F //PID "$(cat "/proc/$1/winpid")" >/dev/null 2>&1; return 0; }
-cleanup() { [ -n "$lpid" ] && { kill_tree "$lpid"; kill -KILL -- "-$lpid" 2>/dev/null; }; drop_candidate; git -C "$top" worktree remove --force "$tmp" >/dev/null 2>&1; rm -rf "$tmp" "$tmp.notes" "$tmp.notes.err" "$tmp.check" "$tmp.check.rc"; rmdir "$(dirname "$tmp")" 2>/dev/null; rm -rf "$lock"; }
+cleanup() { [ "$last_state" = running ] && put_status failed "the release stopped before it finished; nothing was pushed to $MAIN"; [ -n "$lpid" ] && { kill_tree "$lpid"; kill -KILL -- "-$lpid" 2>/dev/null; }; drop_candidate; git -C "$top" worktree remove --force "$tmp" >/dev/null 2>&1; rm -rf "$tmp" "$tmp.notes" "$tmp.notes.err" "$tmp.check" "$tmp.check.rc"; rmdir "$(dirname "$tmp")" 2>/dev/null; rm -rf "$lock"; }
 trap cleanup EXIT
+# The last line worth showing of what a build or check printed, as the reason it failed
+last_said() { printf '%s\n' "$1" | grep -v -E '^[[:space:]]*$|^[[:space:]]*at |ELIFECYCLE' | tail -1 | cut -c1-200; }
 trap 'exit 1' INT TERM HUP
 
 derived() { for d in $DERIVED; do [ "$1" = "$d" ] && return 0; done; return 1; }
@@ -245,15 +314,20 @@ for try in 1 2 3 4 5; do
   fi
   git -C "$top" fetch -q "$REMOTE" "+refs/heads/$MAIN:refs/remotes/$REMOTE/$MAIN" || die "could not fetch $REMOTE/$MAIN"
   base=$(git -C "$top" rev-parse "$REMOTE/$MAIN")
-  [ -n "$(git -C "$top" rev-list -1 "$base..$branch")" ] || die "$branch has nothing $MAIN lacks"
+  if [ -z "$(git -C "$top" rev-list -1 "$base..$branch")" ]; then
+    # Already out (a run before this one put it there): said as such, and the press is spent
+    [ -n "$approval" ] && { put_status released "already on $MAIN"; rm -f "$approval"; }
+    echo "already released: everything on $branch is on $MAIN, so nothing more was pushed"
+    exit 0
+  fi
   if [ -d "$tmp" ]; then git -C "$tmp" merge --abort >/dev/null 2>&1; git -C "$tmp" reset -q --hard "$base"; git -C "$tmp" clean -qfdx
   else git -C "$top" worktree add -q --detach "$tmp" "$base" >/dev/null 2>&1 || die "could not make the release's own checkout"; fi
   cd "$tmp" || die "no checkout"
   # The checks and build are main's own, read from main's committed .release as values only, so a branch cannot drop or change them
   # or run anything of its own; this Mac's own still apply. Where and what is pushed stay as this Mac set them
   keep_main=$MAIN keep_remote=$REMOTE keep_after=$AFTER
-  BUILD= CHECK= DERIVED= VERSION_FILE= NAME= GITHUB_RELEASE= GITHUB_CHECKS= CHECKS_WORKFLOW=
-  git cat-file -e "$base:.release" 2>/dev/null && settings_of ./.release "NAME VERSION_FILE DERIVED BUILD CHECK GITHUB_RELEASE GITHUB_CHECKS CHECKS_WORKFLOW"
+  BUILD= CHECK= DERIVED= VERSION_FILE= NAME= GITHUB_RELEASE= GITHUB_CHECKS= CHECKS_WORKFLOW= EFFECT=
+  git cat-file -e "$base:.release" 2>/dev/null && settings_of ./.release "NAME VERSION_FILE DERIVED BUILD CHECK GITHUB_RELEASE GITHUB_CHECKS CHECKS_WORKFLOW EFFECT"
   # This Mac's own file can add checks to wait for, never drop the ones main names
   main_checks=$GITHUB_CHECKS main_workflow=$CHECKS_WORKFLOW
   settings_of "$common/release.local" "NAME VERSION_FILE DERIVED BUILD CHECK GITHUB_RELEASE GITHUB_CHECKS CHECKS_WORKFLOW"
@@ -294,7 +368,8 @@ for try in 1 2 3 4 5; do
     else ver=$(echo "$old" | awk -F. '{ print $1 "." $2 "." $3 + 1 }'); fi
     setv "$VERSION_FILE" "$ver"
   fi
-  if [ -n "$BUILD" ]; then out=$(bash -c "$BUILD" 2>&1) || { echo "$out" | tail -20 >&2; die "the build failed on $MAIN with $branch; nothing pushed" 3; }; fi
+  put_status running "building${ver:+ version $ver} and running its checks"
+  if [ -n "$BUILD" ]; then out=$(bash -c "$BUILD" 2>&1) || { echo "$out" | tail -20 >&2; die "the build failed on $MAIN with $branch ($(last_said "$out")); nothing pushed" 3; }; fi
   for f in $DERIVED; do [ -e "$f" ] && git add -- "$f"; done
   stray=$(git ls-files --others --exclude-standard)
   [ -n "$stray" ] && die "the build left files the repo does not track: $(echo $stray | cut -c1-300). Nothing pushed." 3
@@ -329,7 +404,7 @@ for try in 1 2 3 4 5; do
     if [ -n "${lpid:-}" ]; then
       say "waiting for this Mac's checks"
       wait "$lpid"; lpid=
-      [ "$(cat "$tmp.check.rc" 2>/dev/null)" = 0 ] || { tail -25 "$tmp.check" >&2; drop_candidate; die "the checks failed on $MAIN with $branch; nothing pushed" 3; }
+      [ "$(cat "$tmp.check.rc" 2>/dev/null)" = 0 ] || { tail -25 "$tmp.check" >&2; drop_candidate; die "the checks failed on $MAIN with $branch ($(last_said "$(tail -40 "$tmp.check")")); nothing pushed" 3; }
     fi
     [ "$(git rev-parse HEAD)" = "$candidate" ] && git diff --quiet HEAD -- && git diff --cached --quiet HEAD -- || { drop_candidate; die "the checks changed the release's commit or its files; nothing pushed" 3; }
     [ -n "$(git ls-files --others --exclude-standard)" ] && { drop_candidate; die "the checks left files the repo does not track; nothing pushed" 3; }
@@ -369,6 +444,7 @@ for try in 1 2 3 4 5; do
     every=${RELEASE_CHECK_EVERY:-15}; case $every in '' | *[!0-9]* | 0) every=15 ;; esac; [ "$every" -gt 60 ] && every=60
     t=0; verdict=; run=
     say "waiting for GitHub's checks ($workflow as on $MAIN) on $(git rev-parse --short HEAD): ${GITHUB_CHECKS}"
+    put_status running "waiting for GitHub's checks"
     while [ "$(date +%s)" -lt "$check_deadline" ]; do
       t=$((t + 1))
       # The run is main's own: started by a dispatch on main, of main's workflow file, since this release's dispatch, named for the
@@ -421,6 +497,7 @@ for try in 1 2 3 4 5; do
   fi
   # What goes to main and is tagged is the commit the checks passed on, never whatever the checkout holds after the wait
   [ "$(git rev-parse HEAD)" = "$candidate" ] || { drop_candidate; die "the release's checkout moved while GitHub checked it; nothing pushed to $MAIN" 3; }
+  put_status running "pushing to $MAIN"
   if pushed=$(RELEASE_PUSH=1 git push -q "$REMOTE" "$candidate:refs/heads/$MAIN" 2>&1); then
     drop_candidate
     sha=$(git rev-parse --short "$candidate")
@@ -446,7 +523,10 @@ for try in 1 2 3 4 5; do
     rm -f "$notes" "$notes.err"
     git -C "$top" fetch -q "$REMOTE" "$MAIN"
     echo "released ${label}${what} as $sha"
-    [ "$NAME" = Codopus ] && [ -n "${ver:-}" ] && echo "Codopus $ver is out: once the panel shows it (at its next look, or at once with Config's Check now), press Update, then type /reload-plugins in each open chat."
+    [ -n "$EFFECT" ] && echo "What follows by itself: it $EFFECT."
+    # The press is spent: this branch is on main
+    [ -n "$approval" ] && rm -f "$approval"
+    if [ -n "$failed" ]; then put_status partial "$failed"; else put_status released "on $MAIN"; fi
     cd "$top" || exit 0
     if [ -n "$AFTER" ]; then bash -c "$AFTER" || say "released, but the after-step failed"; fi
     [ -n "$failed" ] && die "$failed" 4
