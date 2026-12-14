@@ -71,8 +71,8 @@ insert into tank.items(id, kind, price, level, ord) values ('flakes_tub', 'fishf
   ('shrimp_cube', 'fishfood', 150, 1, 97), ('deluxe_tin', 'fishfood', 1000, 1, 98)
 on conflict (id) do update set kind = excluded.kind, price = excluded.price, level = excluded.level, earned = false, ord = excluded.ord;
 
--- A hatched pet, one per person: its time zone (the day its limits count by, set at hatching), its XP, the level its head start
--- gave, its tank and what it wears in each slot
+-- A hatched pet, one per person: its time zone (the day its limits count by, set at hatching), its XP, the level it hatched at
+-- (always 1 now: past work pays pearls instead, tank_hatch; kept for apps that read it), its tank and what it wears in each slot
 create table if not exists tank.players (
   name text primary key references leaderboard.people(name) on update cascade on delete cascade,
   hatched_at timestamptz not null,
@@ -132,7 +132,7 @@ revoke all on tank.tiny_paid from public, anon, authenticated;
 update tank.sessions set done_minutes = minutes, done_own_part = least(240, 10 + floor(minutes))::int
   where done_at is not null and counted and done_own_part = 0;
 
--- Every pearl earned (a task, a fish sold to the trader) and spent (food, clothes, fish, fish food, tanks, decorations), a row each, on the player's own day; the balance is the sum.
+-- Every pearl earned (a task, a fish sold to the trader, the past work paid once at hatching) and spent (food, clothes, fish, fish food, tanks, decorations), a row each, on the player's own day; the balance is the sum.
 -- Rows are only ever added: changing or removing one is refused, but for a person who left (their rows go with them)
 create table if not exists tank.ledger (
   id bigserial primary key,
@@ -143,9 +143,11 @@ create table if not exists tank.ledger (
   what text not null check (what in ('task', 'food', 'item')),
   ref text not null
 );
--- Phase 2's kinds: fish food, and what the trader pays for a fish (fish, tanks, decorations and coves are items)
+-- Phase 2's kinds: fish food, and what the trader pays for a fish (fish, tanks, decorations and coves are items); and head_start,
+-- the one row of pearls for past work that hatching pays. Only task rows count toward the day cap, the trader's half of the day's
+-- task pearls, earned_today and the unusual-earning checks
 alter table tank.ledger drop constraint if exists ledger_what_check;
-alter table tank.ledger add constraint ledger_what_check check (what in ('task', 'food', 'item', 'fishfood', 'trade'));
+alter table tank.ledger add constraint ledger_what_check check (what in ('task', 'food', 'item', 'fishfood', 'trade', 'head_start'));
 create index if not exists ledger_name_day on tank.ledger(name, day);
 alter table tank.ledger enable row level security;
 revoke all on tank.ledger from public, anon, authenticated;
@@ -608,6 +610,7 @@ begin
   return jsonb_build_object('joined', true, 'hatched', true, 'hatched_at', p.hatched_at, 'tz', p.tz, 'day', d,
     'pearls', tank.pearls(who), 'xp', p.xp, 'level', l, 'stage', tank.stage(l),
     'level_xp', tank.xp_at(l), 'next_xp', case when l < 100 then tank.xp_at(l + 1) end, 'head_start_level', p.head_start_level,
+    'head_start_pearls', coalesce((select sum(amount) from tank.ledger where name = who and what = 'head_start'), 0),
     'ate_today', ate, 'eat_limit', tank.eat_limit(l), 'eat_left', greatest(0, tank.eat_limit(l) - ate),
     'earned_today', coalesce((select sum(amount) from tank.ledger where name = who and day = d and what = 'task'), 0),
     'tasks_today', (select count(*) from tank.sessions where name = who and day = d and counted),
@@ -656,20 +659,22 @@ begin
   return tank.state_of(who);
 end $$;
 
--- Hatch, once, in the person's time zone (kept for good). The head start: their work hours on the board until now, all their
--- accounts' and all time, at 17 XP an hour, up to the start of Kid. He starts in the small tank, owning the bowl too, with the
--- starfish and the pebble pile standing in it
+-- Hatch, once, in the person's time zone (kept for good). Everyone hatches a Hatchling, level 1 with no XP. Past work pays pearls
+-- instead: their work on the board until now, all their accounts' and all time, a pearl a minute, at most 36,000 (30 days of the
+-- day cap), one head_start row in the ledger on his first day (not a task's: it counts toward no day's limits). Hatching again pays
+-- nothing. He starts in the small tank, owning the bowl too, with the starfish and the pebble pile standing in it
 create or replace function public.tank_hatch(p_token text, p_tz text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare who text := tank.who(p_token); hours numeric; x bigint; n int;
+declare who text := tank.who(p_token); ms numeric; pay int; n int;
 begin
   if who is null then raise exception 'not joined: this secret is no one''s on the leaderboard' using errcode = '28000'; end if;
   if p_tz is null or length(p_tz) > 64 or not exists (select 1 from pg_catalog.pg_timezone_names where name = p_tz) then
     raise exception 'bad time zone' using errcode = '22023';
   end if;
-  select leaderboard.num(leaderboard.whole(p, 'all')->'work') / 3600000 into hours from leaderboard.people p where p.name = who;
-  x := least(tank.xp_at(10), round(coalesce(hours, 0) * 17));
-  insert into tank.players(name, hatched_at, tz, xp, head_start_level) values (who, tank.clock(), p_tz, x, tank.level_of(x)) on conflict (name) do nothing;
+  select leaderboard.num(leaderboard.whole(p, 'all')->'work') into ms from leaderboard.people p where p.name = who;
+  ms := coalesce(ms, 0);
+  pay := least(30 * tank.day_cap(), floor(ms / 60000))::int;
+  insert into tank.players(name, hatched_at, tz, xp, head_start_level) values (who, tank.clock(), p_tz, 0, 1) on conflict (name) do nothing;
   get diagnostics n = row_count;
   if n = 0 then
     perform tank.wake(who);
@@ -677,7 +682,10 @@ begin
   end if;
   insert into tank.owned(name, item, got_at, placed_at) values (who, 'starfish', tank.clock(), tank.clock()), (who, 'pebble_pile', tank.clock(), tank.clock()),
     (who, 'bowl', tank.clock(), null), (who, 'small', tank.clock(), null);
-  return tank.state_of(who) || jsonb_build_object('hatched_now', true, 'head_start_hours', round(coalesce(hours, 0), 1), 'head_start_xp', x);
+  if pay > 0 then
+    insert into tank.ledger(name, at, day, amount, what, ref) values (who, tank.clock(), tank.today(p_tz), pay, 'head_start', 'past work');
+  end if;
+  return tank.state_of(who) || jsonb_build_object('hatched_now', true, 'head_start_hours', round(ms / 3600000, 1), 'head_start_pearls', pay);
 end $$;
 
 -- A task began (or goes on): its session opens on the server's clock, or stays as it is. A waiting task just stops ticking. A task
