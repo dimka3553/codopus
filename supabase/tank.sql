@@ -469,12 +469,26 @@ end $$;
 
 -- ---- The rules of the fish, the tanks and the cove ----
 
--- What the trader pays for a fish: its base (the shop's price, or a secret fish's parents' prices together) and two portions of
--- its food a day it takes to grow, and a tenth more; a golden one twice that. So a fish bought, fed and sold pays a little more
-create or replace function tank.value(p_species text, p_golden boolean) returns int language sql stable set search_path = '' as $$
-  select (ceil((coalesce(s.price, pa.price + pb.price) + 2 * s.days * f.price) * 1.1) * case when p_golden then 2 else 1 end)::int
-  from tank.species s join tank.items f on f.id = s.food left join tank.species pa on pa.id = s.a left join tank.species pb on pb.id = s.b
+-- What the trader pays for a fish, grown `p_growth` of the way (0 to 1). Grown, a bought fish is worth its full cost (its price and
+-- two servings of its food a day it takes to grow) and a margin, 2% a day it takes to grow, at least 10%; a fish hatched from an
+-- egg (or a secret one) is worth its food cost and the margin, and a quarter of its book value (its price, or a secret fish's
+-- parents' prices together), as its egg cost nothing. Smaller, he pays from half that (just born) to all of it (grown), so a fish
+-- sold young sells at a loss. A golden one is worth twice
+drop function if exists tank.value(text, boolean);
+create or replace function tank.value(p_species text, p_golden boolean, p_bred boolean default false, p_growth numeric default 1)
+returns int language sql stable set search_path = '' as $$
+  select round(case when p_bred or s.price is null then 2 * s.days * f.price * (1 + m.m) + 0.25 * coalesce(s.price, pa.price + pb.price)
+      else (s.price + 2 * s.days * f.price) * (1 + m.m) end
+    * (0.5 + 0.5 * least(1, greatest(0, coalesce(p_growth, 1)))) * case when p_golden then 2 else 1 end)::int
+  from tank.species s join tank.items f on f.id = s.food left join tank.species pa on pa.id = s.a left join tank.species pb on pb.id = s.b,
+    lateral (select greatest(0.10, 0.02 * s.days) as m) m
   where s.id = p_species
+$$;
+-- How far a fish has grown, 0 to 1: the seconds its meals gave it, and those since its last meal (at most 12 h), over its days
+create or replace function tank.growth(f tank.fish) returns numeric language sql stable set search_path = '' as $$
+  select case when f.grown_at is not null then 1::numeric
+    else least(1, (f.grown_s + greatest(0, least(extract(epoch from tank.clock() - f.fed_at), 43200))) / (s.days * 86400.0)) end
+  from tank.species s where s.id = f.species
 $$;
 -- The season of a day (by the player's own day): spring March to May, summer June to August, autumn September to November
 create or replace function tank.season(d date) returns text language sql immutable set search_path = '' as $$
@@ -532,18 +546,22 @@ create or replace function tank.may_show(who text) returns boolean language sql 
 $$;
 
 -- A fish as the app sees it (full) or a visitor (not): growth is the seconds grown by its meals and those since its last meal, at
--- most 12 h, over its days; grown at 1 (needs no more food). Hungry 12 h after its last meal (it only stops growing); it can eat
--- again 6 h after
+-- most 12 h, over its days; grown at 1 (needs no more food). 12 h after its last meal it is hungry (it only stops growing) and can
+-- eat again, so no meal is wasted. `value` is what the trader pays now, `value_grown` once grown, and `cost` what it took: its
+-- price (none for a bred one) and a serving for each meal it ate
 create or replace function tank.fish_view(f tank.fish, p_full boolean) returns jsonb language sql stable set search_path = '' as $$
   select case when p_full then jsonb_build_object('id', f.id, 'species', f.species, 'golden', f.golden, 'bred', f.bred, 'grown', g.grown,
       'growth', case when g.grown then 1 else round((f.grown_s + g.since) / g.total, 4)::float8 end, 'hungry', not g.grown and g.since >= 43200,
-      'can_feed', not g.grown and g.since >= 21600, 'fed_at', f.fed_at, 'grown_at', f.grown_at, 'value', tank.value(f.species, f.golden),
+      'can_feed', not g.grown and g.since >= 43200, 'fed_at', f.fed_at, 'grown_at', f.grown_at,
+      'value', tank.value(f.species, f.golden, f.bred, tank.growth(f)), 'value_grown', tank.value(f.species, f.golden, f.bred),
+      'cost', case when f.bred then 0 else g.price end + g.food * case when g.grown then 2 * g.days - 1 else floor(f.grown_s / 43200) end,
       'pair_id', (select id from tank.pairs where ended_at is null and f.id in (a, b)))
     else jsonb_build_object('species', f.species, 'golden', f.golden, 'grown', g.grown,
       'growth', case when g.grown then 1 else round((f.grown_s + g.since) / g.total, 4)::float8 end, 'hungry', not g.grown and g.since >= 43200) end
-  from (select s.days * 86400 as total, greatest(0, least(extract(epoch from tank.clock() - f.fed_at), 43200)) as since,
+  from (select s.days * 86400 as total, s.days, coalesce(s.price, 0) as price, i.price as food,
+      greatest(0, least(extract(epoch from tank.clock() - f.fed_at), 43200)) as since,
       f.grown_at is not null or f.grown_s + greatest(0, least(extract(epoch from tank.clock() - f.fed_at), 43200)) >= s.days * 86400 as grown
-    from tank.species s where s.id = f.species) g
+    from tank.species s join tank.items i on i.id = s.food where s.id = f.species) g
 $$;
 -- Stamp the fish that reached their full size since, at the moment they did
 create or replace function tank.ripen(who text) returns void language sql set search_path = '' as $$
@@ -551,12 +569,9 @@ create or replace function tank.ripen(who text) returns void language sql set se
   from tank.species s where s.id = f.species and f.name = who and f.sold_at is null and f.grown_at is null
     and f.grown_s + greatest(0, least(extract(epoch from tank.clock() - f.fed_at), 43200)) >= s.days * 86400
 $$;
--- What the trader did today (3 fish a day at most) and what he can still pay: half the day's task pearls, less what he paid
+-- What the trader did today: he buys any fish, as many as you sell
 create or replace function tank.trader(who text, d date) returns jsonb language sql stable set search_path = '' as $$
-  select jsonb_build_object('sold_today', sold, 'left_today', greatest(0, 3 - sold), 'can_pay', case when sold >= 3 then 0 else greatest(0, task / 2 - paid) end)
-  from (select (select count(*) from tank.fish where name = who and sold_day = d)::int as sold,
-    coalesce((select sum(amount) from tank.ledger where name = who and day = d and what = 'task'), 0)::bigint as task,
-    coalesce((select sum(amount) from tank.ledger where name = who and day = d and what = 'trade'), 0)::bigint as paid) x
+  select jsonb_build_object('sold_today', (select count(*) from tank.fish where name = who and sold_day = d)::int)
 $$;
 -- The time from a pair's last moment (made, or its egg opened and its rest over) to its next egg: 12 h to 7 days, drawn by the server
 create or replace function tank.egg_wait() returns interval language sql volatile set search_path = '' as $$
@@ -631,7 +646,7 @@ create or replace function tank.catalogue() returns jsonb language sql stable se
     'foods', '[]'::jsonb,
     'wardrobe', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'slot', kind, 'price', price, 'level', level, 'earned', earned) order by ord), '[]'::jsonb)
       from tank.items where kind in ('hat', 'glasses', 'neck', 'held', 'effect')),
-    'fish', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'rarity', rarity, 'price', price, 'days', days, 'food', food, 'value', tank.value(id, false))
+    'fish', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'rarity', rarity, 'price', price, 'days', days, 'food', food, 'value', tank.value(id, false), 'value_bred', tank.value(id, false, true))
       order by ord), '[]'::jsonb) from tank.species where price is not null),
     'secret', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'rarity', rarity, 'value', tank.value(id, false), 'days', days, 'food', food)
       order by ord), '[]'::jsonb) from tank.species where price is null),
@@ -675,8 +690,6 @@ begin
     'fish', (select coalesce(jsonb_agg(tank.fish_view(f, true) order by f.id), '[]'::jsonb) from tank.fish f where f.name = who and f.sold_at is null),
     'food_stock', (select coalesce(jsonb_object_agg(i.id, coalesce(f.servings, 0)), '{}'::jsonb) from tank.items i
       left join tank.food_stock f on f.food = i.id and f.name = who where i.kind = 'fishfood'),
-    'fish_today', (select coalesce(jsonb_agg(species order by first), '[]'::jsonb) from (select species, min(id) as first from tank.fish
-      where name = who and not bred and day = d group by species) x),
     'trader', tank.trader(who, d),
     'decor_at', tank.decor_at(who),
     'cove', case when cove is not null then jsonb_build_object('size', cove, 'fits', p.cove_paused_at is null,
@@ -956,7 +969,7 @@ end $$;
 
 -- ---- What the app calls: fish ----
 
--- Buy a fish from the shop, which has one of each a day (his day): it arrives fed, and goes in the fish book
+-- Buy a fish from the shop, as many as his tank holds: it arrives fed, and goes in the fish book
 create or replace function public.tank_fish_buy(p_token text, p_species text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare s tank.species; p tank.players; d date; has bigint; t_now timestamptz := tank.clock(); fid bigint; new_one int;
@@ -965,9 +978,6 @@ begin
   if not found then raise exception 'unknown fish' using errcode = '22023'; end if;
   p := tank.player(p_token);
   d := tank.today(p.tz);
-  if exists (select 1 from tank.fish where name = p.name and species = s.id and not bred and day = d) then
-    raise exception 'sold out today: the shop has one % a day, back tomorrow', s.id using errcode = '42501';
-  end if;
   if tank.fish_count(p.name) >= tank.cap(p.tank) then
     raise exception 'the tank is full: the % holds % fish', p.tank, tank.cap(p.tank) using errcode = '42501';
   end if;
@@ -1006,9 +1016,9 @@ begin
   return tank.state_of(p.name) || jsonb_build_object('food', i.id, 'bought', p_count, 'spent', cost, 'servings', left_now);
 end $$;
 
--- Drop fish food in the tank: every fish that eats that food and can eat now (not grown, fed 6 h ago or more) eats a serving
--- of it, as long as servings last, the one that went longest without first. Each meal adds the time since its last, at most
--- 12 h, to its growth. `wanted` is how many could eat; refused, nothing taken, with none left or no fish to eat it
+-- Drop fish food in the tank: every fish that eats that food and can eat now (not grown, fed 12 h ago or more) eats a serving
+-- of it, as long as servings last, the one that went longest without first. Each meal adds the 12 h since its last to its
+-- growth, so growing takes two servings a day, none wasted. `wanted` is how many could eat; refused, nothing taken, with none left or no fish to eat it
 create or replace function public.tank_food_drop(p_token text, p_food text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare i tank.items; p tank.players; t_now timestamptz := tank.clock(); has int; ids bigint[]; wanted int; left_now int;
@@ -1020,7 +1030,7 @@ begin
   if has < 1 then raise exception 'no % left: top it up first', i.id using errcode = '54000'; end if;
   with can as (
     select x.id, x.fed_at from tank.fish x join tank.species s on s.id = x.species
-    where x.name = p.name and x.sold_at is null and x.grown_at is null and s.food = i.id and x.fed_at + interval '6 hours' <= t_now
+    where x.name = p.name and x.sold_at is null and x.grown_at is null and s.food = i.id and x.fed_at + interval '12 hours' <= t_now
     for update of x)
   select count(*)::int, (array_agg(id order by fed_at, id))[1:has] into wanted, ids from can;
   if wanted = 0 then raise exception 'no fish wants % now: the fish that eat it are grown or full', i.id using errcode = '42501'; end if;
@@ -1030,28 +1040,19 @@ begin
   return tank.state_of(p.name) || jsonb_build_object('fed', to_jsonb(ids), 'wanted', wanted, 'food', i.id, 'servings', left_now);
 end $$;
 
--- Sell a grown fish, not in the cove, to the trader, for its value: at most 3 a day and at most half the day's task pearls in all
--- (his day). Over either limit it is refused with what he can still pay today, and the fish is kept
+-- Sell a fish, not in the cove, to the trader, at any size: he pays its value as grown so far (tank.value), as many as you sell
 create or replace function public.tank_fish_sell(p_token text, p_fish bigint) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare p tank.players; d date; t_now timestamptz := tank.clock(); f tank.fish; v int; tr jsonb;
+declare p tank.players; d date; t_now timestamptz := tank.clock(); f tank.fish; v int;
 begin
   p := tank.player(p_token);
   d := tank.today(p.tz);
-  select * into f from tank.fish where id = p_fish and name = p.name and sold_at is null;
+  select * into f from tank.fish where id = p_fish and name = p.name and sold_at is null for update;
   if not found then raise exception 'no such fish' using errcode = '22023'; end if;
-  if f.grown_at is null then raise exception 'the trader buys only grown fish' using errcode = '42501'; end if;
   if exists (select 1 from tank.pairs where ended_at is null and f.id in (a, b)) then
     raise exception 'fish % is in the breeding cove: unpair it first', f.id using errcode = '42501';
   end if;
-  v := tank.value(f.species, f.golden);
-  tr := tank.trader(p.name, d);
-  if (tr->>'left_today')::int = 0 then
-    raise exception 'the trader buys 3 fish a day: he can pay 0 more today' using errcode = '42501';
-  end if;
-  if v > (tr->>'can_pay')::int then
-    raise exception 'the trader can pay % more today (half the day''s task pearls), and fish % is worth %', tr->>'can_pay', f.id, v using errcode = '42501';
-  end if;
+  v := tank.value(f.species, f.golden, f.bred, tank.growth(f));
   update tank.fish set sold_at = t_now, sold_day = d, sold_for = v where id = f.id;
   insert into tank.ledger(name, at, day, amount, what, ref) values (p.name, t_now, d, v, 'trade', 'fish:' || f.id);
   return tank.state_of(p.name) || jsonb_build_object('sold', f.id, 'species', f.species, 'paid', v);
