@@ -49,9 +49,18 @@ begin
   return tok;
 end $$;
 create function t.k(who text) returns text language sql as $$ select token from t.tok where name = who $$;
-create function t.hatch(who text, hours numeric, tz text default 'UTC') returns jsonb language sql as $$
-  select t.join(who, hours); select public.tank_hatch(t.k(who), tz)
-$$;
+-- Hatched, then given what pets were given before they started in the bare bowl (the small tank, with the starfish and the pebble
+-- pile standing in it), which the tests of tanks and decorations count on. 'fresh' and 'angler' hatch bare, to test the real start
+create function t.hatch(who text, hours numeric, tz text default 'UTC') returns jsonb language plpgsql as $$
+declare r jsonb;
+begin
+  perform t.join(who, hours);
+  r := public.tank_hatch(t.k(who), tz);
+  insert into tank.owned(name, item, got_at, placed_at) values (who, 'starfish', tank.clock(), tank.clock()), (who, 'pebble_pile', tank.clock(), tank.clock()),
+    (who, 'small', tank.clock(), null) on conflict do nothing;
+  update tank.players set tank = 'small' where name = who;
+  return r;
+end $$;
 
 -- One task: started at `start`, ticked `ticks` times `gap` seconds apart (its counts rising or not, with `helpers` rising), then done
 create function t.task(who text, task text, start timestamptz, ticks int, gap int default 60, rising boolean default true, helpers int default 0) returns jsonb language plpgsql as $$
@@ -99,8 +108,9 @@ select t.eq('fresh: head start level', (t.state('fresh')->>'head_start_level')::
 select t.eq('fresh: no pearls', (t.state('fresh')->>'pearls')::int, 0);
 select t.eq('fresh: no head start pearls', (t.state('fresh')->>'head_start_pearls')::int, 0);
 select t.eq('fresh: no ledger row', (select count(*) from tank.ledger where name = 'fresh'), 0::bigint);
-select t.eq('fresh: starter tank', t.state('fresh')->>'tank', 'small');
-select t.eq('fresh: decorations', t.state('fresh')->'decorations', '["starfish", "pebble_pile"]'::jsonb);
+select t.eq('fresh: starts in the bowl', t.state('fresh')->>'tank', 'bowl');
+select t.eq('fresh: owns only the bowl', t.state('fresh')->'tanks_owned', '["bowl"]'::jsonb);
+select t.eq('fresh: no decorations', jsonb_build_array(t.state('fresh')->'decorations', t.state('fresh')->'decor_owned'), '[[], []]'::jsonb);
 select t.eq('fresh: owns no clothes', t.state('fresh')->'owned', '[]'::jsonb);
 select t.eq('hatching again changes nothing', (public.tank_hatch(t.k('fresh'), 'UTC')->>'hatched_now')::boolean, false);
 select t.eq('the time zone stays', t.state('fresh')->>'tz', 'Europe/Berlin');
@@ -327,13 +337,14 @@ create function t.pick(j jsonb, keys text[]) returns jsonb language sql as $$
 $$;
 create function t.id(j jsonb, key text) returns bigint language sql as $$ select (j->>key)::bigint $$;
 
--- ---- What a hatched player has: the bowl and the small tank, the two starters standing in it, an empty book ----
+-- ---- What a hatched player has: the bowl and nothing in it, an empty book ----
 select t.at('2026-12-05 10:00+00');
-select t.hatch('angler', 0);
+select t.join('angler', 0);
+select public.tank_hatch(t.k('angler'), 'UTC');
 select t.eq('new: tanks, slots and decorations', t.pick(t.state('angler'), array['tank', 'tanks_owned', 'tank_cap', 'decor_slots', 'decorations', 'decor_owned',
   'fish', 'fish_today', 'trader', 'cove', 'auto_fed', 'season', 'hatch_day', 'public']),
-  '{"tank": "small", "tanks_owned": ["bowl", "small"], "tank_cap": 8, "decor_slots": 6, "decorations": ["starfish", "pebble_pile"],
-    "decor_owned": ["starfish", "pebble_pile"], "fish": [], "fish_today": [], "trader": {"sold_today": 0, "left_today": 3, "can_pay": 0}, "cove": null,
+  '{"tank": "bowl", "tanks_owned": ["bowl"], "tank_cap": 4, "decor_slots": 3, "decorations": [],
+    "decor_owned": [], "fish": [], "fish_today": [], "trader": {"sold_today": 0, "left_today": 3, "can_pay": 0}, "cove": null,
     "auto_fed": [], "season": "winter", "hatch_day": true, "public": {"shown": false, "hidden": false, "may_show": false}}'::jsonb);
 select t.eq('new: an empty fish book of 38', t.state('angler')->'book', '{"seen": [], "total": 38, "pairs": {}}'::jsonb);
 select t.eq('catalogue: 13 shop fish, 25 secret, 7 tanks, 37 decorations, 2 coves, 4 fish foods',

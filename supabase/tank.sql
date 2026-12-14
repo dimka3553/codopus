@@ -252,15 +252,17 @@ alter table tank.players add column if not exists level_up_at timestamptz, add c
   add column if not exists hidden_at timestamptz, add column if not exists looked_at timestamptz;
 
 -- A decoration stands in the tank from placed_at, or is put away (null). The first time this runs, the phase 1 starters stand
--- where they were; every player owns the bowl and the small tank
+-- where they were; every player owns the bowl and the tank they live in
 do $$ begin
   if not exists (select 1 from information_schema.columns where table_schema = 'tank' and table_name = 'owned' and column_name = 'placed_at') then
     alter table tank.owned add column placed_at timestamptz;
     update tank.owned o set placed_at = o.got_at from tank.items i where i.id = o.item and i.kind = 'decor';
   end if;
 end $$;
-insert into tank.owned(name, item, got_at) select p.name, t.id, p.hatched_at from tank.players p cross join (values ('bowl'), ('small')) as t(id)
+insert into tank.owned(name, item, got_at) select p.name, t.id, p.hatched_at from tank.players p cross join lateral (values ('bowl'), (p.tank)) as t(id)
 on conflict do nothing;
+-- A new pet starts in the bowl
+alter table tank.players alter column tank set default 'bowl';
 -- Where he moved a placed decoration to (null: it stands where the app lays it out by itself): x is a share of the sand's width
 -- from the left, depth from the back (0) to the front (1), so it maps to any tank. away_by_tank: put away by a move into a tank
 -- that has no room for it (or it does not fit), so it comes back in one that has
@@ -710,7 +712,7 @@ end $$;
 -- Hatch, once, in the person's time zone (kept for good). Everyone hatches a Hatchling, level 1 with no XP. Past work pays pearls
 -- instead: their work on the board until now, all their accounts' and all time, a pearl a minute, at most 36,000 (30 days of the
 -- day cap), one head_start row in the ledger on his first day (not a task's: it counts toward no day's limits). Hatching again pays
--- nothing. He starts in the small tank, owning the bowl too, with the starfish and the pebble pile standing in it
+-- nothing. He starts in the bowl, owning nothing else: every tank and decoration after it is bought
 create or replace function public.tank_hatch(p_token text, p_tz text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare who text := tank.who(p_token); ms numeric; pay int; n int;
@@ -722,14 +724,13 @@ begin
   select leaderboard.num(leaderboard.whole(p, 'all')->'work') into ms from leaderboard.people p where p.name = who;
   ms := coalesce(ms, 0);
   pay := least(30 * tank.day_cap(), floor(ms / 60000))::int;
-  insert into tank.players(name, hatched_at, tz, xp, head_start_level) values (who, tank.clock(), p_tz, 0, 1) on conflict (name) do nothing;
+  insert into tank.players(name, hatched_at, tz, xp, head_start_level, tank) values (who, tank.clock(), p_tz, 0, 1, 'bowl') on conflict (name) do nothing;
   get diagnostics n = row_count;
   if n = 0 then
     perform tank.wake(who);
     return tank.state_of(who) || jsonb_build_object('hatched_now', false);
   end if;
-  insert into tank.owned(name, item, got_at, placed_at) values (who, 'starfish', tank.clock(), tank.clock()), (who, 'pebble_pile', tank.clock(), tank.clock()),
-    (who, 'bowl', tank.clock(), null), (who, 'small', tank.clock(), null);
+  insert into tank.owned(name, item, got_at, placed_at) values (who, 'bowl', tank.clock(), null);
   if pay > 0 then
     insert into tank.ledger(name, at, day, amount, what, ref) values (who, tank.clock(), tank.today(p_tz), pay, 'head_start', 'past work');
   end if;
