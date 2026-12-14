@@ -386,16 +386,21 @@ create table t.ids(k text primary key, id bigint);
 insert into t.ids select 'minnow', t.id(public.tank_fish_buy(t.k('angler'), 'byte_minnow'), 'fish_id');
 select t.eq('bought: 40 pearls, in the book', t.pick(t.state('angler'), array['pearls']) || jsonb_build_object('seen', t.state('angler')#>'{book,seen}'),
   '{"pearls": 1060, "seen": ["byte_minnow"]}'::jsonb);
-select t.eq('a new fish arrives fed', t.fish('angler', (select id from t.ids where k = 'minnow')) - 'id',
-  '{"species": "byte_minnow", "golden": false, "bred": false, "grown": false, "growth": 0, "hungry": false, "can_feed": false, "fed_at": "2026-12-05T10:00:00+00:00",
+select t.eq('a new fish arrives hungry: it can eat at once, and grows nothing until it does', t.fish('angler', (select id from t.ids where k = 'minnow')) - 'id',
+  '{"species": "byte_minnow", "golden": false, "bred": false, "grown": false, "growth": 0, "hungry": true, "can_feed": true, "fed_at": "2026-12-04T22:00:00+00:00",
     "grown_at": null, "value": 22, "value_grown": 48, "cost": 40, "pair_id": null}'::jsonb);
-select public.tank_food_buy(t.k('angler'), 'flakes_tub', 1);
+select public.tank_food_buy(t.k('angler'), 'flakes_tub', 2);
+select t.eq('a bought fish eats the first drop', t.pick(public.tank_food_drop(t.k('angler'), 'flakes_tub'), array['fed', 'wanted', 'servings']),
+  jsonb_build_object('fed', jsonb_build_array((select id from t.ids where k = 'minnow')), 'wanted', 1, 'servings', 1));
+select t.eq('its first meal only starts its clock: full, not grown yet, one serving in its cost',
+  t.pick(t.fish('angler', (select id from t.ids where k = 'minnow')), array['growth', 'hungry', 'can_feed', 'fed_at', 'cost']),
+  '{"growth": 0, "hungry": false, "can_feed": false, "fed_at": "2026-12-05T10:00:00+00:00", "cost": 42}'::jsonb);
 select t.err('a drop refused when its fish is full (under 12 h)', $$select public.tank_food_drop(t.k('angler'), 'flakes_tub')$$, 'no fish wants flakes_tub now%');
 select t.at('2026-12-05 22:00+00');
 select t.eq('12 h on: half grown, hungry', t.pick(t.fish('angler', (select id from t.ids where k = 'minnow')), array['growth', 'hungry', 'can_feed']),
   '{"growth": 0.5, "hungry": true, "can_feed": true}'::jsonb);
 select t.eq('fed', t.pick(public.tank_food_drop(t.k('angler'), 'flakes_tub'), array['fed', 'wanted', 'servings', 'pearls']),
-  jsonb_build_object('fed', jsonb_build_array((select id from t.ids where k = 'minnow')), 'wanted', 1, 'servings', 0, 'pearls', 1058));
+  jsonb_build_object('fed', jsonb_build_array((select id from t.ids where k = 'minnow')), 'wanted', 1, 'servings', 0, 'pearls', 1056));
 select t.at('2026-12-06 09:00+00');
 select t.eq('23 h of growth', (t.fish('angler', (select id from t.ids where k = 'minnow'))->>'growth')::numeric, round(23 / 24.0, 4));
 select t.at('2026-12-06 10:00+00');
@@ -404,15 +409,15 @@ select t.eq('grown a day after it was bought', t.pick(t.fish('angler', (select i
 select t.err('fish are no longer fed one by one', format('select public.tank_fish_feed(t.k(%L), %s)', 'angler', (select id from t.ids where k = 'minnow')),
   'fish are fed by dropping food from the Food tab');
 select t.err('fish are no longer fed all at once', $$select public.tank_fish_feed(t.k('angler'))$$, 'fish are fed by dropping food from the Food tab');
-select t.eq('grown: worth its full value, and it took its price and one serving', t.pick(t.fish('angler', (select id from t.ids where k = 'minnow')), array['value', 'value_grown', 'cost']),
-  '{"value": 48, "value_grown": 48, "cost": 42}'::jsonb);
+select t.eq('grown: worth its full value, and it took its price and two servings', t.pick(t.fish('angler', (select id from t.ids where k = 'minnow')), array['value', 'value_grown', 'cost']),
+  '{"value": 48, "value_grown": 48, "cost": 44}'::jsonb);
 select t.pay('angler', 1000);
 insert into t.ids select 'sale', t.id(public.tank_fish_sell(t.k('angler'), (select id from t.ids where k = 'minnow')), 'sold');
 select t.eq('a fish bought, fed and sold pays a little more than it cost (byte_minnow: 40 + food, trader pays 48)',
   array[(select sum(-amount) from tank.ledger where name = 'angler' and what in ('item', 'fishfood')), (select amount from tank.ledger where name = 'angler' and what = 'trade')]::bigint[],
-  array[42, 48]::bigint[]);
+  array[44, 48]::bigint[]);
 select t.eq('sold: gone from the tank, paid as trade, not as task pearls', t.pick(t.state('angler'), array['fish', 'pearls', 'earned_today', 'trader']),
-  '{"fish": [], "pearls": 2106, "earned_today": 1000, "trader": {"sold_today": 1}}'::jsonb);
+  '{"fish": [], "pearls": 2104, "earned_today": 1000, "trader": {"sold_today": 1}}'::jsonb);
 select t.err('a sold fish is not sold again', format('select public.tank_fish_sell(t.k(%L), %s)', 'angler', (select id from t.ids where k = 'minnow')), 'no such fish');
 -- the answer of a sale
 select t.hatch('sale_answer', 0);
@@ -433,14 +438,16 @@ select t.err('his old food is no fish food', $$select public.tank_food_buy(t.k('
 select t.err('a top-up he can''t pay', $$select public.tank_food_buy(t.k('dropper'), 'deluxe_tin', 5)$$, 'not enough pearls: 5 servings of deluxe_tin cost 5000, you have 1080');
 insert into t.ids select 'd_minnow', t.id(public.tank_fish_buy(t.k('dropper'), 'byte_minnow'), 'fish_id');
 insert into t.ids select 'd_tetra', t.id(public.tank_fish_buy(t.k('dropper'), 'pixel_tetra'), 'fish_id');
-select t.err('new fish are full', $$select public.tank_food_drop(t.k('dropper'), 'flakes_tub')$$, 'no fish wants flakes_tub now%');
-select t.eq('a refused drop keeps its serving', (t.state('dropper')#>>'{food_stock,flakes_tub}')::int, 10);
+select t.has('new fish are hungry: one drop feeds both', public.tank_food_drop(t.k('dropper'), 'flakes_tub'),
+  jsonb_build_object('fed', jsonb_build_array((select id from t.ids where k = 'd_minnow'), (select id from t.ids where k = 'd_tetra')), 'wanted', 2, 'servings', 8));
+select t.err('then they are full', $$select public.tank_food_drop(t.k('dropper'), 'flakes_tub')$$, 'no fish wants flakes_tub now%');
+select t.eq('a refused drop keeps its serving', (t.state('dropper')#>>'{food_stock,flakes_tub}')::int, 8);
 select t.at('2026-12-10 16:00+00');
 select t.err('8 h on, still full: a fish eats once its last meal''s 12 h are used', $$select public.tank_food_drop(t.k('dropper'), 'flakes_tub')$$, 'no fish wants flakes_tub now%');
 select t.at('2026-12-10 20:00+00');
 select t.has('a drop feeds every fish that can eat it', public.tank_food_drop(t.k('dropper'), 'flakes_tub'),
   jsonb_build_object('fed', jsonb_build_array((select id from t.ids where k = 'd_minnow'), (select id from t.ids where k = 'd_tetra')), 'wanted', 2,
-    'food', 'flakes_tub', 'servings', 8, 'pearls', 890));
+    'food', 'flakes_tub', 'servings', 6, 'pearls', 890));
 select t.eq('it grew by its 12 hours', t.pick(t.fish('dropper', (select id from t.ids where k = 'd_minnow')), array['growth', 'can_feed', 'fed_at']),
   '{"growth": 0.5, "can_feed": false, "fed_at": "2026-12-10T20:00:00+00:00"}'::jsonb);
 select t.eq('the other grew by its 12 hours too', (t.fish('dropper', (select id from t.ids where k = 'd_tetra'))->>'growth')::numeric, 0.25);
@@ -448,7 +455,7 @@ select t.err('then all are full', $$select public.tank_food_drop(t.k('dropper'),
 select public.tank_food_buy(t.k('dropper'), 'pellets', 1);
 select t.err('no fish eats pellets', $$select public.tank_food_drop(t.k('dropper'), 'pellets')$$, 'no fish wants pellets now%');
 select t.has('top-ups count as XP, drops cost nothing more', t.state('dropper'),
-  '{"pearls": 865, "xp": 235, "food_stock": {"flakes_tub": 8, "pellets": 1, "shrimp_cube": 0, "deluxe_tin": 0}}');
+  '{"pearls": 865, "xp": 235, "food_stock": {"flakes_tub": 6, "pellets": 1, "shrimp_cube": 0, "deluxe_tin": 0}}');
 select t.eq('a top-up is one ledger row, a drop none', (select count(*) from tank.ledger where name = 'dropper' and what = 'fishfood'), 2::bigint);
 -- fewer servings than fish: the hungriest eat theirs, the rest wait for the next drop
 select t.at('2026-12-10 08:00+00');
@@ -464,19 +471,20 @@ select t.at('2026-12-10 22:00+00');
 select t.has('2 servings feed the 2 hungriest of 3 fish', public.tank_food_drop(t.k('few'), 'flakes_tub'),
   jsonb_build_object('fed', jsonb_build_array((select id from t.ids where k = 'f1'), (select id from t.ids where k = 'f3')), 'wanted', 3, 'servings', 0));
 select t.eq('the third still wants food', t.pick(t.fish('few', (select id from t.ids where k = 'f2')), array['can_feed', 'fed_at']),
-  '{"can_feed": true, "fed_at": "2026-12-10T10:00:00+00:00"}'::jsonb);
+  '{"can_feed": true, "fed_at": "2026-12-09T22:00:00+00:00"}'::jsonb);
 select t.err('then none left', $$select public.tank_food_drop(t.k('few'), 'flakes_tub')$$, 'no flakes_tub left: top it up first');
 select t.at('2026-12-06 10:00+00');
 
 -- ---- Hungry only stops growth ----
+select public.tank_food_buy(t.k('angler'), 'flakes_tub', 3);
 insert into t.ids select 'tetra', t.id(public.tank_fish_buy(t.k('angler'), 'pixel_tetra'), 'fish_id');
+select public.tank_food_drop(t.k('angler'), 'flakes_tub');
 select t.at('2026-12-07 10:00+00');
 select t.eq('hungry only stops growth: a day unfed', t.pick(t.fish('angler', (select id from t.ids where k = 'tetra')), array['growth', 'hungry', 'grown']),
   '{"growth": 0.25, "hungry": true, "grown": false}'::jsonb);
 select t.at('2026-12-09 10:00+00');
 select t.eq('hungry only stops growth: three days unfed, nothing lost', t.pick(t.fish('angler', (select id from t.ids where k = 'tetra')), array['growth', 'hungry', 'grown']),
   '{"growth": 0.25, "hungry": true, "grown": false}'::jsonb);
-select public.tank_food_buy(t.k('angler'), 'flakes_tub', 2);
 select t.eq('a drop feeds the fish that can eat', public.tank_food_drop(t.k('angler'), 'flakes_tub')->'fed', jsonb_build_array((select id from t.ids where k = 'tetra')));
 select t.at('2026-12-09 15:00+00');
 select t.err('a drop with none able to eat yet', $$select public.tank_food_drop(t.k('angler'), 'flakes_tub')$$, 'no fish wants flakes_tub now%');
@@ -530,6 +538,8 @@ select t.eq('5 grown sold in a day, with no task pearls earned, 48 each', array[
 select t.pay('seller', 100);
 insert into t.ids select 'young', t.id(public.tank_fish_buy(t.k('seller'), 'pixel_tetra'), 'fish_id');
 select t.eq('just bought: he pays about half its price', (t.fish('seller', (select id from t.ids where k = 'young'))->>'value')::int, 79);
+select public.tank_food_buy(t.k('seller'), 'flakes_tub', 1);
+select public.tank_food_drop(t.k('seller'), 'flakes_tub');
 select t.at('2026-12-05 22:00+00');
 select t.eq('a quarter grown: still a loss', (public.tank_fish_sell(t.k('seller'), (select id from t.ids where k = 'young'))->>'paid')::int, 103);
 select t.eq('sold young: a loss of 47', (select sum(amount) from tank.ledger where name = 'seller' and ref in ('pixel_tetra', 'fish:' || (select id from t.ids where k = 'young'))), -47::bigint);
@@ -546,22 +556,22 @@ select t.at('2026-12-13 01:00+00');
 -- tank_preview reads only: the hungry fish is not fed by it
 select public.tank_preview(t.k('feeder'), array['x']);
 select t.eq('a preview runs no lazy work', (select servings from tank.food_stock where name = 'feeder' and food = 'pellets'), 10);
-select t.eq('the auto feeder feeds missed meals as if on time', t.pick(t.state('feeder'), array['auto_fed', 'pearls']) || t.pick(t.fish('feeder', (select id from t.ids where k = 'clown')), array['growth', 'hungry', 'fed_at']),
+select t.eq('the auto feeder feeds missed meals as if on time, the first when it arrived hungry', t.pick(t.state('feeder'), array['auto_fed', 'pearls']) || t.pick(t.fish('feeder', (select id from t.ids where k = 'clown')), array['growth', 'hungry', 'fed_at']),
   jsonb_build_object('auto_fed', jsonb_build_array((select id from t.ids where k = 'clown')), 'pearls', 100 + 100000 - 75000 - 2500 - 10 * 25,
     'growth', round(73 / 96.0, 4), 'hungry', false, 'fed_at', '2026-12-13T00:00:00+00:00'));
 select t.eq('once only', t.state('feeder')->'auto_fed', '[]'::jsonb);
-select t.eq('its meals came from his pellets, not his pearls', (t.state('feeder')#>>'{food_stock,pellets}')::int, 4);
+select t.eq('its meals came from his pellets, not his pearls', (t.state('feeder')#>>'{food_stock,pellets}')::int, 3);
 select t.eq('the top-up is the one fish food row in the ledger', (select array_agg(amount order by id) from tank.ledger where name = 'feeder' and what = 'fishfood'), array[-250]);
 select t.at('2026-12-14 01:00+00');
 select t.eq('the auto feeder: grown when it would have been, fed on time', t.pick(t.fish('feeder', (select id from t.ids where k = 'clown')), array['grown', 'grown_at']),
   '{"grown": true, "grown_at": "2026-12-14T00:00:00+00:00"}'::jsonb);
-select t.eq('the auto feeder: 7 meals in 4 days', (t.state('feeder')#>>'{food_stock,pellets}')::int, 3);
+select t.eq('the auto feeder: 8 meals in 4 days, the first as it arrived hungry', (t.state('feeder')#>>'{food_stock,pellets}')::int, 2);
 select t.at('2026-12-10 00:00+00');
 select t.hatch('feeder2', 0);
-select t.pay('feeder2', 75000 + 2500 + 50 - 100);
+select t.pay('feeder2', 75000 + 2500 + 75 - 100);
 select public.tank_buy(t.k('feeder2'), 'auto_feeder');
 insert into t.ids select 'clown2', t.id(public.tank_fish_buy(t.k('feeder2'), 'cache_clownfish'), 'fish_id');
-select public.tank_food_buy(t.k('feeder2'), 'pellets', 2);
+select public.tank_food_buy(t.k('feeder2'), 'pellets', 3);
 select t.at('2026-12-13 01:00+00');
 select t.eq('the auto feeder: while servings last', t.pick(t.state('feeder2'), array['pearls', 'food_stock']) || t.pick(t.fish('feeder2', (select id from t.ids where k = 'clown2')), array['growth', 'hungry']),
   '{"pearls": 0, "food_stock": {"flakes_tub": 0, "pellets": 0, "shrimp_cube": 0, "deluxe_tin": 0}, "growth": 0.375, "hungry": true}'::jsonb);
@@ -626,8 +636,8 @@ select t.at((select at + interval '12 hours' from t.egg));
 create table t.opened(r jsonb);
 insert into t.opened select public.tank_egg_open(t.k('breeder'), (select id from t.ids where k = 'e1'));
 select t.eq('a non-secret pair hatches one of its parents'' species', (select r->>'species' in ('byte_minnow', 'lint_puffer') and (r->>'discovered')::boolean = (r->>'species' = 'lint_puffer') from t.opened), true);
-select t.eq('the child is young, fed, bred', (select t.pick(f, array['bred', 'grown', 'growth', 'hungry', 'fed_at']) from t.opened, jsonb_array_elements(r->'fish') f where f->>'id' = r->>'fish_id'),
-  (select jsonb_build_object('bred', true, 'grown', false, 'growth', 0, 'hungry', false, 'fed_at', at + interval '12 hours') from t.egg));
+select t.eq('the child is young, hungry as a bought fish, bred', (select t.pick(f, array['bred', 'grown', 'growth', 'hungry', 'cost']) from t.opened, jsonb_array_elements(r->'fish') f where f->>'id' = r->>'fish_id'),
+  '{"bred": true, "grown": false, "growth": 0, "hungry": true, "cost": 0}'::jsonb);
 select t.eq('opened once', (select count(*) from jsonb_array_elements(t.state('breeder')#>'{cove,eggs}') e where (e->>'id')::bigint = (select id from t.ids where k = 'e1')), 0::bigint);
 select t.eq('its next egg: after the rest, 12 h to 7 days on', (select next_egg_at between at + interval '36 hours' and at + interval '8 days' from tank.pairs, t.egg where id = (select id from t.ids where k = 'p1')), true);
 -- unpairing drops the unlaid egg time; a laid egg stays
@@ -987,7 +997,7 @@ insert into tank.ledger(name, at, day, amount, what, ref) values ('dima', '2026-
 select public.tank_fish_buy(t.k('dima'), 'byte_minnow');
 select t.eq('a visitor sees the tank, nothing of pearls, tasks or the ledger (the fish, 40 pearls spent, took him to level 2)', public.tank_public('dima'),
   '{"name": "dima", "level": 2, "stage": "Hatchling", "tank": "small", "night": false, "wearing": {"hat": null, "glasses": null, "neck": null, "held": null, "effect": null},
-    "decorations": ["starfish", "pebble_pile"], "decor_at": {}, "fish": [{"species": "byte_minnow", "golden": false, "grown": false, "growth": 0, "hungry": false}], "cove": null,
+    "decorations": ["starfish", "pebble_pile"], "decor_at": {}, "fish": [{"species": "byte_minnow", "golden": false, "grown": false, "growth": 0, "hungry": true}], "cove": null,
     "hatch_day": true, "level_up_at": "2026-12-20T12:00:00+00:00"}'::jsonb);
 create table t.night(h text, n boolean);
 do $$ declare h text; begin foreach h in array array['06:59', '07:00', '19:59', '20:00'] loop

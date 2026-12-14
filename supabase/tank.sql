@@ -274,7 +274,9 @@ alter table tank.owned add column if not exists at_x numeric(5, 4) check (at_x b
 alter table tank.players add column if not exists cove_paused_at timestamptz;
 
 -- Each fish a player bought or hatched: when (and his day then), fed_at and the seconds it grew by its meals so far, when it was
--- grown, and once sold to the trader, when, on which of his days and for how much (sold fish stay, for the day's limits)
+-- grown, and once sold to the trader, when, on which of his days and for how much (sold fish stay, for the day's limits). A new
+-- fish (bought or hatched) comes hungry: its fed_at 12 h back and its grown_s 12 h short, so it grows nothing while it waits, its
+-- first meal only starts its clock, and on time from then it grows in its days on two servings a day, as tank.value counts them
 create table if not exists tank.fish (
   id bigserial primary key,
   name text not null references tank.players(name) on update cascade on delete cascade,
@@ -284,13 +286,16 @@ create table if not exists tank.fish (
   born_at timestamptz not null,
   day date not null,
   fed_at timestamptz not null,
-  grown_s numeric not null default 0 check (grown_s >= 0),
+  grown_s numeric not null default 0 check (grown_s >= -43200),
   grown_at timestamptz,
   sold_at timestamptz,
   sold_day date,
   sold_for int
 );
 create index if not exists fish_name on tank.fish(name, day);
+-- (a tank made before new fish came hungry: its check allowed no grown_s below 0)
+alter table tank.fish drop constraint if exists fish_grown_s_check;
+alter table tank.fish add constraint fish_grown_s_check check (grown_s >= -43200);
 alter table tank.fish enable row level security;
 revoke all on tank.fish from public, anon, authenticated;
 
@@ -550,14 +555,14 @@ $$;
 
 -- A fish as the app sees it (full) or a visitor (not): growth is the seconds grown by its meals and those since its last meal, at
 -- most 12 h, over its days; grown at 1 (needs no more food). 12 h after its last meal it is hungry (it only stops growing) and can
--- eat again, so no meal is wasted. `value` is what the trader pays now, `value_grown` once grown, and `cost` what it took: its
--- price (none for a bred one) and a serving for each meal it ate
+-- eat again, so no meal is wasted; a new fish is hungry at once. `value` is what the trader pays now, `value_grown` once grown,
+-- and `cost` what it took: its price (none for a bred one) and a serving for each meal it ate (two a day it takes to grow)
 create or replace function tank.fish_view(f tank.fish, p_full boolean) returns jsonb language sql stable set search_path = '' as $$
   select case when p_full then jsonb_build_object('id', f.id, 'species', f.species, 'golden', f.golden, 'bred', f.bred, 'grown', g.grown,
       'growth', case when g.grown then 1 else round((f.grown_s + g.since) / g.total, 4)::float8 end, 'hungry', not g.grown and g.since >= 43200,
       'can_feed', not g.grown and g.since >= 43200, 'fed_at', f.fed_at, 'grown_at', f.grown_at,
       'value', tank.value(f.species, f.golden, f.bred, tank.growth(f)), 'value_grown', tank.value(f.species, f.golden, f.bred),
-      'cost', case when f.bred then 0 else g.price end + g.food * case when g.grown then 2 * g.days - 1 else floor(f.grown_s / 43200) end,
+      'cost', case when f.bred then 0 else g.price end + g.food * case when g.grown then 2 * g.days else floor(f.grown_s / 43200) + 1 end,
       'pair_id', (select id from tank.pairs where ended_at is null and f.id in (a, b)))
     else jsonb_build_object('species', f.species, 'golden', f.golden, 'grown', g.grown,
       'growth', case when g.grown then 1 else round((f.grown_s + g.since) / g.total, 4)::float8 end, 'hungry', not g.grown and g.since >= 43200) end
@@ -974,7 +979,7 @@ end $$;
 
 -- ---- What the app calls: fish ----
 
--- Buy a fish from the shop, as many as his tank holds: it arrives fed, and goes in the fish book
+-- Buy a fish from the shop, as many as his tank holds: it arrives hungry, and goes in the fish book
 create or replace function public.tank_fish_buy(p_token text, p_species text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare s tank.species; p tank.players; d date; has bigint; t_now timestamptz := tank.clock(); fid bigint; new_one int;
@@ -988,7 +993,7 @@ begin
   end if;
   has := tank.pearls(p.name);
   if has < s.price then raise exception 'not enough pearls: % costs %, you have %', s.id, s.price, has using errcode = '42501'; end if;
-  insert into tank.fish(name, species, born_at, day, fed_at) values (p.name, s.id, t_now, d, t_now) returning id into fid;
+  insert into tank.fish(name, species, born_at, day, fed_at, grown_s) values (p.name, s.id, t_now, d, t_now - interval '12 hours', -43200) returning id into fid;
   insert into tank.ledger(name, at, day, amount, what, ref) values (p.name, t_now, d, -s.price, 'item', s.id);
   insert into tank.book(name, species, seen_at) values (p.name, s.id, t_now) on conflict do nothing;
   get diagnostics new_one = row_count;
@@ -1195,7 +1200,7 @@ begin
   return tank.state_of(p.name) || jsonb_build_object('pair_id', p_pair);
 end $$;
 
--- Open a ready egg (12 h after it was laid) when the tank has room: a young fish, fed, into the book. Its pair, still paired, lays
+-- Open a ready egg (12 h after it was laid) when the tank has room: a young fish, hungry as a bought one, into the book. Its pair, still paired, lays
 -- again after its rest (24 h from the laying) at a time the server draws
 create or replace function public.tank_egg_open(p_token text, p_egg bigint) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -1212,7 +1217,8 @@ begin
   if tank.fish_count(p.name) >= tank.cap(p.tank) then
     raise exception 'the tank is full: the % holds % fish, and the egg waits', p.tank, tank.cap(p.tank) using errcode = '42501';
   end if;
-  insert into tank.fish(name, species, golden, bred, born_at, day, fed_at) values (p.name, e.species, e.golden, true, t_now, tank.today(p.tz), t_now) returning id into fid;
+  insert into tank.fish(name, species, golden, bred, born_at, day, fed_at, grown_s)
+  values (p.name, e.species, e.golden, true, t_now, tank.today(p.tz), t_now - interval '12 hours', -43200) returning id into fid;
   update tank.eggs set opened_at = t_now, fish_id = fid where id = e.id;
   insert into tank.book(name, species, seen_at) values (p.name, e.species, t_now) on conflict do nothing;
   get diagnostics new_one = row_count;
