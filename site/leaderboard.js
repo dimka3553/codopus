@@ -111,28 +111,30 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
   const STAGE_NAMES = ['Hatchling', 'Little one', 'Kid', 'Teen', 'Grown-up', 'Senior', 'Elder', 'Ancient', 'Leviathan', 'Kraken']
   const STAGE_FROM = [1, 5, 10, 20, 30, 45, 60, 75, 90, 100]
   const STAGE_SCALE = [0.45, 0.68, 0.8, 0.95, 1.07, 1.22, 1.34, 1.44, 1.54, 1.6]
-  // A tank as the page draws it: {name, level, no (its stage, 1 to 10), tank (its size), fish (null when not known)}
-  const tankOf = (name, t) => {
+  // A name as the page shows it: the board's own masked `shown` (slurs as *), the account's name only in links and lookups
+  const shownOf = x => x && typeof x.shown === 'string' && x.shown ? x.shown : String((x && x.name) || '')
+  // A tank as the page draws it: {name, shown, level, no (its stage, 1 to 10), tank (its size), fish (null when not known)}
+  const tankOf = (name, t, shown) => {
     if (!t || typeof t !== 'object') return null
     const level = Math.max(1, Math.floor(Number(t.level) || 1))
     const byName = typeof t.stage === 'string' ? STAGE_NAMES.findIndex(n => n.toLowerCase() === t.stage.toLowerCase()) + 1 : 0
     const no = Number.isInteger(t.stage) && t.stage >= 1 && t.stage <= 10 ? t.stage : byName || Math.max(1, STAGE_FROM.filter(l => level >= l).length)
     const size = t.size ?? t.tank
-    return { name, level, no, tank: TANK_VIEW[size] ? size : 'small', fish: Number.isFinite(Number(t.fish)) && t.fish !== null ? Math.max(0, Math.floor(Number(t.fish))) : null }
+    return { name, shown: shown || name, level, no, tank: TANK_VIEW[size] ? size : 'small', fish: Number.isFinite(Number(t.fish)) && t.fish !== null ? Math.max(0, Math.floor(Number(t.fish))) : null }
   }
   let listed = new Map(), listedAt = 0, tankScript = null
   const loadList = async () => {
     listedAt = Date.now()
     try {
       const rows = await call('tank_public_list', {})
-      const next = new Map((Array.isArray(rows) ? rows : []).filter(r => r && typeof r.name === 'string' && r.name).map(r => [r.name, tankOf(r.name, r)]))
+      const next = new Map((Array.isArray(rows) ? rows : []).filter(r => r && typeof r.name === 'string' && r.name).map(r => [r.name, tankOf(r.name, r, shownOf(r))]))
       const same = JSON.stringify([...next.values()]) === JSON.stringify([...listed.values()])
       listed = next
       if (!same && had) repaint()
     } catch {}
   }
   // A row's or a person's tank: theirs when the board says, else from the list
-  const tankFor = x => x && 'tank' in x ? tankOf(x.name, x.tank) : listed.get(x && x.name) || null
+  const tankFor = x => x && 'tank' in x ? tankOf(x.name, x.tank, shownOf(x)) : listed.get(x && x.name) || null
   const badge = t => '/tank-art/ui/badge-' + String(t.no).padStart(2, '0') + '-' + STAGE_NAMES[t.no - 1].toLowerCase().replace(/[^a-z]+/g, '-') + '.svg'
   const pc = v => (+v.toFixed(3)) + '%'
   // A still picture of a tank: its art by day, cut to the part the app shows, with Codopus at his stage's size in the middle of the
@@ -145,7 +147,7 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     return `<span class="lb-thumb${cls}" aria-hidden="true"><img class="lb-thumb-tank" src="/tank-art/tanks/${t.tank}-day.svg" alt="" loading="lazy" decoding="async" style="left:${pc(-x / w * 100)};top:${pc(-y / h * 100)};width:${pc(1200 / w * 100)};height:${pc(675 / h * 100)}"><img class="lb-thumb-codo" src="/tank-art/codopus/${n === 1 ? 'hatchling' : 'idle'}.svg" alt="" loading="lazy" decoding="async" style="left:${pc((600 - fw / 2 - x) / w * 100)};top:${pc((mid - fh * 0.55 - y) / h * 100)};height:${pc(fh / h * 100)}"></span>`
   }
   const fishWord = n => n === 1 ? '1 fish' : count(n) + ' fish'
-  const card = t => `<a class="lb-card" href="${esc(withTank(t.name))}" data-tank="${esc(t.name)}" aria-label="Visit ${esc(t.name)}'s tank" title="Visit tank">${thumb(t, '', 1, 1.5).replace('</span>', '<span class="lb-live" aria-hidden="true"></span></span>')}</a>`
+  const card = t => `<a class="lb-card" href="${esc(withTank(t.name))}" data-tank="${esc(t.name)}" aria-label="Visit ${esc(t.shown)}'s tank" title="Visit tank">${thumb(t, '', 1, 1.5).replace('</span>', '<span class="lb-live" aria-hidden="true"></span></span>')}</a>`
   const tankParam = () => new URLSearchParams(location.search).get('tank') || ''
   const withTank = name => {
     const u = new URLSearchParams(location.search)
@@ -162,7 +164,7 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     visiting = name
     boardParts.forEach(e => { e.hidden = true })
     visitEl.hidden = false
-    document.title = name + '\'s tank · Codopus'
+    document.title = 'Tank · Codopus'
     window.scrollTo(0, 0)
     tankScript = tankScript || loadScript()
     tankScript.then(() => window.CodopusTank.show(visitEl, name, call, withTank('')).then(r => {
@@ -242,9 +244,9 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     const th = (key, label, tip, cls = '') => `<th class="num${cls}${sort === key ? ' is-on' : ''}" title="${tip}"${sort === key ? ' aria-sort="descending"' : ''}>${label}</th>`
     const body = rows.map(r => {
       const f = r.f || {}, t = tankFor(r)
-      const name = r.is_public ? `<a href="${esc(personLink(r.name))}">${esc(r.name)}</a>` : `<span title="Keeps their page private">${esc(r.name)}</span>`
+      const name = r.is_public ? `<a href="${esc(personLink(r.name))}">${esc(shownOf(r))}</a>` : `<span title="Keeps their page private">${esc(shownOf(r))}</span>`
       const tank = t
-        ? `<a class="lb-tank" href="${esc(withTank(r.name))}" data-tank="${esc(r.name)}" aria-label="Visit ${esc(r.name)}'s tank${t.fish === null ? '' : ', ' + fishWord(t.fish)}" title="Visit tank">${thumb(t, ' is-row', 2.2, 1.6)}${t.fish === null ? '' : `<span class="lb-fishes">${FISH}${count(t.fish)}</span>`}</a>`
+        ? `<a class="lb-tank" href="${esc(withTank(r.name))}" data-tank="${esc(r.name)}" aria-label="Visit ${esc(shownOf(r))}'s tank${t.fish === null ? '' : ', ' + fishWord(t.fish)}" title="Visit tank">${thumb(t, ' is-row', 2.2, 1.6)}${t.fish === null ? '' : `<span class="lb-fishes">${FISH}${count(t.fish)}</span>`}</a>`
         : '<span class="lb-none">–</span>'
       return `<tr><td class="lb-rank">${r.rank}</td><td class="lb-who"><span class="lb-who-in">${stage(t)}<span class="lb-name">${name}</span>${t ? `<span class="lb-lv" title="Codopus's level">Lv ${t.level}</span>` : ''}</span></td><td class="num${sort === 'work' ? ' is-on' : ''}">${cell(f.work)}</td><td class="num lb-c-clock${sort === 'clock' ? ' is-on' : ''}">${cell(f.clock)}</td><td class="num lb-c-eff${sort === 'efficiency' ? ' is-on' : ''}">${times(f)}</td><td class="num lb-tank-cell${sort === 'tank' ? ' is-on' : ''}">${tank}</td></tr>`
     }).join('')
@@ -258,8 +260,8 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
       document.title = BOARD_TITLE
       return `<div class="lb-empty"><h2>Nobody here is called ${esc(who)}</h2><p><a href="${esc(boardLink())}">Leaderboard</a></p></div>`
     }
-    title.textContent = p.name
-    document.title = p.name + ' · ' + BOARD_TITLE
+    title.textContent = shownOf(p)
+    document.title = shownOf(p) + ' · ' + BOARD_TITLE
     const s = (p.stats || {})[range] || {}, r = (p.ranks || {})[range], t = tankFor(p)
     const tile = (label, value, tip) => `<li title="${tip}"><span class="lb-label">${label}</span><b>${value}</b></li>`
     const tankTile = t ? `<li class="lb-me-tank">${card(t)}<div><span class="lb-label">Tank</span><b><img src="${badge(t)}" alt="" width="30" height="30">Lv ${t.level}</b>${t.fish === null ? '' : `<span class="lb-fishes">${FISH}${fishWord(t.fish)}</span>`}</div></li>` : ''

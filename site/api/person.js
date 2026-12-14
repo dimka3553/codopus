@@ -49,9 +49,11 @@ export default async function handler(req, res) {
   // A person's link always previews as that person: when the board could not be asked, their name, picture and a plain line,
   // never the board's own tags, which would read as the whole board
   if (person || (ok && person === undefined)) {
+    // `who` is the account, for its addresses; `shown` its name as the board shows it to everyone, slurs masked
     const who = person ? person.name : name
-    const title = `${who} on the Codopus leaderboard`
-    let said = `${who}'s Codopus stats: how long their AI tasks worked, and how many ran at once.`
+    const shown = person && typeof person.shown === 'string' && person.shown ? person.shown : who
+    const title = `${shown} on the Codopus leaderboard`
+    let said = `${shown}'s Codopus stats: how long their AI tasks worked, and how many ran at once.`
     if (person) {
       const f = person.stats?.d7 ?? {}
       const times = num(f.clock) > 0 ? `${(num(f.work) / num(f.clock)).toFixed(2)}×` : ''
@@ -68,7 +70,7 @@ export default async function handler(req, res) {
     set('property', 'og:description', said)
     set('property', 'og:url', url)
     set('property', 'og:image', image)
-    set('property', 'og:image:alt', `${who}'s Codopus stats: ${said}`)
+    set('property', 'og:image:alt', `${shown}'s Codopus stats: ${said}`)
     set('name', 'twitter:title', title)
     set('name', 'twitter:description', said)
     set('name', 'twitter:image', image)

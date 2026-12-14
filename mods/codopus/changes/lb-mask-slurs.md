@@ -1,0 +1,1 @@
+- The leaderboard masks slurs in names with stars, on codopus.ai's board, people's pages, tank visits and link previews, for names already there too.

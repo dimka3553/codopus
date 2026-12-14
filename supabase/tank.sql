@@ -1374,7 +1374,7 @@ end $$;
 create or replace function tank.public_of(p tank.players) returns jsonb language plpgsql stable set search_path = '' as $$
 declare l int := tank.level_of(p.xp); cove text := tank.cove_of(p.name); h int := extract(hour from tank.clock() at time zone p.tz);
 begin
-  return jsonb_build_object('name', p.name, 'level', l, 'stage', tank.stage(l), 'tank', p.tank, 'night', h >= 20 or h < 7,
+  return jsonb_build_object('name', p.name, 'shown', leaderboard.shown_name(p.name), 'level', l, 'stage', tank.stage(l), 'tank', p.tank, 'night', h >= 20 or h < 7,
     'wearing', jsonb_build_object('hat', p.hat, 'glasses', p.glasses, 'neck', p.neck, 'held', p.held, 'effect', p.effect),
     'decorations', tank.placed(p.name), 'decor_at', tank.decor_at(p.name),
     'fish', (select coalesce(jsonb_agg(tank.fish_view(f, false) order by f.id), '[]'::jsonb) from tank.fish f where f.name = p.name and f.sold_at is null),
@@ -1395,7 +1395,7 @@ end $$;
 -- The shown tanks, for the board: name, level, stage and tank size
 create or replace function public.tank_public_list() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('name', name, 'level', tank.level_of(xp), 'stage', tank.stage(tank.level_of(xp)), 'tank', tank)
+  select coalesce(jsonb_agg(jsonb_build_object('name', name, 'shown', leaderboard.shown_name(name), 'level', tank.level_of(xp), 'stage', tank.stage(tank.level_of(xp)), 'tank', tank)
     order by xp desc, name), '[]'::jsonb)
   from tank.players where shown and not hidden and tank.may_show(name)
 $$;

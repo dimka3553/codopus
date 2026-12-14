@@ -26,9 +26,9 @@
   let current = null, asking = 0
   const stop = () => { if (current) { current(); current = null } }
 
-  const top = (back, name) => `<nav class="tv-top" aria-label="Tank">
+  const top = (back, name, shown = name) => `<nav class="tv-top" aria-label="Tank">
 <a class="tv-back" href="${esc(back)}" data-tv-back>${BACK}<span>Leaderboard</span></a>
-<span class="tv-acts">${name ? `<a class="tv-act" href="/leaderboard/${encodeURIComponent(name)}" title="${esc(name)}'s stats" aria-label="${esc(name)}'s stats">${STATS}<span>Stats</span></a><button type="button" class="tv-act" data-tv-copy title="Copy link" aria-label="Copy the link to this tank">${LINK}<span>Copy link</span></button>` : ''}</span></nav>`
+<span class="tv-acts">${name ? `<a class="tv-act" href="/leaderboard/${encodeURIComponent(name)}" title="${esc(shown)}'s stats" aria-label="${esc(shown)}'s stats">${STATS}<span>Stats</span></a><button type="button" class="tv-act" data-tv-copy title="Copy link" aria-label="Copy the link to this tank">${LINK}<span>Copy link</span></button>` : ''}</span></nav>`
 
   const empty = (el, back, name, title, line, again) => {
     el.innerHTML = top(back, '') + `<div class="tv-empty"><img src="${ART}tanks/bowl-night.svg" alt="" width="200" height="112"><div><h1>${esc(title)}</h1><p class="soft">${esc(line)}</p>${again ? '<p><button type="button" class="tv-again" data-tv-again>Try again</button></p>' : ''}</div></div>`
@@ -38,7 +38,8 @@
   const show = async (el, name, rpc, back) => {
     stop()
     const token = ++asking
-    el.innerHTML = top(back, name) + `<header class="tv-head is-wait"><span class="tv-badge"></span><div><h1 class="tv-name">${esc(name)}</h1><p class="tv-lv">&nbsp;</p></div></header><div class="tv-frame is-wait"></div>`
+    // The name waits for the board's own masked one: the address holds the account's name as it is
+    el.innerHTML = top(back, '') + `<header class="tv-head is-wait"><span class="tv-badge"></span><div><h1 class="tv-name">&nbsp;</h1><p class="tv-lv">&nbsp;</p></div></header><div class="tv-frame is-wait"></div>`
     let answer, view
     try { [answer, view] = await Promise.all([rpc('tank_public', { p_name: name }), loadView()]) } catch {
       if (token !== asking) return null
@@ -48,8 +49,8 @@
     }
     if (token !== asking) return null
     const visit = view.visitOf(answer)
-    if (!visit) { empty(el, back, name, `${name}'s tank isn't shown`, 'Only tanks their owners show from Codopus can be visited.'); return null }
-    const f = view.factsOf(visit), size = visit.world.tank
+    if (!visit) { empty(el, back, name, 'This tank isn\'t shown', 'Only tanks their owners show from Codopus can be visited.'); return null }
+    const f = view.factsOf(visit), size = visit.world.tank, shown = typeof answer.shown === 'string' && answer.shown ? answer.shown : visit.name
     const chip = (label, body, cls = '') => `<li class="tv-chip${cls}" title="${esc(label)}"><span class="tv-sr">${esc(label)}: </span>${body}</li>`
     const chips = [
       chip('Tank', `${icon(f.art.tanks)}<span>${esc(TANK_NAMES[size] || size)}</span>`),
@@ -59,10 +60,10 @@
       chip(f.decor === 1 ? '1 decoration' : f.decor + ' decorations', `${icon(f.art.decor)}<b>${f.decor}</b>`),
       f.eggs ? chip(f.eggs === 1 ? '1 egg in the cove' : f.eggs + ' eggs in the cove', `<img class="tv-egg" src="${esc(f.art.egg)}" alt=""><b>${f.eggs}</b>`) : '',
     ].join('')
-    const label = `${visit.name}'s tank: ${TANK_NAMES[size] || size}, ${f.fish === 1 ? '1 fish' : f.fish + ' fish'}, ${f.decor === 1 ? '1 decoration' : f.decor + ' decorations'}, Codopus at level ${visit.level}`
-    el.innerHTML = top(back, visit.name) + `<header class="tv-head">
+    const label = `${shown}'s tank: ${TANK_NAMES[size] || size}, ${f.fish === 1 ? '1 fish' : f.fish + ' fish'}, ${f.decor === 1 ? '1 decoration' : f.decor + ' decorations'}, Codopus at level ${visit.level}`
+    el.innerHTML = top(back, visit.name, shown) + `<header class="tv-head">
 <img class="tv-badge" src="${esc(f.art.badge)}" alt="" width="56" height="56">
-<div class="tv-who"><h1 class="tv-name">${esc(visit.name)}</h1><p class="tv-lv"><b>Lv ${visit.level}</b><span>${esc(visit.stageName)}</span></p></div>
+<div class="tv-who"><h1 class="tv-name">${esc(shown)}</h1><p class="tv-lv"><b>Lv ${visit.level}</b><span>${esc(visit.stageName)}</span></p></div>
 <ul class="tv-chips">${chips}</ul></header>
 <div class="tv-frame${visit.world.night ? ' is-night' : ''}"><div class="tv-mount"></div></div>`
     const frame = el.querySelector('.tv-frame')
@@ -74,7 +75,7 @@
       try { await navigator.clipboard.writeText(url); copy.classList.add('is-done'); copy.querySelector('span').textContent = 'Copied' } catch { prompt('The link to this tank', url) }
       setTimeout(() => { copy.classList.remove('is-done'); copy.querySelector('span').textContent = 'Copy link' }, 1600)
     })
-    return { name: visit.name, title: `${visit.name}'s tank` }
+    return { name: visit.name, title: `${shown}'s tank` }
   }
 
   // A card's tank come alive: the scene drawn small in el over the card's still picture, faded in once drawn. Resolves to a
@@ -83,7 +84,7 @@
     const [answer, view] = await Promise.all([rpc('tank_public', { p_name: name }), loadView()])
     const visit = view.visitOf(answer, Date.now(), ids)
     if (!visit || !el.isConnected) return null
-    const down = view.mount(el, visit, `${visit.name}'s tank`)
+    const down = view.mount(el, visit, `${typeof answer.shown === 'string' && answer.shown ? answer.shown : visit.name}'s tank`)
     setTimeout(() => el.classList.add('is-in'), 400)
     return down
   }
