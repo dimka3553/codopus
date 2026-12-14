@@ -151,7 +151,7 @@ select t.eq('4 hours: the session counted 240 minutes', (select minutes from tan
 select t.hatch('thirty', 0);
 select t.at('2026-12-01 09:00+00');
 select t.eq('30 minutes', t.task('thirty', 't30', '2026-12-01 09:00+00', 30) - 'catalogue' - 'server_now' - 'owned' - 'decorations' - 'wearing' - 'hatched_at' - 'level_xp' - 'next_xp' - 'to_next'
-  - array['tanks_owned', 'tank_cap', 'decor_slots', 'decor_owned', 'fish', 'fish_today', 'trader', 'cove', 'auto_fed', 'book', 'season', 'hatch_day', 'level_up_at', 'public'],
+  - array['tanks_owned', 'tank_cap', 'decor_slots', 'decor_owned', 'fish', 'food_stock', 'fish_today', 'trader', 'cove', 'auto_fed', 'book', 'season', 'hatch_day', 'level_up_at', 'public'],
   '{"joined": true, "hatched": true, "tz": "UTC", "day": "2026-12-01", "pearls": 40, "xp": 0, "level": 1, "stage": "Hatchling", "head_start_level": 1, "head_start_pearls": 0,
     "earned_today": 40, "tasks_today": 1, "day_cap": 1200, "tank": "small", "task": "t30", "paid": 40, "minutes": 30.0, "already": false, "tier": "full", "task_no": 1, "capped": false,
     "helper_minutes": 0.0, "helpers_paid": 0, "reason": null}'::jsonb);
@@ -385,6 +385,34 @@ select t.hatch('sale_answer', 0);
 select t.pay('sale_answer', 1000);
 select t.eq('a sale says what it paid', public.tank_fish_sell(t.k('sale_answer'), t.grown('sale_answer', 'byte_minnow')) - 'sold'
   @> '{"species": "byte_minnow", "paid": 49, "pearls": 1049}', true);
+
+-- ---- Fish food he holds: topped up in servings, one dropped in the tank feeds the fish that eats it and waited longest ----
+select t.at('2026-12-10 08:00+00');
+select t.hatch('dropper', 0);
+select t.pay('dropper', 1000);
+select t.eq('no fish food at first', t.state('dropper')->'food_stock', '{"flakes_tub": 0, "pellets": 0, "shrimp_cube": 0, "deluxe_tin": 0}'::jsonb);
+select t.err('nothing to drop', $$select public.tank_food_drop(t.k('dropper'), 'flakes_tub')$$, 'no flakes_tub left: top it up first');
+select t.has('a top-up of 10 flakes', public.tank_food_buy(t.k('dropper'), 'flakes_tub'),
+  '{"food": "flakes_tub", "bought": 10, "spent": 20, "servings": 10, "pearls": 980, "xp": 20, "food_stock": {"flakes_tub": 10, "pellets": 0, "shrimp_cube": 0, "deluxe_tin": 0}}');
+select t.err('a top-up of 0', $$select public.tank_food_buy(t.k('dropper'), 'pellets', 0)$$, 'buy 1 to 100 servings');
+select t.err('his old food is no fish food', $$select public.tank_food_buy(t.k('dropper'), 'bug_bites')$$, 'unknown fish food');
+select t.err('a top-up he can''t pay', $$select public.tank_food_buy(t.k('dropper'), 'deluxe_tin', 5)$$, 'not enough pearls: 5 servings of deluxe_tin cost 5000, you have 980');
+insert into t.ids select 'd_minnow', t.id(public.tank_fish_buy(t.k('dropper'), 'byte_minnow'), 'fish_id');
+insert into t.ids select 'd_tetra', t.id(public.tank_fish_buy(t.k('dropper'), 'pixel_tetra'), 'fish_id');
+select t.err('new fish are full', $$select public.tank_food_drop(t.k('dropper'), 'flakes_tub')$$, 'no fish wants flakes_tub now%');
+select t.eq('a refused drop keeps its serving', (t.state('dropper')#>>'{food_stock,flakes_tub}')::int, 10);
+select t.at('2026-12-10 16:00+00');
+select t.has('a drop feeds one fish', public.tank_food_drop(t.k('dropper'), 'flakes_tub'),
+  jsonb_build_object('fed', jsonb_build_array((select id from t.ids where k = 'd_minnow')), 'food', 'flakes_tub', 'servings', 9, 'pearls', 790));
+select t.eq('it grew by its 8 hours', t.pick(t.fish('dropper', (select id from t.ids where k = 'd_minnow')), array['growth', 'can_feed', 'fed_at']),
+  '{"growth": 0.3333, "can_feed": false, "fed_at": "2026-12-10T16:00:00+00:00"}'::jsonb);
+select t.eq('the next drop feeds the next fish', public.tank_food_drop(t.k('dropper'), 'flakes_tub')->'fed', jsonb_build_array((select id from t.ids where k = 'd_tetra')));
+select t.err('then all are full', $$select public.tank_food_drop(t.k('dropper'), 'flakes_tub')$$, 'no fish wants flakes_tub now%');
+select public.tank_food_buy(t.k('dropper'), 'pellets', 1);
+select t.err('no fish eats pellets', $$select public.tank_food_drop(t.k('dropper'), 'pellets')$$, 'no fish wants pellets now%');
+select t.has('top-ups count as XP, drops cost nothing more', t.state('dropper'),
+  '{"pearls": 765, "xp": 235, "food_stock": {"flakes_tub": 8, "pellets": 1, "shrimp_cube": 0, "deluxe_tin": 0}}');
+select t.eq('a top-up is one ledger row, a drop none', (select count(*) from tank.ledger where name = 'dropper' and what = 'fishfood'), 2::bigint);
 
 -- ---- Hungry only stops growth ----
 insert into t.ids select 'tetra', t.id(public.tank_fish_buy(t.k('angler'), 'pixel_tetra'), 'fish_id');
@@ -883,11 +911,12 @@ insert into t.counts select t.tables();
 select t.err('no token, no change: ' || x, format('select public.%s', x), 'not joined%') from unnest(array[
   'tank_task_start(''nope'', ''x'')', 'tank_tick(''nope'', ''x'', 1, 1)', 'tank_done(''nope'', ''x'')', 'tank_buy(''nope'', ''beanie'')',
   'tank_wear(''nope'', ''hat'', null)', 'tank_hatch(''nope'', ''UTC'')', 'tank_fish_buy(''nope'', ''byte_minnow'')', 'tank_fish_feed(''nope'', null)', 'tank_fish_sell(''nope'', 1)',
+  'tank_food_buy(''nope'', ''flakes_tub'')', 'tank_food_drop(''nope'', ''flakes_tub'')',
   'tank_use(''nope'', ''bowl'')', 'tank_place(''nope'', ''starfish'', true)', 'tank_pair(''nope'', 1, 2)', 'tank_unpair(''nope'', 1)', 'tank_egg_open(''nope'', 1)',
   'tank_show(''nope'', true)', 'tank_preview(''nope'', array[''x''])']) x;
 select t.eq('bad tokens changed nothing', t.tables(), (select h from t.counts));
-select t.eq('every public tank_* function is granted to anon (20)', (select count(*) filter (where has_function_privilege('anon', p.oid, 'execute')) || ' of ' || count(*)
-  from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'tank\_%'), '20 of 20');
+select t.eq('every public tank_* function is granted to anon (22)', (select count(*) filter (where has_function_privilege('anon', p.oid, 'execute')) || ' of ' || count(*)
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'tank\_%'), '22 of 22');
 select t.eq('no anon-granted function changes state without a token: all but the two public reads take the token first, and those only read',
   (select jsonb_agg(p.proname order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'tank\_%'
     and has_function_privilege('anon', p.oid, 'execute') and coalesce(p.proargnames[1], '') <> 'p_token'),

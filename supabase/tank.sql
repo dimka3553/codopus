@@ -273,6 +273,17 @@ create index if not exists fish_name on tank.fish(name, day);
 alter table tank.fish enable row level security;
 revoke all on tank.fish from public, anon, authenticated;
 
+-- The fish food a player holds, by kind: bought in servings (tank_food_buy), one used each time he drops some in the tank
+-- (tank_food_drop)
+create table if not exists tank.food_stock (
+  name text not null references tank.players(name) on update cascade on delete cascade,
+  food text not null references tank.items(id),
+  servings int not null default 0 check (servings >= 0),
+  primary key (name, food)
+);
+alter table tank.food_stock enable row level security;
+revoke all on tank.food_stock from public, anon, authenticated;
+
 -- The fish book: every species a player ever owned, bought or hatched
 create table if not exists tank.book (
   name text not null references tank.players(name) on update cascade on delete cascade,
@@ -629,6 +640,8 @@ begin
     'tank_cap', tank.cap(p.tank), 'decor_slots', tank.slots(p.tank),
     'decor_owned', (select coalesce(jsonb_agg(o.item order by i.ord), '[]'::jsonb) from tank.owned o join tank.items i on i.id = o.item where o.name = who and i.kind = 'decor'),
     'fish', (select coalesce(jsonb_agg(tank.fish_view(f, true) order by f.id), '[]'::jsonb) from tank.fish f where f.name = who and f.sold_at is null),
+    'food_stock', (select coalesce(jsonb_object_agg(i.id, coalesce(f.servings, 0)), '{}'::jsonb) from tank.items i
+      left join tank.food_stock f on f.food = i.id and f.name = who where i.kind = 'fishfood'),
     'fish_today', (select coalesce(jsonb_agg(species order by first), '[]'::jsonb) from (select species, min(id) as first from tank.fish
       where name = who and not bred and day = d group by species) x),
     'trader', tank.trader(who, d),
@@ -959,6 +972,46 @@ begin
   return tank.state_of(p.name) || jsonb_build_object('fed', to_jsonb(ids), 'spent', cost);
 end $$;
 
+-- Top up a fish food: `p_count` servings (1 to 100) at its price each, into his supply. Spending, so it adds to his XP
+create or replace function public.tank_food_buy(p_token text, p_food text, p_count int default 10) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare i tank.items; p tank.players; has bigint; cost bigint; left_now int;
+begin
+  select * into i from tank.items where id = tank.item_id(p_food) and kind = 'fishfood';
+  if not found then raise exception 'unknown fish food' using errcode = '22023'; end if;
+  if p_count is null or p_count not between 1 and 100 then raise exception 'buy 1 to 100 servings' using errcode = '22023'; end if;
+  p := tank.player(p_token);
+  cost := i.price::bigint * p_count;
+  has := tank.pearls(p.name);
+  if has < cost then raise exception 'not enough pearls: % servings of % cost %, you have %', p_count, i.id, cost, has using errcode = '54000'; end if;
+  insert into tank.ledger(name, at, day, amount, what, ref) values (p.name, tank.clock(), tank.today(p.tz), -cost, 'fishfood', i.id || ':x' || p_count);
+  insert into tank.food_stock as f (name, food, servings) values (p.name, i.id, p_count)
+  on conflict (name, food) do update set servings = f.servings + p_count returning servings into left_now;
+  return tank.state_of(p.name) || jsonb_build_object('food', i.id, 'bought', p_count, 'spent', cost, 'servings', left_now);
+end $$;
+
+-- Drop one serving of a fish food in the tank: the fish that eats that food and can eat now (not grown, fed 6 h ago or more) and
+-- went longest without eats it, as tank_fish_feed would feed it. Refused, the serving kept, with none left or no fish to eat it
+create or replace function public.tank_food_drop(p_token text, p_food text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare i tank.items; p tank.players; t_now timestamptz := tank.clock(); f tank.fish; left_now int;
+begin
+  select * into i from tank.items where id = tank.item_id(p_food) and kind = 'fishfood';
+  if not found then raise exception 'unknown fish food' using errcode = '22023'; end if;
+  p := tank.player(p_token);
+  if coalesce((select servings from tank.food_stock where name = p.name and food = i.id), 0) < 1 then
+    raise exception 'no % left: top it up first', i.id using errcode = '54000';
+  end if;
+  select x.* into f from tank.fish x join tank.species s on s.id = x.species
+  where x.name = p.name and x.sold_at is null and x.grown_at is null and s.food = i.id and x.fed_at + interval '6 hours' <= t_now
+  order by x.fed_at, x.id limit 1 for update of x;
+  if not found then raise exception 'no fish wants % now: the fish that eat it are grown or full', i.id using errcode = '42501'; end if;
+  update tank.fish set grown_s = grown_s + greatest(0, least(extract(epoch from t_now - fed_at), 43200)), fed_at = t_now where id = f.id;
+  update tank.food_stock set servings = servings - 1 where name = p.name and food = i.id returning servings into left_now;
+  perform tank.ripen(p.name);
+  return tank.state_of(p.name) || jsonb_build_object('fed', jsonb_build_array(f.id), 'food', i.id, 'servings', left_now);
+end $$;
+
 -- Sell a grown fish, not in the cove, to the trader, for its value: at most 3 a day and at most half the day's task pearls in all
 -- (his day). Over either limit it is refused with what he can still pay today, and the fish is kept
 create or replace function public.tank_fish_sell(p_token text, p_fish bigint) returns jsonb
@@ -1144,8 +1197,10 @@ revoke all on function tank.look(text) from public, anon, authenticated;
 revoke all on function public.tank_state(text), public.tank_hatch(text, text), public.tank_task_start(text, text, text), public.tank_tick(text, text, int, int, int), public.tank_done(text, text, text[]), public.tank_feed(text, text), public.tank_buy(text, text), public.tank_wear(text, text, text) from public;
 grant execute on function public.tank_state(text), public.tank_hatch(text, text), public.tank_task_start(text, text, text), public.tank_tick(text, text, int, int, int), public.tank_done(text, text, text[]), public.tank_feed(text, text), public.tank_buy(text, text), public.tank_wear(text, text, text) to anon, authenticated;
 revoke all on function public.tank_preview(text, text[], jsonb), public.tank_fish_buy(text, text), public.tank_fish_feed(text, bigint), public.tank_fish_sell(text, bigint),
+  public.tank_food_buy(text, text, int), public.tank_food_drop(text, text),
   public.tank_use(text, text), public.tank_place(text, text, boolean), public.tank_pair(text, bigint, bigint), public.tank_unpair(text, bigint),
   public.tank_egg_open(text, bigint), public.tank_show(text, boolean), public.tank_public(text), public.tank_public_list() from public;
 grant execute on function public.tank_preview(text, text[], jsonb), public.tank_fish_buy(text, text), public.tank_fish_feed(text, bigint), public.tank_fish_sell(text, bigint),
+  public.tank_food_buy(text, text, int), public.tank_food_drop(text, text),
   public.tank_use(text, text), public.tank_place(text, text, boolean), public.tank_pair(text, bigint, bigint), public.tank_unpair(text, bigint),
   public.tank_egg_open(text, bigint), public.tank_show(text, boolean), public.tank_public(text), public.tank_public_list() to anon, authenticated;
