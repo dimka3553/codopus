@@ -2,6 +2,24 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.525 · 14 December 2026
+- codopus.ai's landing page has a fish tank section: Codopus swims in the app's own tank among fish and decorations, by day, or by night when your Mac is in dark mode.
+- codopus.ai describes each task as opening a browser of its own.
+
+## 0.2.524 · 14 December 2026
+- Codopus's tank grows faster for people who work a little: finishing a task pays 25 pearls beside its minutes, your first task each day pays 50 more, and the first 12 tasks a day pay in full.
+- Codopus's tank costs less early on: the small tank is 750 pearls, the medium 2,500, the large 8,000, the auto feeder 10,000, and cheaper clothes and decorations cost about a third. The biggest tank and the rarest pieces stay long goals.
+- A fish holds a day of food, so looking in once a day keeps it growing. A new fish comes half full, and each flake adds 1.2 hours.
+- Levels come sooner at the start, and buying fish no longer counts toward your level, as you can sell them again.
+- Codopus's tank: a fish's hunger is a percentage. A new fish comes full, its food lasts 12 hours and it grows while some is left; each flake fills it 10%, any time it has room. A sprinkle or a top-up sent twice is counted once.
+
+## 0.2.523 · 14 December 2026
+- codopus.ai offers the Windows and Linux apps that are out at any moment, with their version, and no longer drops them each time a newer Mac version goes out first.
+- Release posts in Discord say what the release changed, and the app's carry a download link for the Mac, Windows and Linux.
+
+## 0.2.522 · 14 December 2026
+- New fish tanks start public on the leaderboard; a tank already there keeps the choice its owner made.
+
 ## 0.2.521 · 14 December 2026
 - If the reply to Join gets lost, trying again from the same computer can recover your tank without claiming a second name.
 

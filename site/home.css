@@ -267,6 +267,26 @@ h2 { max-width: 16ch; font: 700 clamp(34px, 5.2vw, 68px) / 1 var(--font-display)
 .four h3 { margin-top: 20px; font: 700 26px/1.1 var(--font-display); letter-spacing: -0.03em; text-wrap: balance; }
 .four p { margin-top: 12px; color: var(--text-2); font-size: 17px; line-height: 25px; text-wrap: pretty; }
 
+/* ---------- the fish tank: the app's own tank scene (tank-view/), with Codopus in it ---------- */
+.tank-sec { position: relative; overflow: clip; text-align: center; }
+.tank-sec::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(60% 46% at 50% 64%, light-dark(rgba(76, 170, 214, 0.16), rgba(56, 140, 196, 0.2)), transparent 72%); }
+.tank-sec h2, .tank-sec .sub { margin-inline: auto; }
+.tank { margin: 64px auto 0; max-width: 1040px; }
+.tank-glass { position: relative; aspect-ratio: 728 / 434; border-radius: 28px; overflow: hidden; isolation: isolate; background: #f4efe6; box-shadow: 0 0 0 1px light-dark(rgba(17, 40, 60, 0.1), rgba(255, 255, 255, 0.1)), 0 2px 4px rgba(10, 40, 60, 0.06), 0 30px 80px -20px light-dark(rgba(20, 90, 130, 0.35), rgba(0, 0, 0, 0.6)); transform: translateZ(0); }
+.tank-glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.14); background: linear-gradient(115deg, rgba(255, 255, 255, 0.16), transparent 28%); z-index: 2; }
+.tank-glass.is-night { background: #123049; }
+.tank-still { position: absolute; inset: 0; transition: opacity 0.8s ease-out; }
+.tank-still img { position: absolute; max-width: none; user-select: none; -webkit-user-drag: none; }
+.tank-codo { aspect-ratio: 128 / 136; animation: tank-float 4.8s var(--breath) infinite alternate; }
+@keyframes tank-float { from { transform: translateY(-2%); } to { transform: translateY(4%); } }
+.tank-live { position: absolute; inset: 0; opacity: 0; transition: opacity 0.8s ease-out; }
+.tank-live > .tv-scene { width: 100%; height: 100%; }
+.tank-glass.is-live .tank-live { opacity: 1; }
+.tank-glass.is-live .tank-still { opacity: 0; }
+.tank figcaption { margin: 26px auto 0; max-width: 34em; color: var(--text-3); font-size: 16px; line-height: 24px; text-wrap: pretty; }
+.tank figcaption a { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.tank figcaption a:hover { color: var(--text-1); text-decoration-color: currentColor; }
+
 /* ---------- how to begin ---------- */
 .begin { text-align: center; padding: 120px 0 128px; }
 .begin .mark { width: 76px; height: 76px; margin: 0 auto; color: var(--text-1); }
@@ -360,6 +380,9 @@ body .cookies button:focus-visible { outline: none; box-shadow: var(--focus-ring
   .four .octo { width: 84px; height: 84px; margin: -6px 0 0 -6px; grid-row: span 2; }
   .four h3 { margin-top: 0; font-size: 22px; }
   .begin { padding: 88px 0 80px; }
+  .tank { margin-top: 40px; }
+  .tank-glass { border-radius: 18px; }
+  .tank figcaption { margin-top: 20px; font-size: 15px; line-height: 22px; }
   .vers li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .vers h3 span { display: inline; margin-left: 8px; }
   .foot nav { margin-left: 0; justify-content: flex-start; }
