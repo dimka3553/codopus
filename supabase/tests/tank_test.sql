@@ -1070,6 +1070,14 @@ select t.eq('the person: talk in each range', jsonb_build_array(public.lb_person
 select t.eq('none sent reads as 0', jsonb_build_array(public.lb_board('all', 'talk')->1->'f'->'talk', public.lb_person('dima')#>'{stats,all,talk}'), '[0, 0]'::jsonb);
 select t.eq('leaderboard.add and score carry talk', leaderboard.score(leaderboard.add('{"talk": 5}', '{"talk": 7, "work": 100}'), 'talk'), 12::numeric);
 select public.lb_leave(t.k('talker'));
+-- efficiency: work over clock (the time anything was working), its own sort, with clock in every row's figures; no clock is 0
+select t.join('sideby', null);
+update leaderboard.people set stats = '{"all": {"work": 9000000, "clock": 3600000}}' where name = 'sideby';
+select t.eq('the Efficiency sort: work over clock first, its clock in its figures', (select e->>'name' || ' ' || (e#>>'{f,clock}') || ' ' || round(leaderboard.score(e->'f', 'efficiency'), 1)
+  from jsonb_array_elements(public.lb_board('all', 'efficiency')) e where (e->>'rank')::int = 1), 'sideby 3600000 2.5');
+select t.eq('the person: clock in each range', public.lb_person('sideby')#>'{stats,all,clock}', '3600000'::jsonb);
+select t.eq('no clock: efficiency 0', leaderboard.score('{"work": 5}', 'efficiency'), 0::numeric);
+select public.lb_leave(t.k('sideby'));
 select t.task('dima', 'after', '2026-12-20 14:00+00', 3);
 select t.eq('only patterns after the look hide it again', (t.state('dima')#>>'{public,hidden}')::boolean, false);
 -- more than 40 paid tasks in a day (after the look)

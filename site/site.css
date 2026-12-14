@@ -533,8 +533,8 @@ html,body{overflow-x:clip}
 .lb-empty h2{font-size:var(--t-title)}
 .lb-empty p{margin-top:var(--s2)}
 .lb-rankline{font:600 var(--t-lead)/1.3 var(--display);letter-spacing:-.022em;color:var(--soft);margin-bottom:var(--s4)}
-.lb-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2)}
-.lb-tiles.has-tank{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.5fr)}
+.lb-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2)}
+.lb-tiles.has-tank{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.5fr)}
 .lb-tiles li{background:var(--raised);padding:var(--s4) var(--s6);border-radius:12px;box-shadow:inset 0 0 0 1px var(--hair)}
 .lb-tiles b{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s1);font:700 clamp(26px,3.2vw,36px)/1.1 var(--display);letter-spacing:-.04em;white-space:nowrap;font-variant-numeric:tabular-nums}
 .lb-label{display:block;font:500 var(--t-note)/1.4 var(--sans);color:var(--faint)}
@@ -556,6 +556,8 @@ html,body{overflow-x:clip}
   .lb-stage{width:28px;height:28px;margin:-4px 0}
   .lb-who .lb-lv,.lb-mm{display:none}
   .lb-tiles,.lb-tiles.has-tank{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lb-tiles li:nth-child(3){grid-column:1/-1}
+  .lb-table:not(.by-efficiency) .lb-c-eff,.lb-table.by-efficiency .lb-c-talk{display:none}
   .lb-tiles li{padding:var(--s3) var(--s4)}
   .lb-tiles b{font-size:24px}
   .lb-block{padding:var(--s4)}

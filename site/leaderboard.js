@@ -6,7 +6,8 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
   const $ = s => document.querySelector(s)
   const q = new URLSearchParams(location.search)
   const RANGES = { today: 'Today', d7: '7 days', d30: '30 days', all: 'All time' }
-  const SORTS = { work: 'Task time', talk: 'Chat time', tank: 'Tank' }
+  const SORTS = { work: 'Task time', talk: 'Chat time', efficiency: 'Efficiency', tank: 'Tank' }
+  const EFF_TIP = 'Task time divided by the time anything was working. Above 1× means tasks ran side by side'
   const EVERY = 30000
   const BOARD_TITLE = 'Codopus leaderboard'
 
@@ -39,6 +40,11 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     return m < 600 ? hours(ms) : (d ? d + 'd ' : '') + h + 'h<span class="lb-mm"> ' + String(m % 60).padStart(2, '0') + 'm</span>'
   }
   const count = n => (n || 0).toLocaleString('en-US')
+  // Task time over the time anything was working: 2.4×, 12×; a dash with no such time
+  const times = f => {
+    const x = (Number(f && f.work) || 0) / (Number(f && f.clock) || 0)
+    return isFinite(x) && x > 0 ? (x >= 10 ? Math.round(x) : x.toFixed(1)) + '×' : '–'
+  }
   const ago = iso => {
     const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000))
     if (!isFinite(s)) return ''
@@ -231,16 +237,16 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     document.title = BOARD_TITLE
     if (!rows.length) return `<div class="lb-empty"><h2>Nobody has joined yet</h2></div>`
     const total = rows[0].total || rows.length
-    const th = (key, label, tip) => `<th class="num${sort === key ? ' is-on' : ''}" title="${tip}"${sort === key ? ' aria-sort="descending"' : ''}>${label}</th>`
+    const th = (key, label, tip, cls = '') => `<th class="num${cls}${sort === key ? ' is-on' : ''}" title="${tip}"${sort === key ? ' aria-sort="descending"' : ''}>${label}</th>`
     const body = rows.map(r => {
       const f = r.f || {}, t = tankFor(r)
       const name = r.is_public ? `<a href="${esc(personLink(r.name))}">${esc(r.name)}</a>` : `<span title="Keeps their page private">${esc(r.name)}</span>`
       const tank = t
         ? `<a class="lb-tank" href="${esc(withTank(r.name))}" data-tank="${esc(r.name)}" aria-label="Visit ${esc(r.name)}'s tank${t.fish === null ? '' : ', ' + fishWord(t.fish)}" title="Visit tank">${thumb(t, ' is-row', 2.2, 1.6)}${t.fish === null ? '' : `<span class="lb-fishes">${FISH}${count(t.fish)}</span>`}</a>`
         : '<span class="lb-none">–</span>'
-      return `<tr><td class="lb-rank">${r.rank}</td><td class="lb-who"><span class="lb-who-in">${stage(t)}<span class="lb-name">${name}</span>${t ? `<span class="lb-lv" title="Codopus's level">Lv ${t.level}</span>` : ''}</span></td><td class="num${sort === 'work' ? ' is-on' : ''}">${cell(f.work)}</td><td class="num${sort === 'talk' ? ' is-on' : ''}">${cell(f.talk)}</td><td class="num lb-tank-cell${sort === 'tank' ? ' is-on' : ''}">${tank}</td></tr>`
+      return `<tr><td class="lb-rank">${r.rank}</td><td class="lb-who"><span class="lb-who-in">${stage(t)}<span class="lb-name">${name}</span>${t ? `<span class="lb-lv" title="Codopus's level">Lv ${t.level}</span>` : ''}</span></td><td class="num${sort === 'work' ? ' is-on' : ''}">${cell(f.work)}</td><td class="num lb-c-talk${sort === 'talk' ? ' is-on' : ''}">${cell(f.talk)}</td><td class="num lb-c-eff${sort === 'efficiency' ? ' is-on' : ''}">${times(f)}</td><td class="num lb-tank-cell${sort === 'tank' ? ' is-on' : ''}">${tank}</td></tr>`
     }).join('')
-    return `<div class="lb-scroll"><table class="lb-table"><thead><tr><th class="lb-rank-h">#</th><th>Name</th>${th('work', 'Task time', 'How long their tasks and helpers worked, all their Macs added up')}${th('talk', 'Chat time', 'How long Codopus spent answering them in chat')}${th('tank', 'Tank', 'Their fish. Press a tank to visit')}</tr></thead><tbody>${body}</tbody></table></div>
+    return `<div class="lb-scroll"><table class="lb-table${sort === 'efficiency' ? ' by-efficiency' : ''}"><thead><tr><th class="lb-rank-h">#</th><th>Name</th>${th('work', 'Task time', 'How long their tasks and helpers worked, all their Macs added up')}${th('talk', 'Chat time', 'How long Codopus spent answering them in chat', ' lb-c-talk')}${th('efficiency', 'Efficiency', EFF_TIP, ' lb-c-eff')}${th('tank', 'Tank', 'Their fish. Press a tank to visit')}</tr></thead><tbody>${body}</tbody></table></div>
 <p class="lb-count note">${total === 1 ? '1 person' : count(total) + ' people'}</p>`
   }
 
@@ -256,7 +262,7 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     const tile = (label, value, tip) => `<li title="${tip}"><span class="lb-label">${label}</span><b>${value}</b></li>`
     const tankTile = t ? `<li class="lb-me-tank">${card(t)}<div><span class="lb-label">Tank</span><b><img src="${badge(t)}" alt="" width="30" height="30">Lv ${t.level}</b>${t.fish === null ? '' : `<span class="lb-fishes">${FISH}${fishWord(t.fish)}</span>`}</div></li>` : ''
     return `<p class="lb-rankline" title="By task time">${r ? '#' + r + ' of ' + count(p.total) : 'Not ranked'} · ${RANGES[range]}</p>
-<ul class="lb-tiles${t ? ' has-tank' : ''}">${tile('Task time', hours(s.work), 'How long their tasks and helpers worked, all their Macs added up')}${tile('Chat time', hours(s.talk), 'How long Codopus spent answering them in chat')}${tankTile}</ul>
+<ul class="lb-tiles${t ? ' has-tank' : ''}">${tile('Task time', hours(s.work), 'How long their tasks and helpers worked, all their Macs added up')}${tile('Chat time', hours(s.talk), 'How long Codopus spent answering them in chat')}${tile('Efficiency', times(s), EFF_TIP)}${tankTile}</ul>
 ${timelineHtml(p.timeline, range)}<p class="lb-back"><a href="${esc(boardLink())}">← Leaderboard</a></p>`
   }
 
@@ -343,22 +349,22 @@ ${timelineHtml(p.timeline, range)}<p class="lb-back"><a href="${esc(boardLink())
     if (fn === 'tank_public') { const t = tanks[args.p_name]; return Promise.resolve(t ? Object.assign({ name: args.p_name, night: q.get('night') === '1', hatch_day: false }, t) : null) }
     const tankRow = name => { const t = tanks[name]; return t ? { level: t.level, stage: STAGE_NAMES.indexOf(t.stage) + 1, size: t.tank, fish: t.fish.length } : null }
     const people = mock === 'empty' ? [] : [
-      ['dima', true, 412, 96], ['mira_k', true, 388, 141], ['octavia', false, 301, 52],
-      ['jonas', true, 260, 118], ['sam-builds', true, 233, 30], ['lena', false, 190, 77],
-      ['k.tanaka', true, 151, 64], ['ravi', true, 122, 12], ['noor', true, 96, 88],
-      ['paulo', false, 61, 20], ['wen', true, 33, 9], ['ada', true, 12, 4],
-    ].map(([name, pub, w, k], i) => ({ name, pub, w, k, at: new Date(now - (i * 7 + 12) * 1000).toISOString() }))
+      ['dima', true, 412, 96, 3.4], ['mira_k', true, 388, 141, 2.6], ['octavia', false, 301, 52, 1.8],
+      ['jonas', true, 260, 118, 4.1], ['sam-builds', true, 233, 30, 1.3], ['lena', false, 190, 77, 2.2],
+      ['k.tanaka', true, 151, 64, 12.5], ['ravi', true, 122, 12, 1.1], ['noor', true, 96, 88, 2.9],
+      ['paulo', false, 61, 20, 0], ['wen', true, 33, 9, 1.6], ['ada', true, 12, 4, 5.2],
+    ].map(([name, pub, w, k, e], i) => ({ name, pub, w, k, e, at: new Date(now - (i * 7 + 12) * 1000).toISOString() }))
     const scale = { today: 0.05, d7: 0.3, d30: 0.8, all: 1 }
     const stats = (p, rg) => {
       const x = scale[rg] * (p.name === 'mira_k' && rg === 'today' ? 1.6 : 1)
-      return { work: p.w * H * x, talk: p.k * H * x, clock: p.w * 0.4 * H * x, tasks: Math.round(p.w * 5 * x), messages: Math.round(p.k * 12 * x) }
+      return { work: p.w * H * x, talk: p.k * H * x, clock: p.e ? p.w * H * x / p.e : 0, tasks: Math.round(p.w * 5 * x), messages: Math.round(p.k * 12 * x) }
     }
     const fakeLine = () => {
       const base = Math.floor((now - 23 * 864e5) / 6e4) * 6e4, pieces = []
       for (let i = 0; i < 260; i++) { const a = Math.floor(i / 260 * 23 * 1440) + (i % 7) * 9; pieces.push([[a, 5 + (i * 37) % 70, 0]].concat(i % 3 ? [] : [[a + 90, 10 + i % 30, 0]])) }
       return { base, models: ['claude-opus-5-5'], pieces }
     }
-    const key = { work: (s) => s.work, talk: (s) => s.talk, tank: (s, p) => tanks[p.name] ? tanks[p.name].level * 1e12 + s.work : s.work }
+    const key = { work: (s) => s.work, talk: (s) => s.talk, efficiency: (s) => s.clock ? s.work / s.clock : 0, tank: (s, p) => tanks[p.name] ? tanks[p.name].level * 1e12 + s.work : s.work }
     const ranked = (rg, by) => people.map(p => ({ p, s: stats(p, rg) })).sort((a, b) => (key[by] || key.work)(b.s, b.p) - (key[by] || key.work)(a.s, a.p))
     if (fn === 'lb_board') return Promise.resolve(ranked(args.p_range, args.p_sort).slice(0, 10).map(({ p, s }, i) => ({ rank: i + 1, name: p.name, is_public: p.pub, updated_at: p.at, total: people.length, model: 'claude-opus-5-5', f: s, tank: tankRow(p.name) })))
     const p = people.find(p => p.name === args.p_name)
