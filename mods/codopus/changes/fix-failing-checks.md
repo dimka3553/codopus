@@ -1,0 +1,1 @@
+- Nothing you see changes: the plugin's checks on GitHub pass again on Linux, Mac and Windows, so a real fault shows up there again
