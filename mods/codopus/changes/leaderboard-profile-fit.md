@@ -1,0 +1,1 @@
+- On your leaderboard profile, long times, your tank, its level and the fish count fit their cards even on a phone or in a split window.
