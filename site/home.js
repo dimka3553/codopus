@@ -187,4 +187,42 @@
     }, { threshold: 0.2 })
     watch.observe(demo)
   }
+
+  // ---- The fish tank: the app's own tank scene, loaded as it comes near, with Codopus in a tank of his own. By day, or by
+  // night when the page is dark; still pictures stay where the scene can't load ----
+  const tank = $('#tank-demo .tank-glass')
+  if (tank && 'IntersectionObserver' in window) {
+    const dark = matchMedia('(prefers-color-scheme: dark)')
+    const fish = list => list.map(([species, golden, growth]) => ({ species, golden: !!golden, grown: growth === undefined, growth: growth ?? 1, hungry: false }))
+    const answer = night => ({ name: 'Codopus', night, hatch_day: false, level: 34, stage: 'Grown-up', tank: 'medium',
+      wearing: { hat: 'party_hat', glasses: 'round_glasses', neck: null, held: null, effect: null },
+      decorations: ['tall_seaweed', 'rock_arch', 'brain_coral', 'treasure_chest', 'starfish', 'pebble_pile', 'bubble_stone', 'fan_coral'],
+      decor_at: { rock_arch: { x: 0.16, depth: 0.2 }, tall_seaweed: { x: 0.04, depth: 0.1 }, treasure_chest: { x: 0.78, depth: 0.7 }, bubble_stone: { x: 0.6, depth: 0.4 } },
+      fish: fish([['kernel_koi'], ['cache_clownfish'], ['pixel_tetra', true], ['pixel_tetra'], ['regex_eel'], ['lambda_angelfish'], ['promise_betta'], ['null_guppy', false, 0.7]]),
+      cove: null, level_up_at: null })
+    let view = null, down = null
+    const draw = () => {
+      if (down) down()
+      const live = $('.tank-live', tank)
+      live.replaceChildren()
+      const visit = view.visitOf(answer(dark.matches))
+      if (!visit) return
+      tank.classList.toggle('is-night', dark.matches)
+      down = view.mount(live, visit, 'Codopus in his fish tank')
+      setTimeout(() => tank.classList.add('is-live'), 400)
+    }
+    const load = () => {
+      const css = document.createElement('link')
+      css.rel = 'stylesheet'; css.href = '/tank-view/tank-view.css'
+      document.head.appendChild(css)
+      import('/tank-view/tank-view.js').then(() => {
+        view = window.CodopusTankView
+        if (!view) return
+        draw()
+        dark.addEventListener('change', draw)
+      }).catch(() => {})
+    }
+    const near = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { near.disconnect(); load() } }, { rootMargin: '600px 0px' })
+    near.observe(tank)
+  }
 })()
