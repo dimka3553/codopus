@@ -260,9 +260,14 @@ figure .note{margin-top:var(--s4)}
   .sec.ref{padding:var(--s12) 0}
   .sec.install{padding:var(--s12) var(--s8)}
 }
+@media (max-width:720px){
+  .top .wrap{gap:8px}
+  .top nav a.go{margin-left:0}
+}
+@media (max-width:374px){.top .word{display:none}}
 @media (max-width:640px){
   .foot nav{margin-left:0;justify-content:flex-start}
-  .top nav .opt{display:none}
+  .top nav .opt:not([href="/leaderboard"]){display:none}
   .film .play .btn{font-size:var(--t-small)}
   .film .play .btn>span{min-height:44px;padding:0 var(--s4) 0 var(--s3);gap:var(--s2);border-radius:12px}
   .film .play .ic{width:14px;height:14px}

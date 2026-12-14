@@ -337,7 +337,9 @@ body .cookies button:focus-visible { outline: none; box-shadow: var(--focus-ring
 @media (max-width: 720px) {
   body { font-size: 16px; }
   .wrap { width: min(100% - 40px, var(--wrap)); }
-  .top nav .opt { display: none; }
+  .top .wrap { gap: 8px; }
+  .top nav .opt:not([href="/leaderboard"]) { display: none; }
+  .top nav .btn { margin-left: 0; }
   .hero { padding: 32px 0 72px; }
   .mate { --k: 0.62; width: max(calc(var(--s) * var(--k) * 1px), 104px); }
   .mate:nth-child(2), .mate:nth-child(6) { display: none; }
@@ -361,6 +363,9 @@ body .cookies button:focus-visible { outline: none; box-shadow: var(--focus-ring
   .vers li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .vers h3 span { display: inline; margin-left: 8px; }
   .foot nav { margin-left: 0; justify-content: flex-start; }
+}
+@media (max-width: 374px) {
+  .top .word { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

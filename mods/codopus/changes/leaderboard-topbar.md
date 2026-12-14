@@ -1,0 +1,1 @@
+- You can open the leaderboard from the top of codopus.ai, including on your phone.
