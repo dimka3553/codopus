@@ -1,0 +1,1 @@
+- The leaderboard on codopus.ai shows AI time again: every task and helper added up, as if they ran one after another. Beside it is real time, how long anything was working, and efficiency, one divided by the other. Chat time is gone, and the board can be ranked by real time again.
