@@ -6,7 +6,7 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
   const $ = s => document.querySelector(s)
   const q = new URLSearchParams(location.search)
   const RANGES = { today: 'Today', d7: '7 days', d30: '30 days', all: 'All time' }
-  const SORTS = { work: 'Worked', talk: 'Talking', tank: 'Tank' }
+  const SORTS = { work: 'Task time', talk: 'Chat time', tank: 'Tank' }
   const EVERY = 30000
   const BOARD_TITLE = 'Codopus leaderboard'
 
@@ -240,7 +240,7 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
         : '<span class="lb-none">–</span>'
       return `<tr><td class="lb-rank">${r.rank}</td><td class="lb-who"><span class="lb-who-in">${stage(t)}<span class="lb-name">${name}</span>${t ? `<span class="lb-lv" title="Codopus's level">Lv ${t.level}</span>` : ''}</span></td><td class="num${sort === 'work' ? ' is-on' : ''}">${cell(f.work)}</td><td class="num${sort === 'talk' ? ' is-on' : ''}">${cell(f.talk)}</td><td class="num lb-tank-cell${sort === 'tank' ? ' is-on' : ''}">${tank}</td></tr>`
     }).join('')
-    return `<div class="lb-scroll"><table class="lb-table"><thead><tr><th class="lb-rank-h">#</th><th>Name</th>${th('work', 'Worked', 'How long their tasks and helpers worked, all their Macs added up')}${th('talk', 'Talking', 'Time in chat, from each message to the end of the reply')}${th('tank', 'Tank', 'Their fish. Press a tank to visit')}</tr></thead><tbody>${body}</tbody></table></div>
+    return `<div class="lb-scroll"><table class="lb-table"><thead><tr><th class="lb-rank-h">#</th><th>Name</th>${th('work', 'Task time', 'How long their tasks and helpers worked, all their Macs added up')}${th('talk', 'Chat time', 'How long Codopus spent answering them in chat')}${th('tank', 'Tank', 'Their fish. Press a tank to visit')}</tr></thead><tbody>${body}</tbody></table></div>
 <p class="lb-count note">${total === 1 ? '1 person' : count(total) + ' people'}</p>`
   }
 
@@ -255,8 +255,8 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     const s = (p.stats || {})[range] || {}, r = (p.ranks || {})[range], t = tankFor(p)
     const tile = (label, value, tip) => `<li title="${tip}"><span class="lb-label">${label}</span><b>${value}</b></li>`
     const tankTile = t ? `<li class="lb-me-tank">${card(t)}<div><span class="lb-label">Tank</span><b><img src="${badge(t)}" alt="" width="30" height="30">Lv ${t.level}</b>${t.fish === null ? '' : `<span class="lb-fishes">${FISH}${fishWord(t.fish)}</span>`}</div></li>` : ''
-    return `<p class="lb-rankline" title="By time worked">${r ? '#' + r + ' of ' + count(p.total) : 'Not ranked'} · ${RANGES[range]}</p>
-<ul class="lb-tiles${t ? ' has-tank' : ''}">${tile('Worked', hours(s.work), 'How long their tasks and helpers worked, all their Macs added up')}${tile('Talking', hours(s.talk), 'Time in chat, from each message to the end of the reply')}${tankTile}</ul>
+    return `<p class="lb-rankline" title="By task time">${r ? '#' + r + ' of ' + count(p.total) : 'Not ranked'} · ${RANGES[range]}</p>
+<ul class="lb-tiles${t ? ' has-tank' : ''}">${tile('Task time', hours(s.work), 'How long their tasks and helpers worked, all their Macs added up')}${tile('Chat time', hours(s.talk), 'How long Codopus spent answering them in chat')}${tankTile}</ul>
 ${timelineHtml(p.timeline, range)}<p class="lb-back"><a href="${esc(boardLink())}">← Leaderboard</a></p>`
   }
 
