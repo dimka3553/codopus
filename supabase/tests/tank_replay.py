@@ -15,8 +15,9 @@ How a person's days are rebuilt:
 - The rules as tank.sql has them: a task's own rising minute pays 1, each of its helpers' 0.5 (up to 8), never past the minutes since
   it began, at most 8 tasks paid in a minute; done pays 10 + the minutes, at most 240, nothing under 2 minutes; the day's 1-8th in
   full, 9-16th half, then a quarter; 1,200 a day at most.
-- Spending: 35% of what is earned goes to food, the biggest portion unlocked that the food money and the day's eating limit allow;
-  XP = price. No head start: a player hatched on day 1 with no hours.
+- Growing: XP is every pearl spent, with no limit a day; the player spends what he earns (SPEND_SHARE of it) the day he earns it,
+  and the trader's pay is left out (it adds at most half a day's task pearls to what he can spend). No head start: a player
+  hatched on day 1 with no hours.
 The average player earns, every day, the mean of the people's daily averages; regular and light players are made-up days.
 """
 import json, math, os, random, statistics, sys, urllib.request
@@ -27,12 +28,10 @@ QUERY = ("select extract(epoch from leaderboard.sent_at(p)) * 1000 as sent_ms, l
          "from leaderboard.people p")
 
 # ---- The rules (keep in step with tank.sql) ----
-CURVE_A, CURVE_B = 7, 2.17          # tank.xp_at: round(A * (L - 1) ^ B)
-LIMIT_BASE, LIMIT_PER_LEVEL = 600, 40  # tank.eat_limit
-FOODS = [(30, 1), (120, 10), (640, 30), (2400, 60)]  # price (= XP), from level
+CURVE_A, CURVE_B = 20, 2.17         # tank.xp_at: round(A * (L - 1) ^ B), in pearls spent
 STAGES = [('Little one', 5), ('Kid', 10), ('Teen', 20), ('Grown-up', 30), ('Senior', 45), ('Elder', 60), ('Ancient', 75), ('Leviathan', 90), ('Kraken', 100)]
 DAY_CAP, TASK_CAP, AT_ONCE, HELPERS_MAX = 1200, 240, 8, 8
-RISING, FOOD_SHARE = 0.7, 0.35
+RISING, SPEND_SHARE = 0.7, 1.0
 
 
 def xp_at(level):
@@ -142,17 +141,9 @@ def earnings(tasks, base_ms=0, seed=1):
 # ---- Growing up ----
 
 def growth(daily, years=15):
-    xp, money, reached = 0, 0.0, {}
+    xp, reached = 0.0, {}
     for day in range(1, years * 365 + 1):
-        money += FOOD_SHARE * daily[(day - 1) % len(daily)]
-        ate = 0
-        while True:
-            level = level_of(xp)
-            room = LIMIT_BASE + LIMIT_PER_LEVEL * level - ate
-            can = [p for p, at in FOODS if at <= level and p <= money and p <= room]
-            if not can:
-                break
-            xp, money, ate = xp + max(can), money - max(can), ate + max(can)
+        xp += SPEND_SHARE * daily[(day - 1) % len(daily)]
         level = level_of(xp)
         for name, at in STAGES:
             if level >= at and name not in reached:
@@ -197,7 +188,7 @@ def main():
         ('Light (2 tasks, 1.5 h)', earnings(made_up(30, 2, 45)), 2, 1.5),
     ]
     out = [f'Curve: XP to reach level L = round({CURVE_A}·(L−1)^{CURVE_B}) (Kid {XP[10]:,}, Kraken {XP[100]:,} XP); '
-           f'eating limit {LIMIT_BASE} + {LIMIT_PER_LEVEL}·L XP a day; foods {", ".join(f"{p} from {l}" for p, l in FOODS)}.', '',
+           f'XP is the pearls spent, {SPEND_SHARE:.0%} of what is earned, with no limit a day.', '',
            '| Player | tasks/day | agent h/day | pearls/day | ' + ' | '.join(n for n, _ in STAGES) + ' |',
            '|---|---|---|---|' + '---|' * len(STAGES)]
     for name, daily, tasks, hours in kinds:
