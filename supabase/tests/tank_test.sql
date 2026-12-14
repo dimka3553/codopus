@@ -99,55 +99,62 @@ select t.eq('joined, not hatched', (t.state('fresh')->>'hatched')::boolean, fals
 select t.eq('catalogue before hatching', jsonb_array_length(t.state('fresh')#>'{catalogue,wardrobe}'), 31);
 select t.err('a task before hatching', $$select public.tank_task_start(t.k('fresh'), 'x')$$, 'not hatched%');
 select t.err('a bad time zone', $$select public.tank_hatch(t.k('fresh'), 'Mars/Olympus')$$, 'bad time zone');
-select t.has('fresh account hatches', public.tank_hatch(t.k('fresh'), 'Europe/Berlin'),
-  '{"hatched_now": true, "head_start_hours": 0, "head_start_pearls": 0, "pearls": 0, "head_start_xp": null}'::jsonb);
+-- Everyone starts with 100 welcome pearls, a head_start row of their own: enough for a first fish and its flakes
+select t.has('fresh account hatches with the 100 welcome pearls', public.tank_hatch(t.k('fresh'), 'Europe/Berlin'),
+  '{"hatched_now": true, "head_start_hours": 0, "head_start_pearls": 100, "pearls": 100, "head_start_xp": null}'::jsonb);
 select t.eq('fresh: xp', (t.state('fresh')->>'xp')::int, 0);
 select t.eq('fresh: level 1', (t.state('fresh')->>'level')::int, 1);
 select t.eq('fresh: Hatchling', t.state('fresh')->>'stage', 'Hatchling');
 select t.eq('fresh: head start level', (t.state('fresh')->>'head_start_level')::int, 1);
-select t.eq('fresh: no pearls', (t.state('fresh')->>'pearls')::int, 0);
-select t.eq('fresh: no head start pearls', (t.state('fresh')->>'head_start_pearls')::int, 0);
-select t.eq('fresh: no ledger row', (select count(*) from tank.ledger where name = 'fresh'), 0::bigint);
+select t.eq('fresh: the 100 welcome pearls', (t.state('fresh')->>'pearls')::int, 100);
+select t.eq('fresh: the welcome is his head start pearls', (t.state('fresh')->>'head_start_pearls')::int, 100);
+select t.eq('fresh: one row, the welcome, a head_start one on his first day', (select array_agg(array[amount::text, what, day::text, ref]) from tank.ledger where name = 'fresh'),
+  array[array['100', 'head_start', '2026-12-01', 'welcome']]);
+select t.has('fresh: the welcome counts toward no day''s limits', t.state('fresh'), '{"earned_today": 0, "tasks_today": 0}');
 select t.eq('fresh: starts in the bowl', t.state('fresh')->>'tank', 'bowl');
 select t.eq('fresh: owns only the bowl', t.state('fresh')->'tanks_owned', '["bowl"]'::jsonb);
 select t.eq('fresh: no decorations', jsonb_build_array(t.state('fresh')->'decorations', t.state('fresh')->'decor_owned'), '[[], []]'::jsonb);
 select t.eq('fresh: owns no clothes', t.state('fresh')->'owned', '[]'::jsonb);
 select t.eq('hatching again changes nothing', (public.tank_hatch(t.k('fresh'), 'UTC')->>'hatched_now')::boolean, false);
 select t.eq('the time zone stays', t.state('fresh')->>'tz', 'Europe/Berlin');
--- Past work pays pearls, not XP: 500 hours on the board are 30,000 minutes, 30,000 pearls, and he still hatches a Hatchling
+select t.eq('hatching again pays no second welcome', jsonb_build_array(t.state('fresh')->'pearls', (select count(*) from tank.ledger where name = 'fresh')), '[100, 1]'::jsonb);
+-- The welcome buys a first fish, a byte_minnow (40), and tops up its flakes once (10 servings at 2), with 40 to spare
+select t.has('the welcome buys a first fish', public.tank_fish_buy(t.k('fresh'), 'byte_minnow'), '{"spent": 40, "pearls": 60}');
+select t.has('and tops up its flakes once', public.tank_food_buy(t.k('fresh'), 'flakes_tub'), '{"food": "flakes_tub", "bought": 10, "spent": 20, "servings": 10, "pearls": 40}');
+-- Past work pays pearls, not XP: 500 hours on the board are 30,000 minutes, 30,000 pearls and the 100 welcome, and he still hatches a Hatchling
 select t.at('2026-12-01 23:30+00');
 select t.has('veteran hatches', t.hatch('veteran', 500, 'Europe/Berlin'),
-  '{"hatched_now": true, "head_start_hours": 500.0, "head_start_pearls": 30000, "pearls": 30000, "xp": 0, "level": 1, "stage": "Hatchling",
+  '{"hatched_now": true, "head_start_hours": 500.0, "head_start_pearls": 30100, "pearls": 30100, "xp": 0, "level": 1, "stage": "Hatchling",
     "head_start_level": 1, "earned_today": 0, "head_start_xp": null}'::jsonb);
 select t.has('veteran: his state', t.state('veteran'),
-  '{"xp": 0, "level": 1, "stage": "Hatchling", "head_start_level": 1, "head_start_pearls": 30000, "pearls": 30000, "earned_today": 0, "tasks_today": 0}'::jsonb);
--- One row, a head_start one, on his own first day (already 2 December in Berlin)
-select t.eq('veteran: one head start row on his first day', (select array_agg(array[amount::text, what, day::text, ref]) from tank.ledger where name = 'veteran'),
-  array[array['30000', 'head_start', '2026-12-02', 'past work']]);
+  '{"xp": 0, "level": 1, "stage": "Hatchling", "head_start_level": 1, "head_start_pearls": 30100, "pearls": 30100, "earned_today": 0, "tasks_today": 0}'::jsonb);
+-- Two head_start rows, past work and the welcome, on his own first day (already 2 December in Berlin)
+select t.eq('veteran: past work and the welcome on his first day', (select array_agg(array[amount::text, what, day::text, ref] order by id) from tank.ledger where name = 'veteran'),
+  array[array['30000', 'head_start', '2026-12-02', 'past work'], array['100', 'head_start', '2026-12-02', 'welcome']]);
 -- Hatching again pays nothing more, even with more work on the board since
 update leaderboard.people set stats = jsonb_build_object('all', jsonb_build_object('work', 900 * 3600000::bigint)) where name = 'veteran';
-select t.has('veteran hatches again', public.tank_hatch(t.k('veteran'), 'UTC'), '{"hatched_now": false, "pearls": 30000, "head_start_pearls": 30000}'::jsonb);
-select t.eq('veteran: still one ledger row', (select count(*) from tank.ledger where name = 'veteran'), 1::bigint);
--- The head start counts toward no day's limits: his first day's task cap
+select t.has('veteran hatches again', public.tank_hatch(t.k('veteran'), 'UTC'), '{"hatched_now": false, "pearls": 30100, "head_start_pearls": 30100}'::jsonb);
+select t.eq('veteran: still his two ledger rows, no second welcome', (select count(*) from tank.ledger where name = 'veteran'), 2::bigint);
+-- The head start and the welcome count toward no day's limits: his first day's task cap
 select t.has('veteran: a task on his first day pays as on any day', t.task('veteran', 'v1', '2026-12-02 08:00+00', 30),
-  '{"paid": 40, "capped": false, "earned_today": 40, "pearls": 30040}'::jsonb);
--- 2,000 hours, a huge one: 36,000 pearls, 30 days of the day cap, and still level 1
+  '{"paid": 40, "capped": false, "earned_today": 40, "pearls": 30140}'::jsonb);
+-- 2,000 hours, a huge one: 36,000 pearls, 30 days of the day cap (and the welcome), and still level 1
 select t.at('2026-12-01 08:00+00');
-select t.has('huge: capped at 36,000', t.hatch('huge', 2000), '{"head_start_hours": 2000.0, "head_start_pearls": 36000, "pearls": 36000, "xp": 0, "level": 1}'::jsonb);
+select t.has('huge: capped at 36,000', t.hatch('huge', 2000), '{"head_start_hours": 2000.0, "head_start_pearls": 36100, "pearls": 36100, "xp": 0, "level": 1}'::jsonb);
 -- Nor do head start rows count as unusual earning: past the day cap on 5 of the last 7 days, were they tasks
 insert into tank.ledger(name, at, day, amount, what, ref) select 'huge', d + interval '12 hours', d, 1200, 'head_start', 'test' from generate_series('2026-11-27'::date, '2026-11-30', '1 day') d;
 select t.has('huge: a task pays in full', t.task('huge', 'h1', '2026-12-01 09:00+00', 30), '{"paid": 40, "earned_today": 40}'::jsonb);
 select t.eq('huge: not hidden', (select hidden from tank.players where name = 'huge'), false);
 select t.at('2026-12-01 08:00+00');
--- 10 hours and 30 seconds: 600 whole minutes
-select t.has('10 hours: 600 pearls', t.hatch('middling', 10 + 30 / 3600.0), '{"head_start_pearls": 600, "pearls": 600, "xp": 0, "level": 1}'::jsonb);
--- A linked Mac: its hours count, and it shares the one tank (3 hours and 2 hours: 300 pearls)
+-- 10 hours and 30 seconds: 600 whole minutes, and the welcome
+select t.has('10 hours: 600 pearls', t.hatch('middling', 10 + 30 / 3600.0), '{"head_start_pearls": 700, "pearls": 700, "xp": 0, "level": 1}'::jsonb);
+-- A linked Mac: its hours count, and it shares the one tank (3 hours and 2 hours: 300 pearls, and the welcome)
 select t.join('linked', 3);
 insert into t.tok select 'linked-mac', (public.lb_link(public.lb_link_code(t.k('linked')), '{"all": {"work": 7200000}}'::jsonb))->>'token';
-select t.has('hatched from the linked Mac', public.tank_hatch(t.k('linked-mac'), 'UTC'), '{"head_start_hours": 5.0, "head_start_pearls": 300, "pearls": 300, "xp": 0}'::jsonb);
+select t.has('hatched from the linked Mac', public.tank_hatch(t.k('linked-mac'), 'UTC'), '{"head_start_hours": 5.0, "head_start_pearls": 400, "pearls": 400, "xp": 0}'::jsonb);
 select t.eq('the same tank from either', t.state('linked')->'pearls', t.state('linked-mac')->'pearls');
 select t.eq('already hatched from the other', (public.tank_hatch(t.k('linked'), 'Asia/Tokyo')->>'hatched_now')::boolean, false);
-select t.eq('linked: one ledger row', (select count(*) from tank.ledger where name = 'linked'), 1::bigint);
+select t.eq('linked: its two head start rows, one welcome', (select count(*) from tank.ledger where name = 'linked'), 2::bigint);
 select t.at('2026-12-01 08:00+00');
 
 -- ---- 1. One long task: four hours of rising counts pay the most a task pays ----

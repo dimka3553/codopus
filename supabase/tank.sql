@@ -727,8 +727,9 @@ end $$;
 
 -- Hatch, once, in the person's time zone (kept for good). Everyone hatches a Hatchling, level 1 with no XP. Past work pays pearls
 -- instead: their work on the board until now, all their accounts' and all time, a pearl a minute, at most 36,000 (30 days of the
--- day cap), one head_start row in the ledger on his first day (not a task's: it counts toward no day's limits). Hatching again pays
--- nothing. He starts in the bowl, owning nothing else: every tank and decoration after it is bought
+-- day cap), one head_start row in the ledger on his first day (not a task's: it counts toward no day's limits). Everyone also gets
+-- 100 welcome pearls, a second head_start row, enough for a first fish and its flakes. Hatching again pays nothing. He starts in
+-- the bowl, owning nothing else: every tank and decoration after it is bought
 create or replace function public.tank_hatch(p_token text, p_tz text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare who text := tank.who(p_token); ms numeric; pay int; n int;
@@ -750,7 +751,8 @@ begin
   if pay > 0 then
     insert into tank.ledger(name, at, day, amount, what, ref) values (who, tank.clock(), tank.today(p_tz), pay, 'head_start', 'past work');
   end if;
-  return tank.state_of(who) || jsonb_build_object('hatched_now', true, 'head_start_hours', round(ms / 3600000, 1), 'head_start_pearls', pay);
+  insert into tank.ledger(name, at, day, amount, what, ref) values (who, tank.clock(), tank.today(p_tz), 100, 'head_start', 'welcome');
+  return tank.state_of(who) || jsonb_build_object('hatched_now', true, 'head_start_hours', round(ms / 3600000, 1), 'head_start_pearls', pay + 100);
 end $$;
 
 -- A task began (or goes on): its session opens on the server's clock, or stays as it is. A waiting task just stops ticking. A task
