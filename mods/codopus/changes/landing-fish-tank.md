@@ -1,0 +1,2 @@
+- codopus.ai's landing page has a fish tank section: Codopus swims in the app's own tank among fish and decorations, by day, or by night when your Mac is in dark mode.
+- codopus.ai describes each task as opening a browser of its own.
