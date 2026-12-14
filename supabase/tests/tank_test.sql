@@ -94,7 +94,14 @@ create function t.state(who text) returns jsonb language sql as $$ select public
 select t.at('2026-12-01 08:00+00');
 select t.eq('unknown token', public.tank_state('nope'), jsonb_build_object('joined', false, 'server_now', '2026-12-01 08:00+00'::timestamptz));
 select t.err('hatch with an unknown token', $$select public.tank_hatch('nope', 'UTC')$$, 'not joined%');
-select t.join('fresh', null);
+insert into t.tok values ('fresh', repeat('a', 64));
+select t.eq('join with the secret saved on this computer', public.lb_join_once('fresh', t.k('fresh'), '{}'), 'fresh');
+select t.eq('reply lost: same owner, original spelling', public.lb_join_once('FRESH', t.k('fresh'), '{"all":{"work":600000}}'), 'fresh');
+select t.err('another computer cannot claim it', $$select public.lb_join_once('Fresh', repeat('b',64), '{}')$$, 'taken');
+select t.eq('a changed name after a lost reply recovers the first claim', public.lb_join_once('again', t.k('fresh'), '{}'), 'fresh');
+select t.eq('one secret cannot claim a second name', (select count(*) from leaderboard.people where name='again'), 0::bigint);
+select t.err('missing proof', $$select public.lb_join_once('again', null, '{}')$$, 'bad token');
+select t.err('short proof', $$select public.lb_join_once('again', 'abc', '{}')$$, 'bad token');
 select t.eq('joined, not hatched', (t.state('fresh')->>'hatched')::boolean, false);
 select t.eq('catalogue before hatching', jsonb_array_length(t.state('fresh')#>'{catalogue,wardrobe}'), 31);
 select t.err('a task before hatching', $$select public.tank_task_start(t.k('fresh'), 'x')$$, 'not hatched%');
