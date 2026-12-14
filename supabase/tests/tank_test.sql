@@ -517,7 +517,7 @@ insert into t.ids select 'young', t.id(public.tank_fish_buy(t.k('seller'), 'pixe
 select t.eq('just bought: he pays about half its price', (t.fish('seller', (select id from t.ids where k = 'young'))->>'value')::int, 87);
 select t.at('2026-12-05 22:00+00');
 select t.eq('a quarter grown: still a loss', (public.tank_fish_sell(t.k('seller'), (select id from t.ids where k = 'young'))->>'paid')::int, 109);
-select t.eq('sold young: a loss of 41', (select sum(amount) from tank.ledger where name = 'seller' and ref in ('pixel_tetra', 'fish:' || (select id from t.ids where k = 'young'))), -41::numeric);
+select t.eq('sold young: a loss of 41', (select sum(amount) from tank.ledger where name = 'seller' and ref in ('pixel_tetra', 'fish:' || (select id from t.ids where k = 'young'))), -41::bigint);
 select t.eq('a golden fish is worth twice', (t.fish('seller', t.grown('seller', 'byte_minnow', true))->>'value')::int, 97);
 
 -- ---- The auto feeder feeds missed meals as if on time, from his fish food, while servings last ----
