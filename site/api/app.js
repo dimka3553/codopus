@@ -45,6 +45,36 @@ const read = async url => {
   return undefined
 }
 
+// What a Windows or Linux update feed offers: its version and files, as version.json lists files. A .deb's amd64 and an
+// AppImage's x86_64 are x64 there. Only names this page can send on are kept.
+const OTHER = /^Codopus-(?:\d+\.\d+\.\d+-)?(arm64|x64|amd64|x86_64)\.(exe|AppImage|deb)$/
+export const offeredBy = text => {
+  const version = /^version: '?(\d+\.\d+\.\d+)'?$/m.exec(text ?? '')?.[1]
+  if (!version) return []
+  const files = []
+  for (const line of text.split('\n')) {
+    const name = /^\s+- url: (\S+)$/.exec(line)?.[1]
+    const found = name && OTHER.exec(name)
+    if (name) files.push(found && (BUILT.exec(name)?.[1] ?? version) === version
+      ? { name, arch: found[1].replace(/^(?:amd64|x86_64)$/, 'x64'), kind: found[2], version } : {})
+    const size = /^\s+size: (\d+)$/.exec(line)?.[1]
+    if (size && files.length && files.at(-1).name) files.at(-1).size ??= Number(size)
+  }
+  return files.filter(file => file.name)
+}
+
+// version.json as the page reads it: the Mac app's own list, and for Windows and Linux what their update feeds offer at this
+// moment, each file with its version. A feed is put out only once its files are, and stays as it is when a newer Mac version
+// goes out before their builds of it, so the page never names a file that is not there and keeps offering the last one that is.
+export const withOthers = (text, feeds) => {
+  let page
+  try { page = JSON.parse(text) } catch {}
+  if (!page || !Array.isArray(page.files)) return text
+  const others = feeds.flatMap(offeredBy)
+  const mac = page.files.filter(file => !['exe', 'AppImage', 'deb'].includes(file?.kind))
+  return `${JSON.stringify({ ...page, files: [...mac, ...others] }, null, 2)}\n`
+}
+
 export default async function handler(req, res) {
   const asked = String(req.query.file ?? '').slice(0, 120)
   res.setHeader('Content-Type', 'text/plain; charset=utf-8')
@@ -54,6 +84,16 @@ export default async function handler(req, res) {
     let disk
     try { disk = JSON.parse(text).files.find(file => file.kind === 'dmg' && file.arch === 'arm64' && BUILT.test(file.name)) } catch {}
     const to = disk && placeOf(disk.name)?.to
+    res.setHeader('Cache-Control', to ? FRESH : 'no-store')
+    res.setHeader('Location', to ?? '/app#install')
+    return res.status(302).send(`${to ?? '/app#install'}\n`)
+  }
+  // codopus.ai/app/windows and /app/linux: the newest installer that is out for each (Linux: the x64 AppImage), for links
+  // that outlive a version, such as the release posts. Before a system's first version they lead to the page.
+  if (asked === 'windows' || asked === 'linux') {
+    const text = await read(`${RELEASES}/app-latest/${asked === 'windows' ? 'latest.yml' : 'latest-linux.yml'}`)
+    const file = offeredBy(text).find(file => file.kind === (asked === 'windows' ? 'exe' : 'AppImage') && file.arch === 'x64')
+    const to = file && `${RELEASES}/app-v${file.version}/${file.name}`
     res.setHeader('Cache-Control', to ? FRESH : 'no-store')
     res.setHeader('Location', to ?? '/app#install')
     return res.status(302).send(`${to ?? '/app#install'}\n`)
@@ -85,7 +125,8 @@ export default async function handler(req, res) {
     res.setHeader('Location', place.to)
     return res.status(302).send(`${place.to}\n`)
   }
-  const text = await read(place.from)
+  const [text, ...feeds] = await Promise.all([place.from, ...(asked === 'version.json'
+    ? Object.keys(SMALL).filter(name => /^latest(?!-mac).*\.yml$/.test(name)).map(name => `${RELEASES}/app-latest/${name}`) : [])].map(read))
   if (text === undefined) {
     res.setHeader('Cache-Control', 'no-store')
     return res.status(502).send('The Codopus app could not be reached just now. Try again in a moment.\n')
@@ -96,5 +137,5 @@ export default async function handler(req, res) {
   }
   res.setHeader('Cache-Control', FRESH)
   res.setHeader('Content-Type', place.type)
-  return res.status(200).send(text)
+  return res.status(200).send(feeds.length ? withOthers(text, feeds) : text)
 }

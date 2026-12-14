@@ -1,0 +1,2 @@
+- codopus.ai offers the Windows and Linux apps that are out at any moment, with their version, and no longer drops them each time a newer Mac version goes out first.
+- Release posts in Discord say what the release changed, and the app's carry a download link for the Mac, Windows and Linux.

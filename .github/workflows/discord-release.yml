@@ -1,0 +1,30 @@
+# Posts each published release in Discord's #releases: the plugin's with what it changed, the app's (app-v<version>, made
+# as the app goes out on codopus.ai/app) with what it changed and a download link for the Mac, Windows and Linux.
+name: Post the release in Discord
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    name: Post in Discord
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/discord-release.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Post
+        env:
+          RELEASE: ${{ toJSON(github.event.release) }}
+          GITHUB_TOKEN: ${{ github.token }}
+          DISCORD_RELEASES_WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+        run: node .github/discord-release.mjs

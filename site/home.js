@@ -38,7 +38,7 @@
     for (const line of $$('[data-newest]')) line.textContent = facts
     // straight to the file, without the hop through /app/download
     if (disk) for (const link of $$('[data-download]')) link.href = `/app/${disk.name}`
-    // Windows and Linux, only once version.json lists them: Codopus-1.2.3-x64.exe, Codopus-x86_64.AppImage, Codopus-1.2.3-amd64.deb
+    // Windows and Linux, only while version.json lists them, which it does from their own update feeds: Codopus-1.2.3-x64.exe, Codopus-x86_64.AppImage, Codopus-1.2.3-amd64.deb
     const other = (kind, arch) => (page.files ?? []).find(file => file.kind === kind && file.arch === arch &&
       /^Codopus-(?:[0-9]+\.[0-9]+\.[0-9]+-)?(?:x64|x86_64|arm64|amd64)\.(?:exe|AppImage|deb)$/.test(file.name))
     const windows = other('exe', 'x64')
@@ -57,7 +57,15 @@
         line.append(`${at ? ', ' : ''}${words} `)
         files.forEach(([arch, file], i) => line.append(i ? ' ' : '', link(file, arch)))
       })
-      note.textContent = windows ? 'Windows is unsigned: More info, then Run anyway.' : ''
+      // Their builds follow the Mac app's, so say so while they are a version behind
+      const behind = [['Windows', [windows]], ['Linux', linux.flatMap(([, files]) => files.map(([, file]) => file))]]
+        .map(([name, files]) => [name, files.find(file => file && /^[0-9]+\.[0-9]+\.[0-9]+$/.test(file.version ?? '') && file.version !== page.version)?.version])
+        .filter(([, version]) => version)
+      note.textContent = [
+        windows ? 'Windows is unsigned: More info, then Run anyway.' : '',
+        behind.length === 2 && behind[0][1] === behind[1][1] ? `Windows and Linux are at version ${behind[0][1]} until the newest is built.`
+          : behind.length ? `${behind.map(([name, version]) => `${name} is at version ${version}`).join(', ')} until the newest is built.` : '',
+      ].filter(Boolean).join(' ')
       box.replaceChildren(line, note)
       box.hidden = false
     }
