@@ -26,8 +26,10 @@
 # holds the call leaves a grant naming this worktree and this branch, sealed as bin/admin's are, which this runner takes once. Run by
 # hand outside Claude Code at a terminal, it asks there instead. Exit 6 when neither said yes: nothing is done.
 set -uo pipefail
-# The memory folder: ~/.claude/codopus, or ~/.claude/claudopus on a computer Codopus has not moved it on yet
-memory_dir=$HOME/.claude/codopus; [ -d "$memory_dir" ] || [ ! -d "$HOME/.claude/claudopus" ] || memory_dir=$HOME/.claude/claudopus
+# The memory folder: Codopus's own, ~/.codopus/memory, for the runners the app ships (its FROM beside their folder); the
+# plugin's for its own: ~/.claude/codopus, or ~/.claude/claudopus on a computer Codopus has not moved it on yet
+if [ -f "$(cd -P "$(dirname "$0")/.." && pwd)/FROM" ]; then memory_dir=$HOME/.codopus/memory
+else memory_dir=$HOME/.claude/codopus; [ -d "$memory_dir" ] || [ ! -d "$HOME/.claude/claudopus" ] || memory_dir=$HOME/.claude/claudopus; fi
 # Nothing of the caller's environment decides what runs here or in what it starts (git, perl, gh, the build and checks): -p above
 # reads no BASH_ENV and takes no function from it, and a run with anything beyond the few it needs starts itself again with only
 # those, so no PERL5OPT, XDG_CONFIG_HOME, GIT_ or BASH_FUNC_ setting reaches git, perl or a child shell

@@ -14,6 +14,15 @@ within() { local n=0; while ! eval "$1"; do sleep 0.2; n=$((n + 1)); [ "$n" -ge 
 export TURN_LOCKS=$tmp/locks TURN_BUSY=101 TURN_SLOTS=1
 unset CODOPUS_TURN CODOPUS_TEST_PROCS MAKEFLAGS CODOPUS_SECRET_NAMES CODOPUS_CLOUD_CONFIG CODOPUS_CLOUD_SSH CODOPUS_CLOUD_RSYNC
 
+# Its queue is in the memory folder of whoever ships it: the copy the app ships (its FROM beside the runners) in Codopus's own,
+# the plugin's in the plugin's, never one in the other's
+mkdir -p "$tmp/app/bin" "$tmp/home" && cp "$turn" "$tmp/app/bin/turn" && echo version=0 >"$tmp/app/FROM"
+(unset TURN_LOCKS; HOME=$tmp/home "$tmp/app/bin/turn" true && HOME=$tmp/home "$turn" true) >/dev/null 2>&1
+[ -d "$tmp/home/.codopus/memory/locks/turn" ] && [ -d "$tmp/home/.claude/codopus/locks/turn" ] && [ ! -e "$tmp/home/.claude/codopus/locks/turn/held" ] &&
+  [ "$(ls -A "$tmp/home/.codopus/memory/locks/turn/queue" 2>/dev/null)" = "" ] &&
+  ok "the app's copy queues in Codopus's memory folder, the plugin's in its own" ||
+  no "the app's copy and the plugin's queue apart: $(cd "$tmp/home" && find . -maxdepth 4 | tr '\n' ' ')"
+
 # A command runs as written, with few workers and its exit code
 out=$("$turn" 'echo "procs=$CODOPUS_TEST_PROCS make=$MAKEFLAGS"; echo "it'"'"'s; quoted"; exit 3'); rc=$?
 [ $rc = 3 ] && ok "its exit is the command's" || no "its exit is the command's (got $rc)"

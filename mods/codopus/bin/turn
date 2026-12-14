@@ -64,8 +64,10 @@ if [ -n "${CODOPUS_SECRET_NAMES:-}" ] && [ -z "${CODOPUS_TURN_CLEAN:-}" ]; then
 fi
 unset CODOPUS_TURN_CLEAN
 
-# The memory folder: ~/.claude/codopus, or ~/.claude/claudopus on a computer Codopus has not moved it on yet
-memory_dir=$HOME/.claude/codopus; [ -d "$memory_dir" ] || [ ! -d "$HOME/.claude/claudopus" ] || memory_dir=$HOME/.claude/claudopus
+# The memory folder: Codopus's own, ~/.codopus/memory, for the runners the app ships (its FROM beside their folder); the
+# plugin's for its own: ~/.claude/codopus, or ~/.claude/claudopus on a computer Codopus has not moved it on yet
+if [ -f "$(cd -P "$(dirname "$0")/.." && pwd)/FROM" ]; then memory_dir=$HOME/.codopus/memory
+else memory_dir=$HOME/.claude/codopus; [ -d "$memory_dir" ] || [ ! -d "$HOME/.claude/claudopus" ] || memory_dir=$HOME/.claude/claudopus; fi
 lane=''
 while [ $# -gt 0 ]; do
   case $1 in
