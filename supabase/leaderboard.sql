@@ -203,6 +203,26 @@ exception when unique_violation then
   raise exception 'taken' using errcode = '23505';
 end $$;
 
+-- A desktop saves its random secret before asking for a name. Even if the name is edited after a
+-- lost reply, the same secret can only confirm the original join. Older clients still use lb_join.
+create or replace function public.lb_join_once(p_name text, p_token text, p_stats jsonb) returns text
+language plpgsql security definer set search_path = '' as $$
+declare h text; joined text;
+begin
+  if p_name is null or p_name !~ '^[A-Za-z0-9_-]{3,20}$' then raise exception 'bad name' using errcode = '22023'; end if;
+  if p_token is null or p_token !~ '^[0-9a-f]{64}$' then raise exception 'bad token' using errcode = '22023'; end if;
+  h := encode(extensions.digest(p_token, 'sha256'), 'hex');
+  if exists (select from leaderboard.parts where token_hash = h) then raise exception 'bad token' using errcode = '22023'; end if;
+  insert into leaderboard.people(name, key, token_hash, is_public, stats)
+    values (p_name, lower(p_name), h, false, leaderboard.clean(coalesce(p_stats, '{}'::jsonb)) - 'timeline')
+    on conflict do nothing;
+  select name into joined from leaderboard.people where token_hash = h;
+  if not found then raise exception 'taken' using errcode = '23505'; end if;
+  return joined;
+end $$;
+revoke all on function public.lb_join_once(text, text, jsonb) from public;
+grant execute on function public.lb_join_once(text, text, jsonb) to anon, authenticated;
+
 -- New figures, whether the stats are public, and whether the timeline is (a Codopus before 0.2.261 sends no p_timeline: its
 -- timeline goes with its stats); a private timeline is never kept. False when the secret is no one's (they left, or it was never theirs)
 drop function if exists public.lb_push(text, boolean, jsonb);
