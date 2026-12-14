@@ -1,2 +1,3 @@
 - A release asks once, says in plain words what it puts out and where, and keeps your press until it is out, even when a check fails or main moved first
 - A release no longer stops for want of a line saying what it changes: it uses its own title
+- A release always goes to main, even when this computer remembers an old branch as the default

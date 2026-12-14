@@ -1,5 +1,7 @@
 # How Codopus's release (mods/codopus/bin/release) puts work on main here: the only way to main
 NAME=Codopus
+# The branch a release merges into, never this Mac's own record of the remote's default
+MAIN=main
 VERSION_FILE=mods/codopus/.claude-plugin/plugin.json
 DERIVED="mods/codopus/hooks/register.tsx mods/codopus/hooks/tests/*.test.tsx mods/codopus/hooks/tests/*.tests.tsx mods/codopus/hooks/tests/pieces/* src/codopus/globals.d.ts src/codopus/tests/globals.d.ts site/version.json site/latest.json mods/claudopus/.claude-plugin/plugin.json mods/claudopus/hooks/hooks.json mods/claudopus/bin/* site/changelog.html site/octo3d.js"
 BUILD="node src/codopus/build.mjs"

@@ -100,10 +100,12 @@ settings_of() {
 SETTINGS="MAIN REMOTE NAME VERSION_FILE DERIVED BUILD CHECK AFTER GITHUB_RELEASE GITHUB_CHECKS CHECKS_WORKFLOW"
 settings_of "$common/release.local" "$SETTINGS"
 url=$(git -C "$top" remote get-url "$REMOTE" 2>/dev/null) || die "no remote $REMOTE"
-# With no MAIN set, main is the remote's own default branch (main, master or another), else main
+# MAIN is .release's, else the remote's own default branch as GitHub says it, else this Mac's record of
+# it (which a set-head can leave pointing at an old branch), else main
+[ -n "$MAIN" ] || MAIN=$(git -C "$top" show "HEAD:.release" 2>/dev/null | sed -n 's/^MAIN=["'"'"']\{0,1\}\([A-Za-z0-9._/-]*\).*/\1/p' | head -1)
 if [ -z "$MAIN" ]; then
-  MAIN=$(git -C "$top" symbolic-ref --short "refs/remotes/$REMOTE/HEAD" 2>/dev/null | sed "s#^$REMOTE/##")
-  [ -n "$MAIN" ] || MAIN=$(git -C "$top" ls-remote --symref "$REMOTE" HEAD 2>/dev/null | sed -n 's#^ref: refs/heads/\([^[:space:]]*\).*#\1#p')
+  MAIN=$(git -C "$top" ls-remote --symref "$REMOTE" HEAD 2>/dev/null | sed -n 's#^ref: refs/heads/\([^[:space:]]*\).*#\1#p')
+  [ -n "$MAIN" ] || MAIN=$(git -C "$top" symbolic-ref --short "refs/remotes/$REMOTE/HEAD" 2>/dev/null | sed "s#^$REMOTE/##")
   [ -n "$MAIN" ] || MAIN=main
 fi
 locks=${RELEASE_LOCKS:-$lock_home/locks}

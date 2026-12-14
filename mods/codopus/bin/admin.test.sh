@@ -291,8 +291,13 @@ expect "a release with an admin command's seal: refused" 6 "$RELEASE_REFUSED" --
 rm -f "$memory"/admin-grants/*
 n=$((n + 1))
 [ "$(git -C "$r/origin.git" rev-parse main)" = "$(git -C "$r/work" rev-parse main)" ] && echo "ok $n - main was not moved with no grant" || { echo "NOT OK $n - main moved with no grant"; failed=1; }
+# This Mac's record of the remote's default branch may point at an old branch (set-head): main is what GitHub says it is
+git -C "$r/origin.git" symbolic-ref HEAD refs/heads/main
+(cd "$r/work" && git push -q origin main:old-plan && git remote set-head origin old-plan)
 release_grant rel3 release-grant fix-it
 expect 'a release granted for this worktree and branch: released' 0 'released' -- release
+n=$((n + 1))
+[ "$(git -C "$r/origin.git" show old-plan:file)" = one ] && echo "ok $n - a release goes to the remote's own main, not an old branch this Mac records as its default" || { echo "NOT OK $n - a release went to the old branch this Mac records as the default"; failed=1; }
 n=$((n + 1))
 [ "$(git -C "$r/origin.git" show main:file)" = two ] && echo "ok $n - main has the branch" || { echo "NOT OK $n - main does not have the branch"; failed=1; }
 n=$((n + 1))
