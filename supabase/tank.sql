@@ -250,6 +250,8 @@ insert into tank.settings(one) values (true) on conflict do nothing;
 alter table tank.players add column if not exists level_up_at timestamptz, add column if not exists shown boolean not null default false,
   add column if not exists hidden boolean not null default false, add column if not exists hidden_reason text,
   add column if not exists hidden_at timestamptz, add column if not exists looked_at timestamptz;
+-- A tank is public from its hatch (tank_hatch sets it); one already there keeps what its owner chose
+alter table tank.players alter column shown set default true;
 
 -- A decoration stands in the tank from placed_at, or is put away (null). The first time this runs, the phase 1 starters stand
 -- where they were; every player owns the bowl and the tank they live in
@@ -826,7 +828,7 @@ begin
   select leaderboard.num(leaderboard.whole(p, 'all')->'work') into ms from leaderboard.people p where p.name = who;
   ms := coalesce(ms, 0);
   pay := least(10000, floor(ms / 60000))::int;
-  insert into tank.players(name, hatched_at, tz, xp, head_start_level, tank) values (who, tank.clock(), p_tz, 0, 1, 'bowl') on conflict (name) do nothing;
+  insert into tank.players(name, hatched_at, tz, xp, head_start_level, tank, shown) values (who, tank.clock(), p_tz, 0, 1, 'bowl', true) on conflict (name) do nothing;
   get diagnostics n = row_count;
   if n = 0 then
     perform tank.wake(who);

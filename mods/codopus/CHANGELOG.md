@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.522 · 14 December 2026
+- New fish tanks start public on the leaderboard; a tank already there keeps the choice its owner made.
+
 ## 0.2.521 · 14 December 2026
 - If the reply to Join gets lost, trying again from the same computer can recover your tank without claiming a second name.
 
