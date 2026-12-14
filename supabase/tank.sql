@@ -70,6 +70,16 @@ on conflict (id) do update set kind = excluded.kind, price = excluded.price, lev
 insert into tank.items(id, kind, price, level, ord) values ('flakes_tub', 'fishfood', 2, 1, 95), ('pellets', 'fishfood', 25, 1, 96),
   ('shrimp_cube', 'fishfood', 150, 1, 97), ('deluxe_tin', 'fishfood', 1000, 1, 98)
 on conflict (id) do update set kind = excluded.kind, price = excluded.price, level = excluded.level, earned = false, ord = excluded.ord;
+-- The smallest tank a decoration or a breeding cove fits in, from its art at its true size (null: any tank, the bowl too). The
+-- 192-unit pieces stand over 250 units tall or 280 wide, more than the small tank's water (608 x 290) has room for; the 288-unit
+-- ones are 430 to 500 wide, over half the medium tank's sand. Each cove is about 300 wide and 180 tall
+alter table tank.items add column if not exists min_tank text references tank.items(id);
+update tank.items i set min_tank = v.t from (values
+  ('rock_arch', 'medium'), ('cable_kelp', 'medium'), ('floppy_disk_reef', 'medium'), ('keycap_stepping_stones', 'medium'), ('git_branch_coral', 'medium'),
+  ('sunken_satellite', 'medium'), ('crystal_geode', 'medium'), ('server_castle', 'medium'), ('volcano_vent', 'medium'), ('golden_codopus_statue', 'medium'),
+  ('cove_small', 'medium'), ('cove_big', 'medium'),
+  ('terminal_cave', 'large'), ('shipwreck', 'large'), ('bioluminescent_cave', 'large'), ('data_centre_ruins', 'large'), ('golden_data_temple', 'large')
+) as v(id, t) where i.id = v.id and i.min_tank is distinct from v.t;
 
 -- A hatched pet, one per person: its time zone (the day its limits count by, set at hatching), its XP, the level it hatched at
 -- (always 1 now: past work pays pearls instead, tank_hatch; kept for apps that read it), its tank and what it wears in each slot
@@ -260,6 +270,15 @@ do $$ begin
 end $$;
 insert into tank.owned(name, item, got_at) select p.name, t.id, p.hatched_at from tank.players p cross join (values ('bowl'), ('small')) as t(id)
 on conflict do nothing;
+-- Where he moved a placed decoration to (null: it stands where the app lays it out by itself): x is a share of the sand's width
+-- from the left, depth from the back (0) to the front (1), so it maps to any tank. away_by_tank: put away by a move into a tank
+-- that has no room for it (or it does not fit), so it comes back in one that has
+alter table tank.owned add column if not exists at_x numeric(5, 4) check (at_x between 0 and 1),
+  add column if not exists at_depth numeric(5, 4) check (at_depth between 0 and 1),
+  add column if not exists away_by_tank boolean not null default false;
+-- When his breeding cove was put away by a move into a tank it does not fit: breeding waits (no eggs, no pairing, no opening) until
+-- he moves into one it fits, and each pair's egg time moves on by the time it waited
+alter table tank.players add column if not exists cove_paused_at timestamptz;
 
 -- Each fish a player bought or hatched: when (and his day then), fed_at and the seconds it grew by its meals so far, when it was
 -- grown, and once sold to the trader, when, on which of his days and for how much (sold fish stay, for the day's limits)
@@ -457,8 +476,8 @@ create or replace function tank.on_sale(p_season text, p_tz text, p_hatched time
     when 'hatch_day' then tank.hatch_day(p_hatched, p_tz) else true end
 $$;
 create or replace function tank.decor_list(p_tz text, p_hatched timestamptz) returns jsonb language sql stable set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'price', coalesce(price, 0), 'season', season, 'on_sale_now', tank.on_sale(season, p_tz, p_hatched))
-    order by ord), '[]'::jsonb) from tank.items where kind = 'decor'
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'price', coalesce(price, 0), 'season', season, 'on_sale_now', tank.on_sale(season, p_tz, p_hatched),
+    'min_tank', min_tank) order by ord), '[]'::jsonb) from tank.items where kind = 'decor'
 $$;
 -- His unsold fish (the cove's too), the fish his tank holds, the decorations standing in it (in the order they were placed) and
 -- the slots it has for them, and his cove's size: 'big' once he owns the big one, 'small', or null
@@ -470,6 +489,18 @@ create or replace function tank.cap(p_tank text) returns int language sql stable
 $$;
 create or replace function tank.slots(p_tank text) returns int language sql stable set search_path = '' as $$
   select slots from tank.items where id = p_tank and kind = 'tank'
+$$;
+-- Whether a decoration or a cove fits in a tank: the tank is its smallest one or bigger (tanks go up by their order)
+create or replace function tank.fits(p_item text, p_tank text) returns boolean language sql stable set search_path = '' as $$
+  select coalesce((select m.ord <= t.ord from tank.items i join tank.items m on m.id = i.min_tank, tank.items t where i.id = p_item and t.id = p_tank), true)
+$$;
+create or replace function tank.too_big(p_item text) returns text language sql stable set search_path = '' as $$
+  select format('%s needs a %s tank or bigger', i.id, i.min_tank) from tank.items i where i.id = p_item
+$$;
+-- Where he moved each placed decoration: {id: {x, depth}}
+create or replace function tank.decor_at(who text) returns jsonb language sql stable set search_path = '' as $$
+  select coalesce(jsonb_object_agg(item, jsonb_build_object('x', at_x, 'depth', at_depth)), '{}'::jsonb) from tank.owned
+  where name = who and placed_at is not null and at_x is not null and at_depth is not null
 $$;
 create or replace function tank.placed(who text) returns jsonb language sql stable set search_path = '' as $$
   select coalesce(jsonb_agg(o.item order by o.placed_at, i.ord), '[]'::jsonb) from tank.owned o join tank.items i on i.id = o.item
@@ -531,9 +562,9 @@ end $$;
 -- portion each time while pearls last; and each pair whose hidden egg time the clock passed lays its egg, at that time. The fish
 -- the feeder fed go to state_of's auto_fed (for this answer only)
 create or replace function tank.wake(who text) returns void language plpgsql set search_path = '' as $$
-declare t_now timestamptz := tank.clock(); fed jsonb := '[]'; has bigint; r record; n int; pr tank.pairs; c record; d date;
+declare t_now timestamptz := tank.clock(); fed jsonb := '[]'; has bigint; r record; n int; pr tank.pairs; c record; d date; paused timestamptz;
 begin
-  select tank.today(tz) into d from tank.players where name = who for update;
+  select tank.today(tz), cove_paused_at into d, paused from tank.players where name = who for update;
   if not found then return; end if;
   perform tank.ripen(who);
   if exists (select 1 from tank.owned where name = who and item = 'auto_feeder' and placed_at is not null) then
@@ -551,7 +582,8 @@ begin
     end loop;
     perform tank.ripen(who);
   end if;
-  for pr in select * from tank.pairs where name = who and ended_at is null and next_egg_at <= t_now order by next_egg_at, id for update loop
+  -- (none while his cove is put away in a tank it does not fit)
+  for pr in select * from tank.pairs where name = who and ended_at is null and next_egg_at <= t_now and paused is null order by next_egg_at, id for update loop
     select * into c from tank.child((select species from tank.fish where id = pr.a), (select species from tank.fish where id = pr.b));
     insert into tank.eggs(name, pair_id, species, golden, laid_at, ready_at) values (who, pr.id, c.kid, c.golden, pr.next_egg_at, pr.next_egg_at + interval '12 hours');
     update tank.pairs set laid_at = pr.next_egg_at, next_egg_at = null where id = pr.id;
@@ -592,7 +624,8 @@ create or replace function tank.catalogue() returns jsonb language sql stable se
     'tanks', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'price', coalesce(price, 0), 'cap', cap, 'slots', slots) order by ord), '[]'::jsonb)
       from tank.items where kind = 'tank'),
     'decor', tank.decor_list('UTC', null),
-    'coves', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'price', price, 'pairs', pairs) order by ord), '[]'::jsonb) from tank.items where kind = 'cove'))
+    'coves', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'price', price, 'pairs', pairs, 'min_tank', min_tank) order by ord), '[]'::jsonb)
+      from tank.items where kind = 'cove'))
 $$;
 
 -- Everything the app shows of a person's tank
@@ -629,7 +662,8 @@ begin
     'fish_today', (select coalesce(jsonb_agg(species order by first), '[]'::jsonb) from (select species, min(id) as first from tank.fish
       where name = who and not bred and day = d group by species) x),
     'trader', tank.trader(who, d),
-    'cove', case when cove is not null then jsonb_build_object('size', cove,
+    'decor_at', tank.decor_at(who),
+    'cove', case when cove is not null then jsonb_build_object('size', cove, 'fits', p.cove_paused_at is null,
       'pairs', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'a', a, 'b', b,
           'resting', next_egg_at is null or coalesce(tank.clock() < laid_at + interval '24 hours', false)) order by id), '[]'::jsonb)
         from tank.pairs where name = who and ended_at is null),
@@ -822,10 +856,13 @@ end $$;
 
 -- Buy a piece of the wardrobe, a tank, a decoration or a breeding cove, once; an earned piece is claimed free once its level is
 -- reached (the medal once the fish book holds every fish). A bigger tank is moved into; a decoration stands in the tank if it has
--- room, else is put away; a seasonal one is sold only in its season. Again: bought false, already true
+-- room, else is put away; a seasonal one is sold only in its season. A decoration or a cove too big for the tank he is in is
+-- refused (tank.fits). Moving into a bigger tank brings back what an earlier move put away (tank.move_into). Again: bought false,
+-- already true
 create or replace function public.tank_buy(p_token text, p_item text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare i tank.items; p tank.players; l int; has bigint; t_now timestamptz := tank.clock(); cost int; moved boolean := false; placed boolean := false;
+  went jsonb := '{}';
 begin
   select * into i from tank.items where id = tank.item_id(p_item) and kind in ('hat', 'glasses', 'neck', 'held', 'effect', 'tank', 'decor', 'cove');
   if not found then raise exception 'unknown item' using errcode = '22023'; end if;
@@ -847,6 +884,9 @@ begin
     raise exception '% is sold only %', i.id, case i.season when 'autumn' then 'in autumn (September to November)' when 'winter' then 'in winter (December to February)'
       else 'on his hatch day' end using errcode = '42501';
   end if;
+  if i.kind in ('decor', 'cove') and not tank.fits(i.id, p.tank) then
+    raise exception '%', tank.too_big(i.id) using errcode = '42501';
+  end if;
   cost := case when i.earned then 0 else coalesce(i.price, 0) end;
   if cost > 0 then
     has := tank.pearls(p.name);
@@ -856,10 +896,10 @@ begin
   placed := i.kind = 'decor' and jsonb_array_length(tank.placed(p.name)) < tank.slots(p.tank);
   insert into tank.owned(name, item, got_at, placed_at) values (p.name, i.id, t_now, case when placed then t_now end);
   if i.kind = 'tank' and i.cap > tank.cap(p.tank) then
-    update tank.players set tank = i.id where name = p.name;
+    went := tank.move_into(p.name, i.id);
     moved := true;
   end if;
-  return tank.state_of(p.name) || jsonb_build_object('item', i.id, 'bought', true, 'already', false, 'spent', cost, 'moved', moved, 'placed', placed);
+  return tank.state_of(p.name) || went || jsonb_build_object('item', i.id, 'bought', true, 'already', false, 'spent', cost, 'moved', moved, 'placed', placed);
 end $$;
 
 -- Wear an owned piece in its slot (hat, glasses, neck, held, effect), or with no piece take the slot off
@@ -1002,10 +1042,44 @@ end $$;
 
 -- ---- What the app calls: tanks and decorations ----
 
--- Move into an owned tank: refused when his fish (the cove's too) do not fit; moving down puts away the decorations it has no room for
+-- Into a tank (bought or owned): the decorations that do not fit in it, then those past its slots, are put away (put_away), and
+-- those an earlier move put away come back while it has room and they fit (brought_back), in the shop's order. A cove that does
+-- not fit is put away too, and breeding waits; in a tank it fits, it goes on, each pair's egg time moved on by the wait
+create or replace function tank.move_into(who text, p_tank text) returns jsonb language plpgsql set search_path = '' as $$
+declare t_now timestamptz := tank.clock(); room int; away jsonb; back jsonb := '[]'; cove text := tank.cove_of(who); paused timestamptz;
+begin
+  update tank.players set tank = p_tank where name = who returning cove_paused_at into paused;
+  with misfit as (
+    select o.item from tank.owned o join tank.items i on i.id = o.item
+    where o.name = who and i.kind = 'decor' and o.placed_at is not null and not tank.fits(o.item, p_tank)),
+  extra as (
+    select o.item from tank.owned o join tank.items i on i.id = o.item
+    where o.name = who and i.kind = 'decor' and o.placed_at is not null and tank.fits(o.item, p_tank)
+    order by o.placed_at, i.ord offset tank.slots(p_tank)),
+  done as (update tank.owned o set placed_at = null, away_by_tank = true where o.name = who and o.item in (select item from misfit union all select item from extra)
+    returning o.item)
+  select coalesce(jsonb_agg(item order by item), '[]'::jsonb) into away from done;
+  room := tank.slots(p_tank) - jsonb_array_length(tank.placed(who));
+  if room > 0 then
+    with comes as (
+      select o.item from tank.owned o join tank.items i on i.id = o.item
+      where o.name = who and i.kind = 'decor' and o.placed_at is null and o.away_by_tank and tank.fits(o.item, p_tank) order by i.ord limit room),
+    done as (update tank.owned o set placed_at = t_now, away_by_tank = false from comes where o.name = who and o.item = comes.item returning o.item)
+    select coalesce(jsonb_agg(item order by item), '[]'::jsonb) into back from done;
+  end if;
+  if cove is not null and not tank.fits('cove_' || cove, p_tank) then
+    if paused is null then update tank.players set cove_paused_at = t_now where name = who; end if;
+  elsif paused is not null then
+    update tank.pairs set next_egg_at = next_egg_at + (t_now - paused) where name = who and ended_at is null and next_egg_at is not null;
+    update tank.players set cove_paused_at = null where name = who;
+  end if;
+  return jsonb_build_object('put_away', away, 'brought_back', back);
+end $$;
+
+-- Move into an owned tank: refused when his fish (the cove's too) do not fit (tank.move_into says what else moves)
 create or replace function public.tank_use(p_token text, p_tank text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare i tank.items; p tank.players; n int; away jsonb;
+declare i tank.items; p tank.players; n int; went jsonb;
 begin
   select * into i from tank.items where id = tank.item_id(p_tank) and kind = 'tank';
   if not found then raise exception 'unknown tank' using errcode = '22023'; end if;
@@ -1013,16 +1087,12 @@ begin
   if not exists (select 1 from tank.owned where name = p.name and item = i.id) then raise exception 'not owned: %', i.id using errcode = '42501'; end if;
   n := tank.fish_count(p.name);
   if n > i.cap then raise exception 'your % fish do not fit: the % holds %', n, i.id, i.cap using errcode = '42501'; end if;
-  update tank.players set tank = i.id where name = p.name;
-  with extra as (
-    select o.item from tank.owned o join tank.items it on it.id = o.item where o.name = p.name and it.kind = 'decor' and o.placed_at is not null
-    order by o.placed_at, it.ord offset i.slots),
-  done as (update tank.owned o set placed_at = null from extra where o.name = p.name and o.item = extra.item returning o.item)
-  select coalesce(jsonb_agg(item), '[]'::jsonb) into away from done;
-  return tank.state_of(p.name) || jsonb_build_object('tank', i.id, 'put_away', away);
+  went := tank.move_into(p.name, i.id);
+  return tank.state_of(p.name) || went || jsonb_build_object('tank', i.id);
 end $$;
 
--- Place an owned decoration in the tank (refused when its slots are full) or put it away
+-- Place an owned decoration in the tank (refused when its slots are full or it is too big for this tank) or put it away; either
+-- way it stays as he left it when he moves into another tank
 create or replace function public.tank_place(p_token text, p_item text, p_on boolean) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare i tank.items; p tank.players; o tank.owned;
@@ -1034,14 +1104,34 @@ begin
   select * into o from tank.owned where name = p.name and item = i.id;
   if not found then raise exception 'not owned: %', i.id using errcode = '42501'; end if;
   if p_on and o.placed_at is null then
+    if not tank.fits(i.id, p.tank) then raise exception '%', tank.too_big(i.id) using errcode = '42501'; end if;
     if jsonb_array_length(tank.placed(p.name)) >= tank.slots(p.tank) then
       raise exception 'the % has room for % decorations: put one away first', p.tank, tank.slots(p.tank) using errcode = '42501';
     end if;
-    update tank.owned set placed_at = tank.clock() where name = p.name and item = i.id;
+    update tank.owned set placed_at = tank.clock(), away_by_tank = false where name = p.name and item = i.id;
   elsif not p_on then
-    update tank.owned set placed_at = null where name = p.name and item = i.id;
+    update tank.owned set placed_at = null, away_by_tank = false where name = p.name and item = i.id;
   end if;
   return tank.state_of(p.name) || jsonb_build_object('item', i.id, 'placed', p_on);
+end $$;
+
+-- Move a placed decoration to another spot on the sand: x a share of the sand's width from the left, depth from the back (0) to
+-- the front (1), each 0 to 1, kept to 4 places. The app keeps it clear of the cove and the other pieces as it draws it
+create or replace function public.tank_move(p_token text, p_item text, p_x numeric, p_depth numeric) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare i tank.items; p tank.players; o tank.owned; x numeric := round(p_x, 4); depth numeric := round(p_depth, 4);
+begin
+  select * into i from tank.items where id = tank.item_id(p_item) and kind = 'decor';
+  if not found then raise exception 'unknown decoration' using errcode = '22023'; end if;
+  if x is null or depth is null or not (x between 0 and 1) or not (depth between 0 and 1) then
+    raise exception 'bad place: x and depth each go from 0 to 1' using errcode = '22023';
+  end if;
+  p := tank.player(p_token);
+  select * into o from tank.owned where name = p.name and item = i.id;
+  if not found then raise exception 'not owned: %', i.id using errcode = '42501'; end if;
+  if o.placed_at is null then raise exception '% is put away: place it first', i.id using errcode = '42501'; end if;
+  update tank.owned set at_x = x, at_depth = depth where name = p.name and item = i.id;
+  return tank.state_of(p.name) || jsonb_build_object('item', i.id, 'x', x, 'depth', depth);
 end $$;
 
 -- ---- What the app calls: the breeding cove ----
@@ -1055,6 +1145,9 @@ begin
   p := tank.player(p_token);
   cove := tank.cove_of(p.name);
   if cove is null then raise exception 'no breeding cove: buy one first' using errcode = '42501'; end if;
+  if p.cove_paused_at is not null then
+    raise exception 'the breeding cove is put away: it needs a % tank or bigger', (select min_tank from tank.items where id = 'cove_' || cove) using errcode = '42501';
+  end if;
   for f in select * from tank.fish where id in (p_a, p_b) and name = p.name and sold_at is null loop
     if f.grown_at is null then raise exception 'fish % is not grown: only grown fish pair', f.id using errcode = '42501'; end if;
     if exists (select 1 from tank.pairs where ended_at is null and f.id in (a, b)) then raise exception 'fish % is already paired', f.id using errcode = '42501'; end if;
@@ -1089,6 +1182,10 @@ begin
   select * into e from tank.eggs where id = p_egg and name = p.name and opened_at is null for update;
   if not found then raise exception 'no such egg' using errcode = '22023'; end if;
   if t_now < e.ready_at then raise exception 'the egg is not ready: it opens at %', e.ready_at using errcode = '42501'; end if;
+  if p.cove_paused_at is not null then
+    raise exception 'the breeding cove is put away: it needs a % tank or bigger, and the egg waits', (select min_tank from tank.items where id = 'cove_' || tank.cove_of(p.name))
+      using errcode = '42501';
+  end if;
   if tank.fish_count(p.name) >= tank.cap(p.tank) then
     raise exception 'the tank is full: the % holds % fish, and the egg waits', p.tank, tank.cap(p.tank) using errcode = '42501';
   end if;
@@ -1122,9 +1219,9 @@ declare l int := tank.level_of(p.xp); cove text := tank.cove_of(p.name); h int :
 begin
   return jsonb_build_object('name', p.name, 'level', l, 'stage', tank.stage(l), 'tank', p.tank, 'night', h >= 20 or h < 7,
     'wearing', jsonb_build_object('hat', p.hat, 'glasses', p.glasses, 'neck', p.neck, 'held', p.held, 'effect', p.effect),
-    'decorations', tank.placed(p.name),
+    'decorations', tank.placed(p.name), 'decor_at', tank.decor_at(p.name),
     'fish', (select coalesce(jsonb_agg(tank.fish_view(f, false) order by f.id), '[]'::jsonb) from tank.fish f where f.name = p.name and f.sold_at is null),
-    'cove', case when cove is not null then jsonb_build_object('size', cove,
+    'cove', case when cove is not null then jsonb_build_object('size', cove, 'fits', p.cove_paused_at is null,
       'pairs', (select count(*) from tank.pairs where name = p.name and ended_at is null),
       'eggs', (select coalesce(jsonb_agg(jsonb_build_object('rarity', s.rarity, 'golden', e.golden) order by e.id), '[]'::jsonb)
         from tank.eggs e join tank.species s on s.id = e.species where e.name = p.name and e.opened_at is null)) end,
@@ -1158,8 +1255,15 @@ revoke all on function tank.look(text) from public, anon, authenticated;
 revoke all on function public.tank_state(text), public.tank_hatch(text, text), public.tank_task_start(text, text, text), public.tank_tick(text, text, int, int, int), public.tank_done(text, text, text[]), public.tank_feed(text, text), public.tank_buy(text, text), public.tank_wear(text, text, text) from public;
 grant execute on function public.tank_state(text), public.tank_hatch(text, text), public.tank_task_start(text, text, text), public.tank_tick(text, text, int, int, int), public.tank_done(text, text, text[]), public.tank_feed(text, text), public.tank_buy(text, text), public.tank_wear(text, text, text) to anon, authenticated;
 revoke all on function public.tank_preview(text, text[], jsonb), public.tank_fish_buy(text, text), public.tank_fish_feed(text, bigint), public.tank_fish_sell(text, bigint),
-  public.tank_use(text, text), public.tank_place(text, text, boolean), public.tank_pair(text, bigint, bigint), public.tank_unpair(text, bigint),
-  public.tank_egg_open(text, bigint), public.tank_show(text, boolean), public.tank_public(text), public.tank_public_list() from public;
+  public.tank_use(text, text), public.tank_place(text, text, boolean), public.tank_move(text, text, numeric, numeric), public.tank_pair(text, bigint, bigint),
+  public.tank_unpair(text, bigint), public.tank_egg_open(text, bigint), public.tank_show(text, boolean), public.tank_public(text), public.tank_public_list() from public;
 grant execute on function public.tank_preview(text, text[], jsonb), public.tank_fish_buy(text, text), public.tank_fish_feed(text, bigint), public.tank_fish_sell(text, bigint),
-  public.tank_use(text, text), public.tank_place(text, text, boolean), public.tank_pair(text, bigint, bigint), public.tank_unpair(text, bigint),
-  public.tank_egg_open(text, bigint), public.tank_show(text, boolean), public.tank_public(text), public.tank_public_list() to anon, authenticated;
+  public.tank_use(text, text), public.tank_place(text, text, boolean), public.tank_move(text, text, numeric, numeric), public.tank_pair(text, bigint, bigint),
+  public.tank_unpair(text, bigint), public.tank_egg_open(text, bigint), public.tank_show(text, boolean), public.tank_public(text), public.tank_public_list() to anon, authenticated;
+
+-- Sizes came after some placed pieces and coves: what is too big for the tank its owner is in now is put away, to come back when he
+-- moves into one it fits, and a cove too big waits put away (each run finds nothing more to do)
+update tank.owned o set placed_at = null, away_by_tank = true from tank.players p
+  where p.name = o.name and o.placed_at is not null and not tank.fits(o.item, p.tank);
+update tank.players p set cove_paused_at = tank.clock()
+  where p.cove_paused_at is null and tank.cove_of(p.name) is not null and not tank.fits('cove_' || tank.cove_of(p.name), p.tank);
