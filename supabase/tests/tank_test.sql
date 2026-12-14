@@ -150,9 +150,9 @@ select t.eq('4 hours: the session counted 240 minutes', (select minutes from tan
 -- ---- 30 real minutes pay 40 ----
 select t.hatch('thirty', 0);
 select t.at('2026-12-01 09:00+00');
-select t.eq('30 minutes', t.task('thirty', 't30', '2026-12-01 09:00+00', 30) - 'catalogue' - 'server_now' - 'owned' - 'decorations' - 'wearing' - 'hatched_at' - 'level_xp' - 'next_xp' - 'eat_limit' - 'eat_left'
+select t.eq('30 minutes', t.task('thirty', 't30', '2026-12-01 09:00+00', 30) - 'catalogue' - 'server_now' - 'owned' - 'decorations' - 'wearing' - 'hatched_at' - 'level_xp' - 'next_xp' - 'to_next'
   - array['tanks_owned', 'tank_cap', 'decor_slots', 'decor_owned', 'fish', 'fish_today', 'trader', 'cove', 'auto_fed', 'book', 'season', 'hatch_day', 'level_up_at', 'public'],
-  '{"joined": true, "hatched": true, "tz": "UTC", "day": "2026-12-01", "pearls": 40, "xp": 0, "level": 1, "stage": "Hatchling", "head_start_level": 1, "head_start_pearls": 0, "ate_today": 0,
+  '{"joined": true, "hatched": true, "tz": "UTC", "day": "2026-12-01", "pearls": 40, "xp": 0, "level": 1, "stage": "Hatchling", "head_start_level": 1, "head_start_pearls": 0,
     "earned_today": 40, "tasks_today": 1, "day_cap": 1200, "tank": "small", "task": "t30", "paid": 40, "minutes": 30.0, "already": false, "tier": "full", "task_no": 1, "capped": false,
     "helper_minutes": 0.0, "helpers_paid": 0, "reason": null}'::jsonb);
 -- ---- 5. The same task marked done twice: the second pays nothing ----
@@ -242,33 +242,27 @@ select t.eq('Tokyo: 8 in full', t.many('tokyo', 'tk', 8, '2026-12-01 14:00+00', 
 select t.eq('Tokyo: 23:52 is the 9th', t.task('tokyo', 'late', '2026-12-01 14:50+00', 2) @> '{"paid": 6, "tier": "half", "task_no": 9, "day": "2026-12-01"}', true);
 select t.eq('Tokyo: 00:02 is the next day''s first', t.task('tokyo', 'next', '2026-12-01 15:00+00', 2) @> '{"paid": 12, "tier": "full", "task_no": 1, "day": "2026-12-02"}', true);
 
--- ---- Feeding: up to the day's limit and no further; level 5 is Little one ----
+-- ---- He grows by the pearls spent, on anything, with no limit a day; he is never fed ----
 select t.at('2026-12-02 12:00+00');
-select t.err('a locked food', $$select public.tank_feed(t.k('busy'), 'beetle')$$, 'beetle unlocks at level 10');
-select t.err('an unknown food', $$select public.tank_feed(t.k('busy'), 'pizza')$$, 'unknown food');
-select t.err('food on no pearls', $$select public.tank_feed(t.k('fresh'), 'bug_bites')$$, 'not enough pearls: bug_bites costs 30, you have 0');
-create table t.meals(n int, r jsonb);
-do $$ declare r jsonb; n int := 0; begin
-  loop
-    begin r := public.tank_feed(t.k('busy'), 'bug_bites'); exception when others then
-      if sqlerrm not like 'too full today%' then raise; end if; exit; end;
-    n := n + 1; insert into t.meals values (n, r);
-  end loop;
-end $$;
-select t.eq('each meal 30 xp', (select bool_and((r->>'xp_gained')::int = 30) from t.meals), true);
-select t.eq('meals until full', (select count(*) from t.meals), 33::bigint);
-select t.eq('ate today', (t.state('busy')->>'ate_today')::int, 990);
-select t.eq('the limit at his level', (t.state('busy')->>'eat_limit')::int, 1000);
-select t.eq('pearls after eating', (t.state('busy')->>'pearls')::int, 1240 - 990);
-select t.eq('level after eating', (t.state('busy')->>'level')::int, 10);
-select t.eq('the meal that reached level 5', (select min(n) from t.meals where (r->>'level')::int = 5), 5);
-select t.eq('it levelled up', (select r->>'levelled_up' from t.meals where n = 5), 'true');
-select t.eq('Little one at 5', (select r->>'stage' from t.meals where n = 5), 'Little one');
-select t.eq('Hatchling at 4', (select r->>'stage' from t.meals where n = 4), 'Hatchling');
-select t.err('past the limit', $$select public.tank_feed(t.k('busy'), 'bug_bites')$$, 'too full today: he can eat 10 more XP today, and bug_bites is 30');
-select t.eq('refused meals cost nothing', (t.state('busy')->>'pearls')::int, 250);
-select t.at('2026-12-03 00:00:01+00');
-select t.eq('a new day: hungry again', (public.tank_feed(t.k('busy'), 'bug_bites')->>'ate_today')::int, 30);
+select t.err('he is not fed', $$select public.tank_feed(t.k('busy'), 'bug_bites')$$, 'Codopus isn''t fed any more: he grows with every pearl you spend');
+select t.eq('no foods sold', t.state('busy')#>'{catalogue,foods}', '[]'::jsonb);
+select t.eq('no eating limits sent', t.state('busy') ?| array['ate_today', 'eat_limit', 'eat_left'], false);
+select t.eq('his foods are gone', (select count(*) from tank.items where kind = 'food'), 0::bigint);
+select t.has('earning adds no XP', t.state('busy'), '{"pearls": 1240, "xp": 0, "level": 1, "level_xp": 0, "next_xp": 20, "to_next": 20, "level_up_at": null}');
+select t.has('a fish, 40: level 2', public.tank_fish_buy(t.k('busy'), 'byte_minnow'), '{"pearls": 1200, "xp": 40, "level": 2, "next_xp": 90, "to_next": 50}');
+select t.eq('a level up stamps when', (t.state('busy')->>'level_up_at')::timestamptz, '2026-12-02 12:00+00'::timestamptz);
+select t.at('2026-12-02 12:05+00');
+select t.has('a decoration, 200: level 4', public.tank_buy(t.k('busy'), 'tall_seaweed'), '{"pearls": 1000, "xp": 240, "level": 4, "stage": "Hatchling"}');
+select t.at('2026-12-02 12:10+00');
+select t.has('a beanie, 1,000, past the old day''s limit: level 7, Little one', public.tank_buy(t.k('busy'), 'beanie'),
+  '{"pearls": 0, "xp": 1240, "level": 7, "stage": "Little one", "level_xp": 976, "next_xp": 1364, "to_next": 124}');
+select t.eq('his XP is all the pearls spent', (select -sum(amount) from tank.ledger where name = 'busy' and amount < 0), 1240::bigint);
+select t.at('2026-12-02 12:20+00');
+insert into tank.ledger(name, at, day, amount, what, ref) values ('busy', tank.clock(), '2026-12-02', 500, 'trade', 'fish:0'), ('busy', tank.clock(), '2026-12-02', 300, 'head_start', 'past work');
+select t.eq('the trader''s pay and past work add no XP', (t.state('busy')->>'xp')::int, 1240);
+insert into tank.ledger(name, at, day, amount, what, ref) values ('busy', tank.clock(), '2026-12-02', -10, 'fishfood', 'flakes_tub:0');
+select t.has('a spend within his level: XP', t.state('busy'), '{"xp": 1250, "level": 7, "to_next": 114}');
+select t.eq('and no level up', (t.state('busy')->>'level_up_at')::timestamptz, '2026-12-02 12:10+00'::timestamptz);
 
 -- ---- The wardrobe ----
 select t.hatch('rich', 0);
@@ -700,7 +694,7 @@ select t.at('2028-03-01 08:00+00');
 select t.err('seasons: winter_coral not in March', $$select public.tank_buy(t.k('late'), 'winter_coral')$$, 'winter_coral is sold only in winter (December to February)');
 
 -- ---- He levelled up: when ----
-select t.eq('level_up_at: the last meal that raised his level', (t.state('busy')->>'level_up_at')::timestamptz, '2026-12-02 12:00+00'::timestamptz);
+select t.eq('level_up_at: the last spend that raised his level', (t.state('busy')->>'level_up_at')::timestamptz, '2026-12-02 12:10+00'::timestamptz);
 
 -- ---- tank_preview: what Mark as done would pay now, always what tank_done then pays, changing nothing ----
 select t.at('2026-12-21 09:00+00');
@@ -828,10 +822,10 @@ select t.eq('shown', public.tank_show(t.k('dima'), true)->'public', '{"shown": t
 select t.eq('in the public list', public.tank_public_list(), '[{"name": "dima", "level": 1, "stage": "Hatchling", "tank": "small"}]'::jsonb);
 insert into tank.ledger(name, at, day, amount, what, ref) values ('dima', '2026-12-01 12:00+00', '2026-12-01', 1000, 'task', 'test');
 select public.tank_fish_buy(t.k('dima'), 'byte_minnow');
-select t.eq('a visitor sees the tank, nothing of pearls, tasks or the ledger', public.tank_public('dima'),
-  '{"name": "dima", "level": 1, "stage": "Hatchling", "tank": "small", "night": false, "wearing": {"hat": null, "glasses": null, "neck": null, "held": null, "effect": null},
+select t.eq('a visitor sees the tank, nothing of pearls, tasks or the ledger (the fish, 40 pearls spent, took him to level 2)', public.tank_public('dima'),
+  '{"name": "dima", "level": 2, "stage": "Hatchling", "tank": "small", "night": false, "wearing": {"hat": null, "glasses": null, "neck": null, "held": null, "effect": null},
     "decorations": ["starfish", "pebble_pile"], "fish": [{"species": "byte_minnow", "golden": false, "grown": false, "growth": 0, "hungry": false}], "cove": null,
-    "hatch_day": true, "level_up_at": null}'::jsonb);
+    "hatch_day": true, "level_up_at": "2026-12-20T12:00:00+00:00"}'::jsonb);
 create table t.night(h text, n boolean);
 do $$ declare h text; begin foreach h in array array['06:59', '07:00', '19:59', '20:00'] loop
   perform t.at(('2026-12-20 ' || h || '+00')::timestamptz);
@@ -887,7 +881,7 @@ select t.eq('more than 20 paid hours in a day hides it', (select hidden::text ||
 create table t.counts(h text);
 insert into t.counts select t.tables();
 select t.err('no token, no change: ' || x, format('select public.%s', x), 'not joined%') from unnest(array[
-  'tank_task_start(''nope'', ''x'')', 'tank_tick(''nope'', ''x'', 1, 1)', 'tank_done(''nope'', ''x'')', 'tank_feed(''nope'', ''bug_bites'')', 'tank_buy(''nope'', ''beanie'')',
+  'tank_task_start(''nope'', ''x'')', 'tank_tick(''nope'', ''x'', 1, 1)', 'tank_done(''nope'', ''x'')', 'tank_buy(''nope'', ''beanie'')',
   'tank_wear(''nope'', ''hat'', null)', 'tank_hatch(''nope'', ''UTC'')', 'tank_fish_buy(''nope'', ''byte_minnow'')', 'tank_fish_feed(''nope'', null)', 'tank_fish_sell(''nope'', 1)',
   'tank_use(''nope'', ''bowl'')', 'tank_place(''nope'', ''starfish'', true)', 'tank_pair(''nope'', 1, 2)', 'tank_unpair(''nope'', 1)', 'tank_egg_open(''nope'', 1)',
   'tank_show(''nope'', true)', 'tank_preview(''nope'', array[''x''])']) x;
