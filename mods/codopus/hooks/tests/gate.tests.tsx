@@ -1640,7 +1640,7 @@ test("the press on a task's go-ahead for a release lets that task's next release
   expect(await keyed(list, 'gate-s1-c1-deny')).toBeUndefined()
   expect((await list.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))).toContain('Replace the link claudopus.ai on your GitHub profile with codopus.ai?')
   const told = (await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? '')).join('\n')
-  for (const words of ['**Where:** your GitHub profile.', '**Why:** “Swap the profile link from claudopus.ai to codopus.ai”, in the task\'s own words. It is part of the task “Fix the hosts file”.', '**Can it be undone:** Yes:']) expect(told).toContain(words)
+  for (const words of ['**Where:** your GitHub profile.', '**Why:** Swap the profile link from claudopus.ai to codopus.ai. It is part of the task “Fix the hosts file”.', '**Can it be undone:** Yes:']) expect(told).toContain(words)
   await press('gate-s1-c0-deny')
   await swap
   const unread = (await $.tool.call({ tool: 'Bash', tool_use_id: 'u1', agentId: 'a1', command: 'curl -X DELETE https://api.vercel.com/v9/projects/abc', description: 'Run curl' } as never)) as { deny?: string }
@@ -2299,7 +2299,9 @@ test('a payment waits for one clear confirmation, whatever the task called it: t
   expect(aims[0]?.slice(1)).toEqual(['pay-1', 'aim', 'js', "[...document.querySelectorAll('button')].find(b => b.innerText.includes('Send payment')).click()"])
   expect(await texts()).toEqual(expect.arrayContaining([ASK, expect.stringMatching(/^Confirm/)]))
   const about = (await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? '')).join('\n')
-  for (const words of ['- From: FaceIQ Labs Checking ••5694', '- To: Clipify', '- Amount: $100.00', '- Method: ACH', "It can't be undone", 'not from what the task said', 'The picture is the task\'s screen as it is now, with “Send payment” marked in red.']) expect(about).toContain(words)
+  for (const words of ['- From: FaceIQ Labs Checking ••5694', '- To: Clipify', '- Amount: $100.00', '- Method: ACH', "It can't be undone", 'The picture is the task\'s screen as it is now, with “Send payment” marked in red.']) expect(about).toContain(words)
+  // (and no line on where its words came from: 9 Dec)
+  expect(about).not.toMatch(/Codopus read|not from what the task said/)
   // with a picture of the task's screen taken as it asks, the press outlined where the screen read it, shown on the card
   expect(shots[0]?.slice(1)).toEqual(['pay-1', 'shot', expect.stringMatching(/\/questions\/screen-s1-c0\.png$/), '--box', '612', '540', '140', '36'])
   expect(await until(async () => (await list.findAll({ type: 'Button' })).find(one => /^⤢ .*screen-s1-c0\.png/.test(String(one.props.label ?? ''))))).toBeDefined()
@@ -2382,7 +2384,7 @@ test('a purchase on the task\'s own screen is one card and one press (9 Dec: fal
   }
   const { call } = await buy('f2')
   expect(await texts()).toContain(`${BUY}?`)
-  expect(await labels()).toEqual(expect.arrayContaining([BUY, "Don't buy", 'View screen']))
+  expect(await labels()).toEqual(expect.arrayContaining([BUY, "Don't buy", 'Its own screen']))
   const about = (await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? '')).join('\n')
   for (const words of ["Pressing it charges $25.00 on fal.ai now, with your saved card: my own screen presses “Quick buy $25.00 credits”", 'Charging…, then Bought, or Not charged and why.', "It can't be undone"]) expect(about).toContain(words)
   await press(String((await list.findAll({ type: 'Button' })).find(one => String(one.key).startsWith('gate-f2-c0-once'))?.key))

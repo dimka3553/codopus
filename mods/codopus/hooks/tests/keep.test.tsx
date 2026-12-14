@@ -1129,9 +1129,9 @@ test("every task is written to the chat's ledger as it changes, with the chat's 
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', agentId: 'a1' } as never)
   await clock.advance(21_000)
   expect(await until(async () => kept().tasks?.find(one => one.id === 'a1' && one.state === 'delivered'))).toBeDefined()
-  // with what it made, as the panel listed it, so a load draws its card whole at once: left out, each card's files came one card at a
-  // time after a load as they were listed again, and the panel came together bit by bit (6 Dec)
-  const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  // with what it made, as its Details listed it (a card names no files since 9 Dec), so a load draws them whole at once: left out,
+  // each one's files came one at a time after a load as they were listed again, and the panel came together bit by bit (6 Dec)
+  const list = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface: 'desktop' } as never)
   const made = () => (kept().tasks?.find(one => one.id === 'a1')?.card as { made?: { made: { path: string }[] } } | undefined)?.made?.made.map(one => one.path)
   expect(await until(async () => made()?.length ? made() : undefined)).toEqual(['https://os.example.com/reports/9'])
   await list.unmount()

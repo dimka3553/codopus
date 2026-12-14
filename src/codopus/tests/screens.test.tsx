@@ -250,7 +250,8 @@ test('a question that asks the person for a value the task can get itself, a key
   await $.agent.spawn({ ...spawn, description: 'Connect Slash', prompt: 'Connect the Slash account to FaceIQ on Clipify' } as never)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   await $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "'/mods/codopus/bin/screen' connect-slash start", description: 'Serve its own screen', run_in_background: true } as never)
-  await until(async () => pane.find({ type: 'Text', text: 'Using its own screen' }))
+  // (its screen is a row of its own under it, named Its own screen, since 10 Dec)
+  expect(await until(async () => ((await pane.findAll({ type: 'Button' })).some(one => one.props.label === 'Its own screen') || undefined))).toBe(true)
   const ask = async (id: string, more: Record<string, unknown>) => String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: id, agentId: 'a1', ...more } as never)).result)
   const ABOUT = "Slash's API gave me the account (Business Platinum, routing 121145307, account ending 5694), but it only shows the last four digits. Stripe's manual form needs the whole number. It goes straight into the keychain."
   const slash = { text: "Paste FaceIQ's Slash account number (the account ending 5694) so I can type it into Stripe's manual bank form.", details: ABOUT, key: 'SLASH_ACCOUNT_NUMBER', from: 'https://app.slash.com: open the Business Platinum account (ending 5694), then Account details, and copy the account number.' }
@@ -352,7 +353,8 @@ test("a note that says an app shows on my own screen while no window of it shows
   await $.agent.spawn({ ...spawn, description: 'Make a song', prompt: 'Make a song in Logic Pro' } as never)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   await $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "'/mods/codopus/bin/screen' make-a-song start", description: 'Serve its own screen', run_in_background: true } as never)
-  await until(async () => pane.find({ type: 'Text', text: 'Using its own screen' }))
+  // (its screen is a row of its own under it, named Its own screen, since 10 Dec)
+  expect(await until(async () => ((await pane.findAll({ type: 'Button' })).some(one => one.props.label === 'Its own screen') || undefined))).toBe(true)
   const note = async (id: string, text: string) => String((await $.tool.call({ tool: 'mcp__codopus__note', tool_use_id: id, agentId: 'a1', text } as never)).result)
   files.set('screen:windows', JSON.stringify({ ok: true, apps: [{ app: 'Logic Pro', shows: false }], away: [{ app: 'Logic Pro', name: 'Untitled - Tracks' }], here: [] }))
   const said = 'The song is open in Logic Pro on my own screen; checking its tracks before saving.'
@@ -380,7 +382,8 @@ test("details a task does not type are a form above the chat: asked with `form`,
   const list = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   const bar = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
   await $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "'/mods/codopus/bin/screen' connect-bank start", description: 'Serve its own screen', run_in_background: true } as never)
-  await until(async () => list.find({ type: 'Text', text: 'Using its own screen' }))
+  // (its screen is a row of its own under it, named Its own screen, since 10 Dec)
+  expect(await until(async () => ((await list.findAll({ type: 'Button' })).some(one => one.props.label === 'Its own screen') || undefined))).toBe(true)
   const ask = async (id: string, more: Record<string, unknown>) => String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: id, agentId: 'a1', ...more } as never)).result)
   const texts = async (site: typeof list) => (await site.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
   const ABOUT = 'Stripe asks for the routing number and the account number of the new bank account.'

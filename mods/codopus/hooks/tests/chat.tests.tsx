@@ -1960,6 +1960,8 @@ test("a chat's own thread may only read, run a single command in the background,
   files.set(`${HOME}/mockups/c.png`, 'png')
   files.set('/repo/.claudopus-files/mockups/c.png', 'png')
   expect(((await $.tool.call({ tool: 'SendUserFile', tool_use_id: 'su1', files: ['/repo/.claudopus-files/mockups/c.png'], status: 'normal' } as never)) as { deny?: string }).deny).toBeUndefined()
+  // (the task takes its first question back, as one asked while its own is open waits under it, unsaid: 9 Dec)
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'kw3b', agentId: 'a3', text: '' } as never)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'kw4', agentId: 'a3', text: 'Which brows?', choices: ['A', 'B'], pictures: [`${HOME}/mockups/a.png`, `${HOME}/mockups/c.png`] } as never)
   expect((await turnOf(NOW)).said).toBe('“Paint the eyes” is waiting for you.')
   // A question the task took back is not drawn as answered: 6 Dec, the person: "i just didnt answer to one of them but it says answered"
