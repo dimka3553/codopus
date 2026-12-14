@@ -526,8 +526,11 @@ html,body{overflow-x:clip}
 .lb-who{font-weight:600;width:99%}
 .lb-who-in{display:flex;align-items:center;gap:var(--s3)}
 .lb-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.lb-who a{color:var(--ink);text-decoration:none}
-.lb-who a:hover{text-decoration:underline;text-underline-offset:3px}
+.lb-who a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--hair-strong);text-underline-offset:3px}
+.lb-who a:hover,.lb-table tr[data-href]:hover .lb-who a{text-decoration-color:currentColor}
+.lb-table tbody tr[data-href]{cursor:pointer}
+.lb-table tbody tr[data-href]:hover{background:var(--hair)}
+.lb-table tr.is-private .lb-name{color:var(--soft);font-weight:500}
 .lb-stage{flex:none;display:block;width:36px;height:36px;margin:-6px 0}
 .lb-who .lb-lv{margin-left:calc(var(--s1) * -1);padding:3px 6px;border-radius:6px;background:var(--ground);color:var(--soft);font-weight:550}
 .lb-none{color:var(--faint)}

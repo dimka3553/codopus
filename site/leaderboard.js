@@ -246,7 +246,7 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
       const tank = t
         ? `<a class="lb-tank" href="${esc(withTank(r.name))}" data-tank="${esc(r.name)}" aria-label="Visit ${esc(r.name)}'s tank${t.fish === null ? '' : ', ' + fishWord(t.fish)}" title="Visit tank">${thumb(t, ' is-row', 2.2, 1.6)}${t.fish === null ? '' : `<span class="lb-fishes">${FISH}${count(t.fish)}</span>`}</a>`
         : '<span class="lb-none">–</span>'
-      return `<tr><td class="lb-rank">${r.rank}</td><td class="lb-who"><span class="lb-who-in">${stage(t)}<span class="lb-name">${name}</span>${t ? `<span class="lb-lv" title="Codopus's level">Lv ${t.level}</span>` : ''}</span></td><td class="num${sort === 'work' ? ' is-on' : ''}">${cell(f.work)}</td><td class="num lb-c-clock${sort === 'clock' ? ' is-on' : ''}">${cell(f.clock)}</td><td class="num lb-c-eff${sort === 'efficiency' ? ' is-on' : ''}">${times(f)}</td><td class="num lb-tank-cell${sort === 'tank' ? ' is-on' : ''}">${tank}</td></tr>`
+      return `<tr${r.is_public ? ` data-href="${esc(personLink(r.name))}"` : ' class="is-private"'}><td class="lb-rank">${r.rank}</td><td class="lb-who"><span class="lb-who-in">${stage(t)}<span class="lb-name">${name}</span>${t ? `<span class="lb-lv" title="Codopus's level">Lv ${t.level}</span>` : ''}</span></td><td class="num${sort === 'work' ? ' is-on' : ''}">${cell(f.work)}</td><td class="num lb-c-clock${sort === 'clock' ? ' is-on' : ''}">${cell(f.clock)}</td><td class="num lb-c-eff${sort === 'efficiency' ? ' is-on' : ''}">${times(f)}</td><td class="num lb-tank-cell${sort === 'tank' ? ' is-on' : ''}">${tank}</td></tr>`
     }).join('')
     return `<div class="lb-scroll"><table class="lb-table${sort === 'efficiency' ? ' by-efficiency' : ''}"><thead><tr><th class="lb-rank-h">#</th><th>Name</th>${th('work', 'AI time', AI_TIP)}${th('clock', 'Real time', REAL_TIP, ' lb-c-clock')}${th('efficiency', 'Efficiency', EFF_TIP, ' lb-c-eff')}${th('tank', 'Tank', 'Their fish. Press a tank to visit')}</tr></thead><tbody>${body}</tbody></table></div>
 <p class="lb-count note">${total === 1 ? '1 person' : count(total) + ' people'}</p>`
@@ -309,6 +309,13 @@ ${timelineHtml(p.timeline, range)}<p class="lb-back"><a href="${esc(boardLink())
     sort = b.dataset.sort; keep(); paintSwitches(); view.classList.add('is-loading'); load()
   })
   $('#lb').addEventListener('click', e => {
+    // a press anywhere on a public person's row opens their page; the name stays the real link for keys and screen readers
+    const row = e.target.closest('tr[data-href]')
+    if (row && !e.target.closest('a, button') && !String(getSelection())) {
+      if (e.metaKey || e.ctrlKey) window.open(row.dataset.href, '_blank', 'noopener')
+      else location.href = row.dataset.href
+      return
+    }
     const a = e.target.closest('a[data-tank]')
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
     e.preventDefault()
