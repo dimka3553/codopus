@@ -38,37 +38,37 @@ alter table tank.items add constraint items_kind_check check (kind in ('hat', 'g
 alter table tank.items drop constraint if exists items_season_check;
 alter table tank.items add constraint items_season_check check (season in ('autumn', 'winter', 'hatch_day'));
 insert into tank.items(id, kind, price, level, earned, ord) values
-  ('beanie', 'hat', 1000, 1, false, 10), ('baseball_cap', 'hat', 1500, 1, false, 11), ('bucket_hat', 'hat', 2000, 1, false, 12), ('hard_hat', 'hat', 3000, 1, false, 13),
-  ('party_hat', 'hat', 3000, 1, false, 14), ('propeller_beanie', 'hat', 6000, 1, false, 15), ('headphones', 'hat', 8000, 1, false, 16), ('chefs_hat', 'hat', 10000, 1, false, 17),
-  ('pirate_tricorn', 'hat', 20000, 1, false, 18), ('top_hat', 'hat', 30000, 1, false, 19), ('wizard_hat', 'hat', 45000, 1, false, 20),
+  ('beanie', 'hat', 350, 1, false, 10), ('baseball_cap', 'hat', 500, 1, false, 11), ('bucket_hat', 'hat', 650, 1, false, 12), ('hard_hat', 'hat', 1000, 1, false, 13),
+  ('party_hat', 'hat', 1000, 1, false, 14), ('propeller_beanie', 'hat', 2000, 1, false, 15), ('headphones', 'hat', 2650, 1, false, 16), ('chefs_hat', 'hat', 5000, 1, false, 17),
+  ('pirate_tricorn', 'hat', 10000, 1, false, 18), ('top_hat', 'hat', 15000, 1, false, 19), ('wizard_hat', 'hat', 22500, 1, false, 20),
   ('captains_hat', 'hat', null, 45, true, 21), ('crown', 'hat', null, 100, true, 22),
-  ('round_glasses', 'glasses', 2000, 1, false, 30), ('sunglasses', 'glasses', 4000, 1, false, 31), ('pixel_shades', 'glasses', 12000, 1, false, 32),
-  ('monocle', 'glasses', 15000, 1, false, 33), ('aviators', 'glasses', 25000, 1, false, 34),
-  ('necktie', 'neck', 2500, 1, false, 40), ('bow_tie', 'neck', 3500, 1, false, 41), ('bandana', 'neck', 4000, 1, false, 42), ('scarf', 'neck', 5000, 1, false, 43),
-  ('gold_chain', 'neck', 80000, 1, false, 44), ('medal', 'neck', null, null, true, 45),
-  ('coffee_mug', 'held', 2000, 1, false, 50), ('rubber_duck', 'held', 5000, 1, false, 51), ('tiny_umbrella', 'held', 7000, 1, false, 52), ('trident', 'held', 150000, 1, false, 53),
-  ('bubble_trail', 'effect', 10000, 1, false, 60), ('orbiting_pearls', 'effect', 100000, 1, false, 61), ('golden_halo', 'effect', 400000, 1, false, 62)
+  ('round_glasses', 'glasses', 650, 1, false, 30), ('sunglasses', 'glasses', 1350, 1, false, 31), ('pixel_shades', 'glasses', 6000, 1, false, 32),
+  ('monocle', 'glasses', 7500, 1, false, 33), ('aviators', 'glasses', 12500, 1, false, 34),
+  ('necktie', 'neck', 850, 1, false, 40), ('bow_tie', 'neck', 1150, 1, false, 41), ('bandana', 'neck', 1350, 1, false, 42), ('scarf', 'neck', 1650, 1, false, 43),
+  ('gold_chain', 'neck', 40000, 1, false, 44), ('medal', 'neck', null, null, true, 45),
+  ('coffee_mug', 'held', 650, 1, false, 50), ('rubber_duck', 'held', 1650, 1, false, 51), ('tiny_umbrella', 'held', 2350, 1, false, 52), ('trident', 'held', 150000, 1, false, 53),
+  ('bubble_trail', 'effect', 5000, 1, false, 60), ('orbiting_pearls', 'effect', 50000, 1, false, 61), ('golden_halo', 'effect', 400000, 1, false, 62)
 on conflict (id) do update set kind = excluded.kind, price = excluded.price, level = excluded.level, earned = excluded.earned, ord = excluded.ord;
 insert into tank.items(id, kind, price, level, ord, cap, slots) values
-  ('bowl', 'tank', null, 1, 69, 4, 3), ('small', 'tank', 3000, 1, 70, 8, 6), ('medium', 'tank', 9000, 1, 71, 12, 8), ('large', 'tank', 27000, 1, 72, 18, 10),
-  ('reef', 'tank', 81000, 1, 73, 24, 12), ('lagoon', 'tank', 243000, 1, 74, 32, 14), ('trench', 'tank', 750000, 1, 75, 40, 16)
+  ('bowl', 'tank', null, 1, 69, 4, 3), ('small', 'tank', 750, 1, 70, 8, 6), ('medium', 'tank', 2500, 1, 71, 12, 8), ('large', 'tank', 8000, 1, 72, 18, 10),
+  ('reef', 'tank', 25000, 1, 73, 24, 12), ('lagoon', 'tank', 80000, 1, 74, 32, 14), ('trench', 'tank', 750000, 1, 75, 40, 16)
 on conflict (id) do update set kind = excluded.kind, price = excluded.price, level = excluded.level, earned = false, ord = excluded.ord, cap = excluded.cap, slots = excluded.slots;
 insert into tank.items(id, kind, price, level, ord, season) values
-  ('starfish', 'decor', 600, 1, 80, null), ('pebble_pile', 'decor', 400, 1, 81, null),
-  ('tall_seaweed', 'decor', 200, 1, 101, null), ('sea_grass', 'decor', 300, 1, 102, null), ('seaweed_bunch', 'decor', 300, 1, 103, null),
-  ('small_rock', 'decor', 500, 1, 105, null), ('shells_and_sand_dollar', 'decor', 500, 1, 106, null), ('beach_ball', 'decor', 1000, 1, 108, null),
-  ('sea_anemone', 'decor', 1200, 1, 109, null), ('brain_coral', 'decor', 1500, 1, 110, null), ('branch_coral', 'decor', 1800, 1, 111, null),
-  ('fan_coral', 'decor', 2000, 1, 112, null), ('tube_coral', 'decor', 2000, 1, 113, null), ('bubble_stone', 'decor', 2500, 1, 114, null),
-  ('rock_arch', 'decor', 5000, 1, 115, null), ('anchor', 'decor', 6000, 1, 116, null), ('lantern', 'decor', 8000, 1, 117, null),
-  ('treasure_chest', 'decor', 12000, 1, 118, null), ('cable_kelp', 'decor', 15000, 1, 119, null), ('floppy_disk_reef', 'decor', 18000, 1, 120, null),
-  ('keycap_stepping_stones', 'decor', 20000, 1, 121, null), ('git_branch_coral', 'decor', 25000, 1, 122, null), ('terminal_cave', 'decor', 35000, 1, 123, null),
-  ('shipwreck', 'decor', 40000, 1, 124, null), ('diving_helmet', 'decor', 45000, 1, 125, null), ('auto_feeder', 'decor', 75000, 1, 126, null),
-  ('bioluminescent_cave', 'decor', 90000, 1, 127, null), ('sunken_satellite', 'decor', 120000, 1, 128, null), ('crystal_geode', 'decor', 180000, 1, 129, null),
+  ('starfish', 'decor', 200, 1, 80, null), ('pebble_pile', 'decor', 150, 1, 81, null),
+  ('tall_seaweed', 'decor', 50, 1, 101, null), ('sea_grass', 'decor', 100, 1, 102, null), ('seaweed_bunch', 'decor', 100, 1, 103, null),
+  ('small_rock', 'decor', 150, 1, 105, null), ('shells_and_sand_dollar', 'decor', 150, 1, 106, null), ('beach_ball', 'decor', 350, 1, 108, null),
+  ('sea_anemone', 'decor', 400, 1, 109, null), ('brain_coral', 'decor', 500, 1, 110, null), ('branch_coral', 'decor', 600, 1, 111, null),
+  ('fan_coral', 'decor', 650, 1, 112, null), ('tube_coral', 'decor', 650, 1, 113, null), ('bubble_stone', 'decor', 850, 1, 114, null),
+  ('rock_arch', 'decor', 1650, 1, 115, null), ('anchor', 'decor', 2000, 1, 116, null), ('lantern', 'decor', 2650, 1, 117, null),
+  ('treasure_chest', 'decor', 6000, 1, 118, null), ('cable_kelp', 'decor', 7500, 1, 119, null), ('floppy_disk_reef', 'decor', 9000, 1, 120, null),
+  ('keycap_stepping_stones', 'decor', 10000, 1, 121, null), ('git_branch_coral', 'decor', 12500, 1, 122, null), ('terminal_cave', 'decor', 17500, 1, 123, null),
+  ('shipwreck', 'decor', 20000, 1, 124, null), ('diving_helmet', 'decor', 22500, 1, 125, null), ('auto_feeder', 'decor', 10000, 1, 126, null),
+  ('bioluminescent_cave', 'decor', 45000, 1, 127, null), ('sunken_satellite', 'decor', 120000, 1, 128, null), ('crystal_geode', 'decor', 180000, 1, 129, null),
   ('server_castle', 'decor', 250000, 1, 130, null), ('volcano_vent', 'decor', 300000, 1, 131, null), ('data_centre_ruins', 'decor', 500000, 1, 132, null),
   ('golden_codopus_statue', 'decor', 1000000, 1, 133, null), ('golden_data_temple', 'decor', 1500000, 1, 134, null),
-  ('pumpkin_coral', 'decor', 10000, 1, 140, 'autumn'), ('winter_coral', 'decor', 10000, 1, 141, 'winter'), ('hatch_day_cake', 'decor', null, 1, 142, 'hatch_day')
+  ('pumpkin_coral', 'decor', 5000, 1, 140, 'autumn'), ('winter_coral', 'decor', 5000, 1, 141, 'winter'), ('hatch_day_cake', 'decor', null, 1, 142, 'hatch_day')
 on conflict (id) do update set kind = excluded.kind, price = excluded.price, level = excluded.level, earned = false, ord = excluded.ord, season = excluded.season;
-insert into tank.items(id, kind, price, level, ord, pairs) values ('cove_small', 'cove', 20000, 1, 90, 1), ('cove_big', 'cove', 300000, 1, 91, 3)
+insert into tank.items(id, kind, price, level, ord, pairs) values ('cove_small', 'cove', 8000, 1, 90, 1), ('cove_big', 'cove', 300000, 1, 91, 3)
 on conflict (id) do update set kind = excluded.kind, price = excluded.price, level = excluded.level, earned = false, ord = excluded.ord, pairs = excluded.pairs;
 insert into tank.items(id, kind, price, level, ord) values ('flakes_tub', 'fishfood', 2, 1, 95), ('pellets', 'fishfood', 25, 1, 96),
   ('shrimp_cube', 'fishfood', 150, 1, 97), ('deluxe_tin', 'fishfood', 1000, 1, 98)
@@ -275,9 +275,9 @@ alter table tank.players add column if not exists cove_paused_at timestamptz;
 
 -- Each fish a player bought or hatched: when (and his day then), when it was grown, and once sold, when, on which of his days and
 -- for how much (sold fish stay, for the day's limits). Its hunger is the food in its system: at `fed_at` it had `food_s` seconds
--- of food (12 h at most, 100% full) and had grown `grown_s` seconds; the food then runs down second by second, and it grows only
--- while some is left. Empty, it is hungry and stops growing. Each flake it eats adds 1.2 h (10%), up to full, at any time it has
--- room. A new fish (bought or hatched) comes full: 12 h of food. `eaten` counts the flakes it ate, for its cost. (Fish from before
+-- of food (a day at most, 100% full: tank.stomach) and had grown `grown_s` seconds; the food then runs down second by second, and it grows only
+-- while some is left. Empty, it is hungry and stops growing. Each flake it eats adds 1.2 h (5%), up to full, at any time it has
+-- room. A new fish (bought or hatched) comes half full: 12 h of food. `eaten` counts the flakes it ate, for its cost. (Fish from before
 -- fullness had a whole meal, 12 h, at their fed_at: the default food_s, so they go on exactly as they were.)
 create table if not exists tank.fish (
   id bigserial primary key,
@@ -299,6 +299,12 @@ create index if not exists fish_name on tank.fish(name, day);
 alter table tank.fish drop constraint if exists fish_grown_s_check;
 alter table tank.fish add constraint fish_grown_s_check check (grown_s >= -43200);
 alter table tank.fish add column if not exists food_s numeric not null default 43200 check (food_s between 0 and 43200);
+-- A fish holds a day of food (20 flakes), so someone who looks in once a day keeps it growing; a new one comes half full, 12 h
+alter table tank.fish drop constraint if exists fish_food_s_check;
+alter table tank.fish add constraint fish_food_s_check check (food_s between 0 and 86400);
+create or replace function tank.stomach() returns int language sql immutable set search_path = '' as $$
+  select 86400
+$$;
 -- (the flakes each fish ate: for fish from before, the meals their growth shows, 10 flakes each)
 do $$ begin
   if not exists (select 1 from information_schema.columns where table_schema = 'tank' and table_name = 'fish' and column_name = 'eaten') then
@@ -387,11 +393,11 @@ revoke all on tank.eggs from public, anon, authenticated;
 
 -- ---- The rules ----
 
--- The XP (pearls spent) that reaches a level (1 to 100), the level some XP reaches, and its stage. The curve is set so that the
--- board's average player spending what he earns (its last 30 days replayed, tests/tank_replay.py) is a Kid in about a week and a
--- Kraken in about three and a half years: level 2 at 20 pearls, 5 at 405, 10 at 2,354, 20 at 11,910, 50 at 93,058, 100 at 428,113
+-- The XP (pearls spent) that reaches a level (1 to 100), the level some XP reaches, and its stage. The curve is gentle at the start,
+-- so someone who works a few short tasks a week is a Little one in their first week or two and a Kid within about two months, and
+-- steep at the end, so a Kraken stays a goal of years: level 2 at 5 pearls, 5 at 149, 10 at 1,089, 20 at 6,791, 50 at 69,175, 100 at 387,504
 create or replace function tank.xp_at(l int) returns bigint language sql immutable set search_path = '' as $$
-  select round(20 * power(greatest(least(l, 100), 1) - 1, 2.17))::bigint
+  select round(5 * power(greatest(least(l, 100), 1) - 1, 2.45))::bigint
 $$;
 create or replace function tank.level_of(xp bigint) returns int language sql immutable set search_path = '' as $$
   select coalesce(max(l), 1) from generate_series(1, 100) as g(l) where tank.xp_at(l) <= xp
@@ -402,11 +408,17 @@ create or replace function tank.stage(l int) returns text language sql immutable
     else 'Hatchling' end
 $$;
 drop function if exists tank.eat_limit(int);
--- His XP is the pearls spent, on anything and with no limit a day: each row of the ledger that spends adds its pearls, and one that
--- takes him past a level stamps when (level_up_at: the treasure chest opens). Pearls earned (tasks, the trader, past work) add
--- nothing. The ledger is only added to, so the XP is always its spending; each load of this file sets it so again
+-- His XP is the pearls spent, with no limit a day: each row of the ledger that spends adds its pearls, and one that takes him past a
+-- level stamps when (level_up_at: the treasure chest opens). Pearls earned (tasks, the trader, past work) add nothing, and nor does
+-- a fish's price: a fish can be sold again, so buying one is no spending, and counting it let buying and selling fish raise his
+-- level for next to nothing. Its food counts. The ledger is only added to, so the XP is always its spending; each load of this file
+-- sets it so again
+create or replace function tank.counts_xp(p_what text, p_ref text) returns boolean language sql stable set search_path = '' as $$
+  select not (p_what = 'item' and exists (select 1 from tank.species where id = p_ref))
+$$;
 create or replace function tank.spent() returns trigger language plpgsql set search_path = '' as $$
 begin
+  if not tank.counts_xp(new.what, new.ref) then return null; end if;
   update tank.players set xp = xp - new.amount,
     level_up_at = case when tank.level_of(xp - new.amount) > tank.level_of(xp) then new.at else level_up_at end
   where name = new.name;
@@ -414,23 +426,32 @@ begin
 end $$;
 drop trigger if exists spent on tank.ledger;
 create trigger spent after insert on tank.ledger for each row when (new.amount < 0) execute function tank.spent();
-update tank.players p set xp = s.spent from (select p2.name, coalesce((select -sum(amount) from tank.ledger l where l.name = p2.name and l.amount < 0), 0)::bigint as spent
+update tank.players p set xp = s.spent from (select p2.name, coalesce((select -sum(amount) from tank.ledger l where l.name = p2.name and l.amount < 0 and tank.counts_xp(l.what, l.ref)), 0)::bigint as spent
   from tank.players p2) s where s.name = p.name and p.xp <> s.spent;
 drop function if exists tank.task_pay(numeric);
--- The share of a task's pay the day's nth paid task gets: the first 8 in full, the next 8 half, the rest a quarter
+-- The share of a task's pay the day's nth paid task gets: the first 12 in full, the next 12 half, the rest a quarter
 create or replace function tank.tier(n int) returns text language sql immutable set search_path = '' as $$
-  select case when n <= 8 then 'full' when n <= 16 then 'half' else 'quarter' end
+  select case when n <= 12 then 'full' when n <= 24 then 'half' else 'quarter' end
 $$;
 create or replace function tank.tier_share(n int) returns numeric language sql immutable set search_path = '' as $$
-  select case when n <= 8 then 1 when n <= 16 then 0.5 else 0.25 end
+  select case when n <= 12 then 1 when n <= 24 then 0.5 else 0.25 end
+$$;
+-- What finishing a task pays beside its minutes, and what the day's first finished task pays on top: most for someone who works a
+-- little each day. (A task settled when finishing paid 10 pays the 15 more once, on a later press after more work)
+create or replace function tank.finish_pay() returns int language sql immutable set search_path = '' as $$
+  select 25
+$$;
+create or replace function tank.first_of_day() returns int language sql immutable set search_path = '' as $$
+  select 50
 $$;
 -- The most pearls tasks pay in a player's day
 create or replace function tank.day_cap() returns int language sql immutable set search_path = '' as $$
   select 1200
 $$;
 -- What marking a task done pays now, its delegated tasks' work already in its helper minutes (tank_done pays it, tank_preview shows
--- it). Its own part is 10 for finishing and a pearl a minute, at most 240; its helpers' part a pearl a minute, at most 240; each
--- over the task's whole life, so a press after more work pays only the minutes not yet paid, with no second 10. A press pays at
+-- it). Its own part is 25 for finishing (tank.finish_pay) and a pearl a minute, at most 240; its helpers' part a pearl a minute, at
+-- most 240; each over the task's whole life, so a press after more work pays only the minutes not yet paid, with no second 25. The
+-- day's first task that takes a place in its tiers pays 50 more (tank.first_of_day). A press pays at
 -- least 1: its first, and any after new paid work; one with under 2 minutes since the last press (own and helper) pays just that 1
 -- and takes no place in the day's tiers, at most 40 such a day (`tiny`; past them it pays 0, `reason` tiny_limit). The first press with 2 minutes or more takes its place (`counts`, `n`, `tier`); a later one
 -- pays in full. All within the day's 1,200, its own part first. Nothing (`payable` false) for a press with no new work
@@ -453,7 +474,7 @@ begin
       tier := tank.tier(n);
       share := tank.tier_share(n);
     end if;
-    own_due := floor((least(240, 10 + floor(s.minutes))::int - s.done_own_part) * share);
+    own_due := floor((least(240, tank.finish_pay() + floor(s.minutes))::int - s.done_own_part) * share) + case when n = 1 then tank.first_of_day() else 0 end;
     help_due := floor((least(240, floor(s.helper_minutes))::int - s.done_helper_part) * share);
     if own_due + help_due < 1 then own_due := 1; end if;
   end if;
@@ -534,7 +555,7 @@ create or replace function tank.food_left(f tank.fish) returns numeric language 
 $$;
 -- The flakes it has room for now: each is 1.2 h of food, and it eats only whole ones that fit
 create or replace function tank.room(f tank.fish) returns int language sql stable set search_path = '' as $$
-  select floor((43200 - tank.food_left(f)) / 4320)::int
+  select floor((tank.stomach() - tank.food_left(f)) / 4320)::int
 $$;
 -- How far a fish has grown, 0 to 1: the seconds it grew while it had food in it, over its days
 create or replace function tank.growth(f tank.fish) returns numeric language sql stable set search_path = '' as $$
@@ -598,8 +619,8 @@ create or replace function tank.may_show(who text) returns boolean language sql 
 $$;
 
 -- A fish as the app sees it (full) or a visitor (not): growth is the seconds it grew while it had food in it, over its days;
--- grown at 1 (needs no more food). `fullness` is the food in it now, 1 (12 h) to 0, falling as the clock runs, and `full_until`
--- when it runs out: then it is `hungry` (it only stops growing); a grown fish has none (it needs no food). It `can_feed` while it has room for a flake (90% full or less),
+-- grown at 1 (needs no more food). `fullness` is the food in it now, 1 (a day, `full_s`) to 0, falling as the clock runs, and `full_until`
+-- when it runs out: then it is `hungry` (it only stops growing); a grown fish has none (it needs no food). It `can_feed` while it has room for a flake (95% full or less),
 -- and `room` is how many. (`fed_at` is when it would have had a whole meal to be as full: what older apps count 12 h from.)
 -- `value` is what the trader pays now, `value_grown` once grown, and `cost` what it took: its price (none for a bred one) and
 -- each flake it ate, a tenth of a meal's price
@@ -607,7 +628,7 @@ create or replace function tank.fish_view(f tank.fish, p_full boolean) returns j
   select case when p_full then jsonb_build_object('id', f.id, 'species', f.species, 'golden', f.golden, 'bred', f.bred, 'grown', g.grown,
       'growth', g.growth, 'hungry', not g.grown and g.left_s <= 0, 'fullness', g.fullness,
       'can_feed', not g.grown and g.room > 0, 'room', case when g.grown then 0 else g.room end,
-      'full_until', g.until, 'fed_at', g.until - interval '12 hours', 'grown_at', f.grown_at,
+      'full_until', g.until, 'full_s', tank.stomach(), 'fed_at', g.until - interval '12 hours', 'grown_at', f.grown_at,
       'value', tank.value(f.species, f.golden, f.bred, tank.growth(f)), 'value_grown', tank.value(f.species, f.golden, f.bred),
       'cost', case when f.bred then 0 else g.price end + round(g.food * f.eaten / 10.0)::int,
       'pair_id', (select id from tank.pairs where ended_at is null and f.id in (a, b)))
@@ -615,7 +636,7 @@ create or replace function tank.fish_view(f tank.fish, p_full boolean) returns j
       'growth', g.growth, 'hungry', not g.grown and g.left_s <= 0, 'fullness', g.fullness) end
   from (select s.days, coalesce(s.price, 0) as price, i.price as food, l.left_s, tank.room(f) as room,
       f.fed_at + f.food_s * interval '1 second' as until,
-      case when k.grown then null else round(l.left_s / 43200, 4)::float8 end as fullness,
+      case when k.grown then null else round(l.left_s / tank.stomach(), 4)::float8 end as fullness,
       case when k.grown then 1 else round((f.grown_s + tank.ran(f)) / (s.days * 86400.0), 4)::float8 end as growth, k.grown
     from tank.species s join tank.items i on i.id = s.food,
       lateral (select tank.food_left(f) as left_s) l,
@@ -649,7 +670,7 @@ begin
 end $$;
 
 -- What happened while no one asked, done on any call for that player (so its time is the server's alone): fish that grew up are
--- stamped; with the auto feeder placed, each fish whose food ran out is fed a whole meal of its food (10 flakes, back to full) from
+-- stamped; with the auto feeder placed, each fish whose food ran out is fed a meal of its food (10 flakes, 12 h: half full) from
 -- his supply the moment it ran out, and again each 12 h after while it is not grown, as the clock allows and flakes last (too
 -- few for a meal: it feeds nothing); and each pair whose hidden egg time the clock passed lays its egg, at that time. The fish the
 -- feeder fed go to state_of's auto_fed (for this answer only)
@@ -790,8 +811,8 @@ begin
 end $$;
 
 -- Hatch, once, in the person's time zone (kept for good). Everyone hatches a Hatchling, level 1 with no XP. Past work pays pearls
--- instead: their work on the board until now, all their accounts' and all time, a pearl a minute, at most 36,000 (30 days of the
--- day cap), one head_start row in the ledger on his first day (not a task's: it counts toward no day's limits). Everyone also gets
+-- instead: their work on the board until now, all their accounts' and all time, a pearl a minute, at most 10,000 (a long
+-- history gives a good start without buying the early game outright), one head_start row in the ledger on his first day (not a task's: it counts toward no day's limits). Everyone also gets
 -- 100 welcome pearls, a second head_start row, enough for a first fish and its flakes. Hatching again pays nothing. He starts in
 -- the bowl, owning nothing else: every tank and decoration after it is bought
 create or replace function public.tank_hatch(p_token text, p_tz text) returns jsonb
@@ -804,7 +825,7 @@ begin
   end if;
   select leaderboard.num(leaderboard.whole(p, 'all')->'work') into ms from leaderboard.people p where p.name = who;
   ms := coalesce(ms, 0);
-  pay := least(30 * tank.day_cap(), floor(ms / 60000))::int;
+  pay := least(10000, floor(ms / 60000))::int;
   insert into tank.players(name, hatched_at, tz, xp, head_start_level, tank) values (who, tank.clock(), p_tz, 0, 1, 'bowl') on conflict (name) do nothing;
   get diagnostics n = row_count;
   if n = 0 then
@@ -903,7 +924,7 @@ begin
   perform 1 from tank.sessions where name = p.name and task = any(kids) order by task for update;
   s.helper_minutes := s.helper_minutes + tank.children_minutes(p.name, t, kids);
   update tank.sessions set done_at = t_now, day = coalesce(day, d), counted = coalesce(counted, false), paid = coalesce(paid, 0),
-    done_minutes = minutes, done_helper_minutes = helper_minutes, done_own_part = least(240, 10 + floor(minutes))::int,
+    done_minutes = minutes, done_helper_minutes = helper_minutes, done_own_part = least(240, tank.finish_pay() + floor(minutes))::int,
     done_helper_part = least(240, floor(helper_minutes))::int
     where name = p.name and task = any(kids) and (done_at is null or minutes > done_minutes or helper_minutes > done_helper_minutes);
   select * into r from tank.due(s, d);
@@ -913,7 +934,7 @@ begin
   end if;
   update tank.sessions set done_at = t_now, day = case when r.counts or day is null then d else day end, counted = coalesce(counted, false) or r.counts,
     paid = coalesce(paid, 0) + r.pay, helper_minutes = s.helper_minutes, done_minutes = minutes, done_helper_minutes = s.helper_minutes,
-    done_own_part = least(240, 10 + floor(minutes))::int, done_helper_part = least(240, floor(s.helper_minutes))::int
+    done_own_part = least(240, tank.finish_pay() + floor(minutes))::int, done_helper_part = least(240, floor(s.helper_minutes))::int
     where name = p.name and task = t;
   if r.pay > 0 then
     insert into tank.ledger(name, at, day, amount, what, ref) values (p.name, t_now, d, r.pay, 'task', t);
@@ -1142,10 +1163,10 @@ begin
     wanted := wanted + r.room;
     give := least(rest, r.room);
     continue when give = 0;
-    food_now := least(43200, r.left_s + give * 4320);
+    food_now := least(tank.stomach(), r.left_s + give * 4320);
     update tank.fish set grown_s = grown_s + r.ran, food_s = food_now, fed_at = t_now, eaten = eaten + give where id = r.id;
     fed := fed || to_jsonb(r.id);
-    ate := ate || jsonb_build_object('fish', r.id, 'bites', give, 'fullness', round(food_now / 43200, 4)::float8, 'full', r.room = give);
+    ate := ate || jsonb_build_object('fish', r.id, 'bites', give, 'fullness', round(food_now / tank.stomach(), 4)::float8, 'full', r.room = give);
     rest := rest - give;
   end loop;
   if wanted = 0 then raise exception 'no fish wants % now: the fish that eat it are grown or full', i.id using errcode = '42501'; end if;
