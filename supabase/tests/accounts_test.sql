@@ -83,6 +83,23 @@ update leaderboard.signin set google = true, email = true;
 select t.eq('switched on', public.lb_signin_ways(), '{"google": true, "email": true}'::jsonb);
 update leaderboard.signin set google = false, email = false;
 
+-- Totals only go up: an outdated Codopus that sends smaller all-time sums is refused, and the figures stay as they were
+select t.join('steady', 10);
+select t.eq('a full send is taken', public.lb_send(t.k('steady'), false, false, null, 'r1',
+  '{"d7": {"work": 7200000}, "all": {"work": 36000000, "tasks": 5, "messages": 900}}'), 'ok');
+select t.eq('fewer hours are refused', public.lb_send(t.k('steady'), false, false, null, 'r2',
+  '{"d7": {"work": 60000}, "all": {"work": 3600000, "tasks": 5, "messages": 900}}'), 'lower');
+select t.eq('far fewer messages are refused', public.lb_send(t.k('steady'), false, false, 'r1', 'r3',
+  '{"all": {"work": 36000000, "tasks": 5, "messages": 0}}'), 'lower');
+select t.eq('the week is kept', (select stats#>>'{d7,work}' from leaderboard.people where name = 'steady'), '7200000');
+select t.eq('a task taken up again, a little less for a while, is taken', public.lb_send(t.k('steady'), false, false, 'r1', 'r5',
+  '{"all": {"work": 35000000, "tasks": 4, "messages": 900}}'), 'ok');
+select t.eq('more is taken', public.lb_send(t.k('steady'), false, false, 'r5', 'r4',
+  '{"d7": {"work": 60000}, "all": {"work": 36060000, "tasks": 6, "messages": 900}}'), 'ok');
+insert into t.tok select 'steady-mac', (public.lb_link(public.lb_link_code(t.k('steady')), '{"all": {"work": 7200000}}'::jsonb))->>'token';
+select t.eq('a linked computer''s totals only go up too', public.lb_send(t.k('steady-mac'), false, false, null, 'm1',
+  '{"all": {"work": 60000}}'), 'lower');
+
 -- The API's roles reach only the functions; anon reaches only which ways are on
 grant usage on schema t to authenticated;
 grant select, update on t.passed to anon, authenticated;
