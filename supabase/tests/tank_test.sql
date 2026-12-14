@@ -799,6 +799,7 @@ select t.eq('a golden fish, worth twice', (select t.pick(f, array['golden', 'val
 select t.at('2026-12-10 12:00+00');
 select t.hatch('nyc', 0, 'America/New_York');
 select t.pay('nyc', 1000);
+update tank.players set tank = 'bowl' where name = 'nyc';
 select public.tank_fish_buy(t.k('nyc'), 'byte_minnow');
 select public.tank_fish_buy(t.k('nyc'), 'byte_minnow');
 select public.tank_fish_buy(t.k('nyc'), 'byte_minnow');
