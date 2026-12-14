@@ -1,14 +1,15 @@
 // The line above the prompt while work runs: how Claude uses the computer, drawn on the desktop and written in the terminal
 
-// A Mac's look as its commands print it, with Claude's app and chat, another app, and how much has moved by the nth look
+// A Mac's look as its commands print it, with Claude's app and chat, another app, and how much has moved by the nth look, the looks
+// ten seconds apart
 const psTime = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}.00`
 const lookAt = (n: number, anon = 1583261, extra = '') =>
   [
     '@@SELF@@ 1423',
     '@@PS@@',
-    `  852     1 686704   ${psTime(10 + n * 10)} /Applications/Claude.app/Contents/MacOS/Claude`,
+    `  852     1 686704   ${psTime(10 + n * 20)} /Applications/Claude.app/Contents/MacOS/Claude`,
     ' 1423   852 1745264   1:00.00 /Users/sam/Library/Application Support/Claude/claude-code/2.1.325/x/claude.app/Contents/MacOS/claude',
-    `  700     1 400000   ${psTime(10 + n * 15)} /Applications/Safari.app/Contents/MacOS/Safari`,
+    `  700     1 400000   ${psTime(10 + n * 30)} /Applications/Safari.app/Contents/MacOS/Safari`,
     '@@VM@@',
     'Mach Virtual Memory Statistics: (page size of 16384 bytes)',
     'Pages wired down:                             207303.',
@@ -21,9 +22,9 @@ const lookAt = (n: number, anon = 1583261, extra = '') =>
     '@@IO@@',
     '              disk0 ',
     '    KB/t xfrs   MB ',
-    `   19.03 42547108 ${1000 + n * 300} `,
+    `   19.03 42547108 ${1000 + n * 600} `,
     '@@NET@@',
-    `en0        1500  <Link#15>   02:00:00:00:00:01 1     0 ${n * 5_000_000} 2     0 0     0`,
+    `en0        1500  <Link#15>   02:00:00:00:00:01 1     0 ${n * 10_000_000} 2     0 0     0`,
     extra,
     '@@TOP@@',
     'PID    MEM',
@@ -38,9 +39,9 @@ test('while work runs, the line above the prompt shows memory, the processor, th
   const { clock } = world(on, { usage: () => lookAt((n += 1), anon) })
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
-  // Two looks five seconds apart give the speeds
+  // Two looks ten seconds apart give the speeds
   await clock.advance(1000)
-  await clock.advance(6000)
+  await clock.advance(11000)
   await clock.advance(1000)
   const desk = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
   const shown = await until(async () => ((await desk.find({ type: 'Text', text: /^63 MB\/s$/ })) ? true : undefined))
@@ -68,7 +69,7 @@ test('while work runs, the line above the prompt shows memory, the processor, th
 
   // Memory past nine tenths of the whole turns amber
   anon = 3_600_000
-  await clock.advance(6000)
+  await clock.advance(10000)
   await clock.advance(1000)
   const high = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
   const amber = await until(async () => (await high.find({ type: 'Text', text: /^59 GB$/ })) ?? undefined)
@@ -82,19 +83,19 @@ test('a look that gives nothing waits as long as one that works, so a broken loo
   const { clock } = world(on, { usage: script => (asked.push(script), isBroken ? '' : lookAt(asked.length)) })
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
-  for (let s = 0; s < 9; s++) await clock.advance(1000)
-  // Nine seconds of a broken look: tried twice, five seconds apart, not each second, and top asked only the first time
+  for (let s = 0; s < 19; s++) await clock.advance(1000)
+  // Nineteen seconds of a broken look: tried twice, ten seconds apart, not each second, and top asked only the first time
   expect(asked.length).toBe(2)
   expect(asked.map(script => script.includes('top -l'))).toEqual([true, false])
   isBroken = false
-  for (let s = 0; s < 6; s++) await clock.advance(1000)
+  for (let s = 0; s < 10; s++) await clock.advance(1000)
   expect(asked.length).toBe(3)
   expect(asked[2]?.includes('top -l')).toBe(false)
 })
 
-// On battery the computer is looked at every 30 seconds, not 5, and top once in five minutes, as the disk's look every half minute,
+// On battery the computer is looked at every 30 seconds, not 10, and top once in fifteen minutes, not five, as the disk's look,
 // which every chat makes, tells
-test('on battery the computer is looked at a sixth as often, and top once in five minutes, as each look costs the processor', async ($, on) => {
+test('on battery the computer is looked at a third as often, and top once in fifteen minutes, as each look costs the processor', async ($, on) => {
   const asked: string[] = []
   const { clock, files } = world(on, { usage: script => (asked.push(script), lookAt(asked.length)) })
   files.set('df', "/dev/disk3s1s1 971350180 900000000 70000000 93% /System/Volumes/Data\n@@POWER@@\nNow drawing from 'Battery Power'\n -InternalBattery-0 (id=22872163)\t85%; discharging; 4:12 remaining present: true\n")
@@ -111,7 +112,8 @@ test('on battery the computer is looked at a sixth as often, and top once in fiv
   expect(asked.length - first).toBe(0)
   for (let s = 0; s < 3; s++) await clock.advance(1000)
   expect(asked.length - first).toBe(1)
-  for (let s = 0; s < 3; s++) await clock.advance(60_000)
+  // Six minutes on, past the five that bring top again off battery
+  for (let s = 0; s < 6; s++) await clock.advance(60_000)
   expect(asked.filter(script => script.includes('top -l')).length).toBe(1)
 })
 
@@ -141,7 +143,7 @@ for (const one of BATTERIES)
     await $.session.start(start)
     await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
     await clock.advance(1000)
-    await clock.advance(6000)
+    await clock.advance(11000)
     await clock.advance(1000)
     const desk = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
     await until(async () => ((await desk.find({ type: 'Text', text: /^63 MB\/s$/ })) ? true : undefined))
@@ -164,7 +166,7 @@ test('a computer with no battery shows none, and a desktop plugged into a UPS do
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
   await clock.advance(1000)
-  await clock.advance(6000)
+  await clock.advance(11000)
   await clock.advance(1000)
   const desk = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
   await until(async () => ((await desk.find({ type: 'Text', text: /^63 MB\/s$/ })) ? true : undefined))
@@ -189,10 +191,10 @@ test('a pointer resting on a figure shows its card: who uses the most, the parts
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
   await clock.advance(1000)
-  await clock.advance(6000)
+  await clock.advance(11000)
   await clock.advance(1000)
   // A third look, so every figure has two to chart
-  await clock.advance(6000)
+  await clock.advance(10000)
   await clock.advance(1000)
   const desk = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
   await until(async () => ((await desk.findAll({ type: 'Svg' })).some(d => /^Disk, last 10 minutes/.test(String(d.props.alt))) ? true : undefined))
@@ -267,7 +269,7 @@ test('each drawing of the bar moves the figures past the places they had, so the
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
   await clock.advance(1000)
-  await clock.advance(6000)
+  await clock.advance(11000)
   await clock.advance(1000)
   const desk = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
   await until(async () => ((await desk.find({ type: 'Text', text: /^63 MB\/s$/ })) ? true : undefined))
@@ -277,7 +279,7 @@ test('each drawing of the bar moves the figures past the places they had, so the
   const keyed = async () => (JSON.stringify(await desk.drawn()).match(/"key":"usage-(?!spacer)[^"]*"/g) ?? []).length
   const first = await spacers()
   expect(await keyed()).toBeLessThan(120)
-  await clock.advance(6000)
+  await clock.advance(10000)
   await clock.advance(1000)
   expect(await until(async () => ((await spacers()) !== first ? true : undefined))).toBe(true)
   expect([first, await spacers()].sort((a, b) => a - b)).toEqual([0, 120])
@@ -304,7 +306,7 @@ test('in a narrow terminal a figure that does not fit is left out whole, the net
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
   await clock.advance(1000)
-  await clock.advance(6000)
+  await clock.advance(11000)
   await clock.advance(1000)
   const line = async (bodyColumns: number) => {
     const term = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns }, surface: 'terminal' } as never)
@@ -324,7 +326,7 @@ test('in a phone-narrow terminal the word for a charge the system calls full whi
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
   await clock.advance(1000)
-  await clock.advance(6000)
+  await clock.advance(11000)
   await clock.advance(1000)
   const term = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 44 }, surface: 'terminal' } as never)
   await until(async () => ((await term.find({ type: 'Text', text: /^mem/ })) ? true : undefined))
@@ -367,10 +369,10 @@ test('the battery card says what goes into the battery from what the charger giv
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
   await clock.advance(1000)
-  await clock.advance(6000)
+  await clock.advance(11000)
   await clock.advance(1000)
   // A third look, so the power has two to chart
-  await clock.advance(6000)
+  await clock.advance(10000)
   await clock.advance(1000)
   const desk = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
   await until(async () => ((await desk.find({ type: 'Text', text: 'Power use, whole Mac' })) ? true : undefined))
@@ -379,7 +381,7 @@ test('the battery card says what goes into the battery from what the charger giv
   // The chart is the power the Mac draws over the last ten minutes, Claude's part in purple
   expect((await desk.findAll({ type: 'Svg' })).find(d => /^Power use, last 10 minutes: up to 28 W$/.test(String(d.props.alt)))?.props.source).toContain('#8A63F0')
   draining = true
-  await clock.advance(6000)
+  await clock.advance(10000)
   await clock.advance(1000)
   await until(async () => ((await desk.find({ type: 'Text', text: 'Out of the battery' })) ? true : undefined))
   for (const text of ['Charging, but the battery drains · the Mac uses more than the charger gives', '12 W', '100 W']) expect(await desk.find({ type: 'Text', text })).toBeDefined()
@@ -430,6 +432,9 @@ test("a disk nearly full says so at the top of the panel with Free up space and 
   ownSet(files, 'config.json', JSON.stringify({ heavy: 'never' }))
   const df = (gb: number) => files.set('df', `/dev/disk3s1s1 971350180 900000000 ${Math.round(gb * 1024 * 1024)} 97% /System/Volumes/Data\n`)
   df(80)
+  // (bin/tidy ran a moment ago, by its stamp, so none starts on its own two minutes after the load: only the press starts one)
+  files.set(`${MEMORY}/tidy/stamp`, '')
+  files.set(`mtime:${MEMORY}/tidy/stamp`, String(clock.now()))
   await $.session.start(start)
   await $.prompt.submit({ text: 'shoot every page', wait: false, origin: composer })
   await $.agent.spawn({ ...spawn, description: 'Shoot the pages', prompt: 'shoot' } as never)
@@ -440,9 +445,10 @@ test("a disk nearly full says so at the top of the panel with Free up space and 
   await clock.advance(6_000)
   expect(await warning()).toBeUndefined()
   expect(await bash('b1', 'cd /w && npm run build', 'Build the site')).toBeUndefined()
-  // Under 20 GB the panel says so, with its one press, and the person is told once
+  // Under 20 GB the panel says so, with its one press, and the person is told once: the disk, far from full, was looked at every two
+  // minutes
   df(12)
-  await clock.advance(61_000)
+  await clock.advance(145_000)
   expect((await until(warning))?.text).toBe('Your Mac has 12 GB of disk space left. Free up space?')
   expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toContain('Free up space')
   expect(await bash('b2', 'curl -L -o /w/scans.zip https://example.com/scans.zip', 'Download the scans')).toBeUndefined()
@@ -541,12 +547,12 @@ test("Claude's commands take their turn on the processor: the oldest run at full
   // The first leaves, and the one waiting in the background mode comes back to full speed
   rows = [shell, { ...b, pri: 4 }, c]
   ready = { 5002: 4, 5003: 1 }
-  for (let s = 0; s < 6; s++) await clock.advance(1000)
+  for (let s = 0; s < 10; s++) await clock.advance(1000)
   await until(async () => (set.length > 1 ? true : undefined))
   expect(set[1]).toEqual(['', '5002'])
   // Out of it, and nothing changes after, so nothing is set again
   rows = [shell, b, c]
-  for (let s = 0; s < 6; s++) await clock.advance(1000)
+  for (let s = 0; s < 12; s++) await clock.advance(1000)
   expect(set.length).toBe(2)
 })
 
@@ -602,10 +608,10 @@ test('on a Windows PC the line above the prompt reads one PowerShell look, three
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
   await clock.advance(1000)
-  // Six seconds on is too soon for another look; fifteen give the second, and the speeds
+  // Six seconds on is too soon for another look; thirty give the second, and the speeds
   await clock.advance(6000)
   expect(n).toBe(1)
-  await clock.advance(9000)
+  await clock.advance(24000)
   await clock.advance(1000)
   expect(n).toBe(2)
   const desk = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)

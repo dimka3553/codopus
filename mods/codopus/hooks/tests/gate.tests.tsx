@@ -2299,7 +2299,7 @@ test('a payment waits for one clear confirmation, whatever the task called it: t
   expect(aims[0]?.slice(1)).toEqual(['pay-1', 'aim', 'js', "[...document.querySelectorAll('button')].find(b => b.innerText.includes('Send payment')).click()"])
   expect(await texts()).toEqual(expect.arrayContaining([ASK, expect.stringMatching(/^Confirm/)]))
   const about = (await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? '')).join('\n')
-  for (const words of ['- From: FaceIQ Labs Checking ••5694', '- To: Clipify', '- Amount: $100.00', '- Method: ACH', "It can't be undone", 'The picture is the task\'s screen as it is now, with “Send payment” marked in red.']) expect(about).toContain(words)
+  for (const words of ['- From: FaceIQ Labs Checking ••5694', '- To: Clipify', '- Amount: $100.00', '- Method: ACH', "It can't be undone", 'The picture is my screen as it is now, with “Send payment” marked in red.']) expect(about).toContain(words)
   // (and no line on where its words came from: 9 Dec)
   expect(about).not.toMatch(/Codopus read|not from what the task said/)
   // with a picture of the task's screen taken as it asks, the press outlined where the screen read it, shown on the card
