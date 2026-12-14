@@ -1,0 +1,4 @@
+- Codopus's tank grows faster for people who work a little: finishing a task pays 25 pearls beside its minutes, your first task each day pays 50 more, and the first 12 tasks a day pay in full.
+- Codopus's tank costs less early on: the small tank is 750 pearls, the medium 2,500, the large 8,000, the auto feeder 10,000, and cheaper clothes and decorations cost about a third. The biggest tank and the rarest pieces stay long goals.
+- A fish holds a day of food, so looking in once a day keeps it growing. A new fish comes half full, and each flake adds 1.2 hours.
+- Levels come sooner at the start, and buying fish no longer counts toward your level, as you can sell them again.
