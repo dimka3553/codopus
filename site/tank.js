@@ -57,7 +57,7 @@
       f.rarest ? chip(`Rarest: ${f.rarest.name}, ${f.rarest.secret ? 'secret' : f.rarest.rarity}`, `<img class="tv-fish" src="${esc(f.rarest.art)}" alt=""><img class="tv-gem" src="${esc(f.art.rarity[f.rarest.secret ? 'secret' : f.rarest.rarity])}" alt=""><span class="tv-rarest">${esc(f.rarest.name)}</span>`, ' is-' + (f.rarest.secret ? 'secret' : f.rarest.rarity)) : '',
       f.golden ? chip(f.golden === 1 ? '1 golden fish' : f.golden + ' golden fish', `${icon(f.art.golden, ' is-gold')}<b>${f.golden}</b>`, ' is-golden') : '',
       chip(f.decor === 1 ? '1 decoration' : f.decor + ' decorations', `${icon(f.art.decor)}<b>${f.decor}</b>`),
-      f.eggs ? chip(f.eggs === 1 ? '1 egg in the cove' : f.eggs + ' eggs in the cove', `${icon(f.art.egg)}<b>${f.eggs}</b>`) : '',
+      f.eggs ? chip(f.eggs === 1 ? '1 egg in the cove' : f.eggs + ' eggs in the cove', `<img class="tv-egg" src="${esc(f.art.egg)}" alt=""><b>${f.eggs}</b>`) : '',
     ].join('')
     const label = `${visit.name}'s tank: ${TANK_NAMES[size] || size}, ${f.fish === 1 ? '1 fish' : f.fish + ' fish'}, ${f.decor === 1 ? '1 decoration' : f.decor + ' decorations'}, Codopus at level ${visit.level}`
     el.innerHTML = top(back, visit.name) + `<header class="tv-head">
@@ -77,8 +77,20 @@
     return { name: visit.name, title: `${visit.name}'s tank` }
   }
 
+  // A card's tank come alive: the scene drawn small in el over the card's still picture, faded in once drawn. Resolves to a
+  // function that takes it down, or null when the tank can't be drawn (the still picture stays)
+  const mini = async (el, name, rpc, ids) => {
+    const [answer, view] = await Promise.all([rpc('tank_public', { p_name: name }), loadView()])
+    const visit = view.visitOf(answer, Date.now(), ids)
+    if (!visit || !el.isConnected) return null
+    const down = view.mount(el, visit, `${visit.name}'s tank`)
+    setTimeout(() => el.classList.add('is-in'), 400)
+    return down
+  }
+
   window.CodopusTank = {
     show,
+    mini,
     // Takes the tank down (its scene stops and its loops end)
     close() { asking++; stop() },
   }

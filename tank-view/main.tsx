@@ -14,9 +14,10 @@ import {
   TANK_SIZES,
   type TankSize,
   badges,
+  breeding,
   fishArt,
   speciesInfo,
-  ui,
+  uiAll,
 } from "@tank/art";
 import { TANK_GEOMETRY } from "@tank/art/geometry";
 import { type StageNo, decorArtOf, stageOf } from "@tank/model";
@@ -52,8 +53,9 @@ export interface Visit {
   readonly world: SceneWorld;
 }
 
-/** tank_public's answer, read leniently, as the scene's world; null when there is no tank to show. */
-export function visitOf(answer: unknown, now = Date.now()): Visit | null {
+/** tank_public's answer, read leniently, as the scene's world; null when there is no tank to show. Tanks drawn at once on
+ * one page (the board's cards) each number their fish and eggs from their own `ids`, as the scene's parts share one bus. */
+export function visitOf(answer: unknown, now = Date.now(), ids = 0): Visit | null {
   if (!answer || typeof answer !== "object") return null;
   const t = obj(answer);
   const size = text(t.tank);
@@ -71,7 +73,7 @@ export function visitOf(answer: unknown, now = Date.now()): Visit | null {
     const grown = f.grown === true;
     return [
       {
-        id: i + 1,
+        id: ids + i + 1,
         species,
         rarity: info.rarity,
         secret: info.secret,
@@ -100,7 +102,7 @@ export function visitOf(answer: unknown, now = Date.now()): Visit | null {
           pairs: [],
           eggs: list(c.eggs).map(
             (raw, i): EggView => ({
-              id: 1000 + i,
+              id: ids + 500 + i,
               pairId: null,
               rarity: rarityOf(obj(raw).rarity),
               golden: obj(raw).golden === true,
@@ -164,18 +166,18 @@ export function factsOf(visit: Visit) {
     },
     art: {
       badge: badges[visit.stage],
-      fish: ui.icon_tab_fish,
-      decor: ui.icon_tab_decor,
-      tanks: ui.icon_tab_tanks,
-      golden: ui.icon_golden,
-      egg: ui.icon_egg_timer,
+      fish: uiAll.icon_tab_fish!,
+      decor: uiAll.icon_tab_decor!,
+      tanks: uiAll.icon_tab_tanks!,
+      golden: uiAll.icon_golden!,
+      egg: breeding.egg_state_laid,
       rarity: {
-        common: ui.rarity_common,
-        uncommon: ui.rarity_uncommon,
-        rare: ui.rarity_rare,
-        epic: ui.rarity_epic,
-        legendary: ui.rarity_legendary,
-        secret: ui.rarity_secret,
+        common: uiAll.rarity_common!,
+        uncommon: uiAll.rarity_uncommon!,
+        rare: uiAll.rarity_rare!,
+        epic: uiAll.rarity_epic!,
+        legendary: uiAll.rarity_legendary!,
+        secret: uiAll.rarity_secret!,
       } as Record<Rarity | "secret", string>,
     },
   };
@@ -259,7 +261,7 @@ export function mount(el: HTMLElement, visit: Visit, label: string): () => void 
   root.render(<PublicTank visit={visit} label={label} />);
   return () => {
     root.unmount();
-    sceneBus.clear();
+    for (const f of visit.world.fish) sceneBus.forgetFish(f.id);
   };
 }
 

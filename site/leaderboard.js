@@ -146,12 +146,15 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
   }
   const badge = t => { const n = stageNo(t); return '/tank-art/ui/badge-' + String(n).padStart(2, '0') + '-' + STAGE_NAMES[n - 1].toLowerCase().replace(/[^a-z]+/g, '-') + '.svg' }
   const pc = v => (+v.toFixed(3)) + '%'
-  const thumb = (t, cls = '') => {
-    const [x, y, w, h, mid] = TANK_VIEW[t.tank], n = stageNo(t)
-    const fh = 150 * STAGE_SCALE[n - 1], fw = fh * 128 / 136
+  // zoom > 1 looks closer, about him (the small one by a name); grow draws him larger than life, to be seen in a small picture
+  const thumb = (t, cls = '', zoom = 1, grow = 1.2) => {
+    const v = TANK_VIEW[t.tank], n = stageNo(t), mid = v[4]
+    const w = v[2] / zoom, h = v[3] / zoom
+    const x = Math.min(Math.max(600 - w / 2, v[0]), v[0] + v[2] - w), y = Math.min(Math.max(mid - h * 0.5, v[1]), v[1] + v[3] - h)
+    const fh = 150 * STAGE_SCALE[n - 1] * grow, fw = fh * 128 / 136
     return `<span class="lb-thumb${cls}" aria-hidden="true"><img class="lb-thumb-tank" src="/tank-art/tanks/${t.tank}-day.svg" alt="" loading="lazy" decoding="async" style="left:${pc(-x / w * 100)};top:${pc(-y / h * 100)};width:${pc(1200 / w * 100)};height:${pc(675 / h * 100)}"><img class="lb-thumb-codo" src="/tank-art/codopus/${n === 1 ? 'hatchling' : 'idle'}.svg" alt="" loading="lazy" decoding="async" style="left:${pc((600 - fw / 2 - x) / w * 100)};top:${pc((mid - fh * 0.55 - y) / h * 100)};height:${pc(fh / h * 100)}"></span>`
   }
-  const card = t => `<li><a class="lb-card" href="${esc(withTank(t.name))}" data-tank="${esc(t.name)}" aria-label="Visit ${esc(t.name)}'s tank: level ${t.level}">${thumb(t)}<span class="lb-card-foot"><img src="${badge(t)}" alt="" loading="lazy" width="28" height="28"><b>${esc(t.name)}</b><span class="lb-lv">Lv ${t.level}</span></span></a></li>`
+  const card = t => `<li><a class="lb-card" href="${esc(withTank(t.name))}" data-tank="${esc(t.name)}" aria-label="Visit ${esc(t.name)}'s tank: level ${t.level}">${thumb(t, '', 1, 1.5).replace('</span>', '<span class="lb-live" aria-hidden="true"></span></span>')}<span class="lb-card-foot"><img src="${badge(t)}" alt="" loading="lazy" width="28" height="28"><b>${esc(t.name)}</b><span class="lb-lv">Lv ${t.level}</span></span></a></li>`
   // The tanks one can visit, above the board; while nobody shows one, a quiet word that they come here
   const tankStrip = () => {
     if (!tanksRead) return ''
@@ -169,13 +172,14 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
   // ---- a visit: the tank in the page, the board hidden under it until the visitor goes back ----
   const visitEl = $('#lb-visit'), tanksEl = $('#lb-tanks'), boardParts = ['.lb-head', '#lb-tanks', '.lb-bar', '#lb-view', '#join'].map(s => $(s))
   let visiting = ''
+  const loadScript = () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/tank.js'; s.onload = ok; s.onerror = () => { tankScript = null; no() }; document.head.appendChild(s) })
   const openTank = name => {
     visiting = name
     boardParts.forEach(e => { e.hidden = true })
     visitEl.hidden = false
     document.title = name + '\'s tank · Codopus'
     window.scrollTo(0, 0)
-    tankScript = tankScript || new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/tank.js'; s.onload = ok; s.onerror = () => { tankScript = null; no() }; document.head.appendChild(s) })
+    tankScript = tankScript || loadScript()
     tankScript.then(() => window.CodopusTank.show(visitEl, name, call, withTank('')).then(r => {
       if (r && visiting === name) document.title = r.title + ' · Codopus'
     })).catch(() => { visitEl.innerHTML = `<p class="lb-back"><a href="${esc(withTank(''))}" data-tv-back>Back to the leaderboard</a></p><p class="soft">Couldn't open the tank. Try again in a moment.</p>` })
@@ -213,7 +217,31 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
   const paint = html => {
     if (html !== shown) { view.innerHTML = html; shown = html }
     const next = who ? '' : tankStrip() // the tanks to visit, over the board's range
-    if (next !== strip) { tanksEl.innerHTML = next; strip = next }
+    if (next !== strip) { stopCards(); tanksEl.innerHTML = next; strip = next; liveCards(tanksEl) }
+    if (html !== shownCards) { shownCards = html; liveCards(view) } // a person's own card
+  }
+
+  // The first few cards come alive (the app's scene, small) once they are on screen and the page is idle; the rest stay still.
+  // Each scene stops itself off screen; a card painted over is taken down
+  const LIVE = 4
+  let live = [], shownCards = '', drawn = 0
+  const stopCards = () => { live.forEach(l => { l.io.disconnect(); l.down.then(d => d && d()) }); live = [] }
+  const liveCards = root => {
+    if (!('IntersectionObserver' in window)) return
+    live = live.filter(l => l.el.isConnected || (l.io.disconnect(), l.down.then(d => d && d()), false))
+    root.querySelectorAll('.lb-card .lb-live').forEach(el => {
+      if (live.length >= LIVE || live.some(l => l.el === el)) return
+      const name = el.closest('[data-tank]').dataset.tank, ids = (++drawn % 50 + 1) * 10000
+      const l = { el, down: Promise.resolve(null) }
+      l.io = new IntersectionObserver(es => {
+        if (!es.some(e => e.isIntersecting)) return
+        l.io.disconnect()
+        const go = () => { tankScript = tankScript || loadScript(); l.down = tankScript.then(() => window.CodopusTank.mini(el, name, call, ids)).catch(() => null) }
+        'requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 2000 }) : setTimeout(go, 300)
+      }, { rootMargin: '120px' })
+      l.io.observe(el)
+      live.push(l)
+    })
   }
   const paintRange = () => document.querySelectorAll('#lb-range button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.range === range)))
 
@@ -234,7 +262,7 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
         ? `<a href="${esc(personLink(r.name))}">${esc(r.name)}</a>`
         : `${esc(r.name)} <span class="lb-private">private</span>`
       const t = tanks.get(r.name)
-      const tank = t ? `<a class="lb-tank" href="${esc(withTank(r.name))}" data-tank="${esc(r.name)}" aria-label="Visit ${esc(r.name)}'s tank, level ${t.level}" title="Visit tank">${thumb(t, ' is-row')}<span class="lb-lv">Lv ${t.level}</span></a>` : ''
+      const tank = t ? `<a class="lb-tank" href="${esc(withTank(r.name))}" data-tank="${esc(r.name)}" aria-label="Visit ${esc(r.name)}'s tank, level ${t.level}" title="Visit tank">${thumb(t, ' is-row', 2.2, 1.6)}<span class="lb-lv">Lv ${t.level}</span></a>` : ''
       return `<tr${t ? ' class="has-tank"' : ''}><td class="lb-rank">${r.rank}</td><td class="lb-who">${name}${tank}</td><td class="num">${hours(f.work)}</td><td class="num">${hours(f.clock)}</td><td class="num">${eff(f)}</td><td>${r.model ? esc(modelName(r.model)) : '–'}</td><td class="num">${tokens(f.tokens)}</td><td class="num">${money(f.cost)}</td><td class="num">${count(f.tasks)}</td></tr>`
     }).join('')
     return `<div class="lb-scroll"><table class="lb-table"><thead><tr><th>#</th><th>Username</th>${head('work', 'Time of work')}${head('clock', 'Time on the clock')}${head('efficiency', 'Efficiency')}<th>Favourite model</th>${head('tokens', 'Tokens')}${head('cost', 'API cost')}<th class="num">Tasks done</th></tr></thead><tbody>${body}</tbody></table></div>

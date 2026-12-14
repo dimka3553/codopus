@@ -4,7 +4,7 @@
 #   sh tank-view/build.sh <the Codopus app checkout, with its packages installed>
 set -e
 APP_DIR=$(cd "${1:?usage: sh tank-view/build.sh <app checkout>}" && pwd)
-export APP_DIR
+export APP_DIR NODE_ENV=production
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$APP_DIR/apps/web"
 ./node_modules/.bin/vp build --config "$here/vite.config.mjs" --logLevel warn

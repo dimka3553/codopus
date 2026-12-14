@@ -1,0 +1,2 @@
+- On codopus.ai's leaderboard, the tanks you can visit come first, as cards that come alive with the tank itself, and each shown player's row has a small picture of their tank with their level.
+- A visited tank is the app's own tank, moving as it does in Codopus, with the player's stage and level and a few chips: the tank, the fish, the rarest fish, golden fish and decorations. It has a link you can copy and share, and a way back to the board.

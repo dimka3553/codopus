@@ -4,6 +4,8 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+// a production build: JSX compiled for React's production runtime
+process.env.NODE_ENV = 'production'
 const here = dirname(fileURLToPath(import.meta.url))
 const app = process.env.APP_DIR
 if (!app) throw new Error('APP_DIR: the Codopus app checkout to build the tank scene from')
@@ -33,6 +35,7 @@ const stubParts = {
 }
 
 export default {
+  mode: 'production',
   root: here,
   base: '/tank-view/',
   publicDir: false,
