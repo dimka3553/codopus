@@ -23,14 +23,14 @@ const tokensOnly = {
   },
 }
 
-// The shop's parts bring the app's tooltips and with them much of the app: the scene gets two small stand-ins instead
-const stubParts = {
-  name: 'stub-shop-parts',
+// The app's tooltips bring much of the app: the scene's parts get a stand-in that draws only what it wraps
+const stubTooltip = {
+  name: 'stub-tooltip',
   enforce: 'pre',
   async resolveId(source, importer, options) {
-    if (!/shop\/parts$/.test(source) || !importer) return null
+    if (!/components\/ui\/shared-tooltip$/.test(source) || !importer) return null
     const found = await this.resolve(source, importer, { ...options, skipSelf: true })
-    return found && found.id.endsWith('/codopus/tank/shop/parts.tsx') ? join(here, 'stub-parts.tsx') : null
+    return found && found.id.endsWith('/components/ui/shared-tooltip.tsx') ? join(here, 'stub-tooltip.tsx') : null
   },
 }
 
@@ -40,7 +40,7 @@ export default {
   base: '/tank-view/',
   publicDir: false,
   cacheDir: join(process.env.TMPDIR || '/tmp', 'codopus-tank-view-cache'),
-  plugins: [tokensOnly, stubParts, react()],
+  plugins: [tokensOnly, stubTooltip, react()],
   resolve: {
     alias: [
       { find: '@tank', replacement: join(web, 'src/codopus/tank') },
