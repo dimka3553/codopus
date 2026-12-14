@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.523 · 14 December 2026
+- codopus.ai offers the Windows and Linux apps that are out at any moment, with their version, and no longer drops them each time a newer Mac version goes out first.
+- Release posts in Discord say what the release changed, and the app's carry a download link for the Mac, Windows and Linux.
+
 ## 0.2.522 · 14 December 2026
 - New fish tanks start public on the leaderboard; a tank already there keeps the choice its owner made.
 
