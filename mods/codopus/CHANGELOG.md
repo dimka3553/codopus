@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.526 · 14 December 2026
+- The leaderboard masks slurs in names with stars, on codopus.ai's board, people's pages, tank visits and link previews, for names already there too.
+
 ## 0.2.525 · 14 December 2026
 - codopus.ai's landing page has a fish tank section: Codopus swims in the app's own tank among fish and decorations, by day, or by night when your Mac is in dark mode.
 - codopus.ai describes each task as opening a browser of its own.

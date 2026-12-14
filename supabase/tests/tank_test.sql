@@ -1075,11 +1075,11 @@ select t.eq('a private tank stays private', jsonb_build_array(public.tank_public
 select t.eq('hatching again keeps it private', jsonb_build_array((public.tank_hatch(t.k('dima'), 'UTC')->>'hatched_now')::boolean, public.tank_public('dima')), '[false, null]'::jsonb);
 select t.err('only allowed names may show while the game is not open', $$select public.tank_show(t.k('eve'), true)$$, 'tanks cannot be shown yet: the game is not open to everyone');
 select t.eq('shown', public.tank_show(t.k('dima'), true)->'public', '{"shown": true, "hidden": false, "may_show": true}'::jsonb);
-select t.eq('in the public list', public.tank_public_list(), '[{"name": "dima", "level": 1, "stage": "Hatchling", "tank": "small"}]'::jsonb);
+select t.eq('in the public list', public.tank_public_list(), '[{"name": "dima", "shown": "dima", "level": 1, "stage": "Hatchling", "tank": "small"}]'::jsonb);
 insert into tank.ledger(name, at, day, amount, what, ref) values ('dima', '2026-12-01 12:00+00', '2026-12-01', 1000, 'task', 'test');
 select public.tank_fish_buy(t.k('dima'), 'byte_minnow'), public.tank_food_buy(t.k('dima'), 'flakes_tub');
 select t.eq('a visitor sees the tank, nothing of pearls, tasks or the ledger (its flakes, 20 pearls spent, took him to level 2; the fish''s price adds none)', public.tank_public('dima'),
-  '{"name": "dima", "level": 2, "stage": "Hatchling", "tank": "small", "night": false, "wearing": {"hat": null, "glasses": null, "neck": null, "held": null, "effect": null},
+  '{"name": "dima", "shown": "dima", "level": 2, "stage": "Hatchling", "tank": "small", "night": false, "wearing": {"hat": null, "glasses": null, "neck": null, "held": null, "effect": null},
     "decorations": ["starfish", "pebble_pile"], "decor_at": {}, "fish": [{"species": "byte_minnow", "golden": false, "grown": false, "growth": 0, "hungry": false, "fullness": 0.5}], "cove": null,
     "hatch_day": true, "level_up_at": "2026-12-20T12:00:00+00:00"}'::jsonb);
 create table t.night(h text, n boolean);
@@ -1098,8 +1098,8 @@ update tank.eggs set species = 'lint_puffer', golden = true where pair_id = (sel
 select t.eq('a public cove: pairs counted, eggs by rarity and goldenness only', public.tank_public('dima')->'cove', '{"size": "small", "fits": true, "pairs": 1, "eggs": [{"rarity": "common", "golden": true}]}'::jsonb);
 update tank.players set level_up_at = '2026-12-20 11:00+00' where name = 'dima';
 select t.eq('public: when he last levelled up', public.tank_public('dima')->>'level_up_at', '2026-12-20T11:00:00+00:00');
-select t.eq('the public list: name, level, stage, tank', (select jsonb_agg(distinct k) from jsonb_array_elements(public.tank_public_list()) e, jsonb_object_keys(e) k),
-  '["level", "name", "stage", "tank"]'::jsonb);
+select t.eq('the public list: name, shown name, level, stage, tank', (select jsonb_agg(distinct k) from jsonb_array_elements(public.tank_public_list()) e, jsonb_object_keys(e) k),
+  '["level", "name", "shown", "stage", "tank"]'::jsonb);
 update tank.settings set open_to_all = true;
 select t.eq('a game open to all lets anyone show', public.tank_show(t.k('eve'), true)->'public', '{"shown": true, "hidden": false, "may_show": true}'::jsonb);
 update tank.settings set open_to_all = false;
@@ -1135,7 +1135,21 @@ select t.eq('a tank not shown: none on the board', jsonb_build_array(t.row('all'
 select t.eq('the rest of the Tank sort goes by work', (select bool_and(leaderboard.num(a->'f'->'work') >= leaderboard.num(b->'f'->'work'))
   from jsonb_array_elements(public.lb_board('all', 'tank')) with ordinality x(a, i) join jsonb_array_elements(public.lb_board('all', 'tank')) with ordinality y(b, j) on j = i + 1 where i > 1), true);
 select t.eq('every row keeps its keys', (select jsonb_agg(distinct k order by k) from jsonb_array_elements(public.lb_board('all', 'tank')) e, jsonb_object_keys(e) k),
-  '["f", "is_public", "model", "name", "rank", "tank", "total", "updated_at"]'::jsonb);
+  '["f", "is_public", "model", "name", "rank", "shown", "tank", "total", "updated_at"]'::jsonb);
+-- A name as everyone sees it: slurs masked however they are cased, spaced or spelt, ordinary names that hold the same letters kept
+select t.eq('masked: ' || n, leaderboard.shown_name(n), want) from (values ('nigger', '******'), ('NiGgEr_99', '******_99'),
+  ('n_i_g_g_e_r', '***********'), ('n1gg3r', '******'), ('niggggerKing', '********King'), ('f4gg0t', '******'), ('R3TARD', '******'),
+  ('Big-Fag', 'Big-***'), ('coon99', '****99'), ('BigCoon', 'Big****'), ('c00ns', '*****'), ('spic-lover', '****-lover'),
+  ('kike_x', '****_x'), ('PAKI-bob', '****-bob'), ('t_r_a_n_n_y', '***********'),
+  ('Raccoon', 'Raccoon'), ('tycoon42', 'tycoon42'), ('Cocoon', 'Cocoon'), ('Spicer', 'Spicer'), ('spicy_dev', 'spicy_dev'),
+  ('Pakistan_dev', 'Pakistan_dev'), ('Sniggers', 'Sniggers'), ('niggardly', 'niggardly'), ('fireretardant', 'fireretardant'),
+  ('Nigeria', 'Nigeria'), ('Nigel', 'Nigel'), ('Montenegro', 'Montenegro'), ('Japan_fan', 'Japan_fan'), ('Fagin', 'Fagin'),
+  ('vandyke', 'vandyke'), ('Scunthorpe', 'Scunthorpe'), ('dima', 'dima'), ('mira_k', 'mira_k')) f(n, want);
+select t.join('Big_Coon', 1e9);
+select t.eq('the board and the person show the masked name and keep the account''s own',
+  jsonb_build_array(t.row('all', 'work', 'Big_Coon')->>'shown', public.lb_person('big_coon')->>'name', public.lb_person('big_coon')->>'shown'),
+  '["Big_****", "Big_Coon", "Big_****"]'::jsonb);
+select public.lb_leave(t.k('Big_Coon'));
 select t.eq('the person: the same tank', public.lb_person('dima')->'tank', t.row('all', 'tank', 'dima')->'tank');
 update tank.players set hidden = true where name = 'dima';
 select t.eq('hidden: no tank, and no place by it', jsonb_build_array(public.lb_person('dima')->'tank', leaderboard.tank_xp('dima'), t.row('all', 'work', 'dima')->'tank'), '[null, 0, null]'::jsonb);

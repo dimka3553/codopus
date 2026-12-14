@@ -112,7 +112,7 @@ const personCard = (p: any, rg: string, octo: string | null) => {
   const bars = timelineBars(p.timeline, rg, 1072, 150)
   return frame([
     h('div', { style: { display: 'flex', alignItems: 'baseline', marginTop: 26 } },
-      h('div', { style: { fontSize: 84, fontWeight: 700, letterSpacing: -2 } }, String(p.name ?? '').slice(0, 20)),
+      h('div', { style: { fontSize: 84, fontWeight: 700, letterSpacing: -2 } }, String(p.shown || p.name || '').slice(0, 20)),
       h('div', { style: { fontSize: 30, color: PURPLE, fontWeight: 700, marginLeft: 24 } }, `${rank} · ${RANGES[rg]}`)),
     h('div', { style: { display: 'flex', marginTop: 22 } }, stat(hours(num(f.work)), 'time of work'), stat(hours(num(f.clock)), 'time on the clock'), stat(times(f), 'efficiency')),
     h('div', { style: { display: 'flex', marginTop: 18, fontSize: 26, color: SOFT } },
@@ -122,7 +122,7 @@ const personCard = (p: any, rg: string, octo: string | null) => {
     bars.length
       ? h('div', { style: { display: 'flex', position: 'relative', width: 1072, height: 150, marginTop: 'auto', background: RAISED } },
           ...bars.map(b => h('div', { style: { position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h, background: b.c } })))
-      : h('div', { style: { display: 'flex', marginTop: 'auto', fontSize: 24, color: SOFT } }, p.is_public ? 'No tasks in this range yet.' : `${p.name} keeps the rest of their stats private.`),
+      : h('div', { style: { display: 'flex', marginTop: 'auto', fontSize: 24, color: SOFT } }, p.is_public ? 'No tasks in this range yet.' : `${p.shown || p.name} keeps the rest of their stats private.`),
   ], octo)
 }
 
@@ -135,7 +135,7 @@ const boardCard = (rows: any[], rg: string, octo: string | null) =>
         r
           ? h('div', { style: { display: 'flex', alignItems: 'center', fontSize: 30, padding: '10px 0', borderTop: '1px solid #2A2A2A' } },
               h('div', { style: { width: 60, color: PURPLE, fontWeight: 700 } }, String(r.rank)),
-              h('div', { style: { width: 330, fontWeight: 700 } }, String(r.name ?? '').slice(0, 20)),
+              h('div', { style: { width: 330, fontWeight: 700 } }, String(r.shown || r.name || '').slice(0, 20)),
               h('div', { style: { width: 230 } }, hours(num(r.f?.work))),
               h('div', { style: { width: 160, color: SOFT } }, times(r.f ?? {})),
               h('div', { style: { color: SOFT } }, modelName(r.model)))

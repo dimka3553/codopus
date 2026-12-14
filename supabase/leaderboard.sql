@@ -325,6 +325,63 @@ begin
   return found;
 end $$;
 
+-- A name as everyone sees it: the board's one rule for slurs, used by every answer that shows a name (as `shown`), so the site,
+-- its link previews and the app mask alike while `name` stays the account's own, for links, lookups and knowing whose row is yours.
+-- The name is read lower case, without its _ and - and with digits read as letters (0 o, 1 i, 3 e, 4 a, 5 s, 7 t); letters may
+-- repeat. `anywhere` words are masked wherever they sit, except inside an ordinary word listed in `ok` (snigger); `whole` words only
+-- as a word of their own (between the name's ends, _ or -, a capital after a small letter, or another digit), with a plural s, so
+-- Raccoon, Spicer and Pakistan stay. The letters of what matched, and the _ or - between them, become *.
+create or replace function leaderboard.shown_name(n text) returns text language plpgsql immutable set search_path = '' as $$
+declare
+  anywhere text[] := array['nigger', 'nigga', 'niglet', 'faggot', 'retard', 'tranny', 'shemale', 'wetback', 'towelhead', 'raghead',
+    'golliwog', 'mongoloid', 'beaner'];
+  whole text[] := array['fag', 'coon', 'spic', 'spick', 'kike', 'chink', 'gook', 'paki', 'dyke', 'negro', 'jap', 'wog', 'nig'];
+  ok text[] := array['snigger', 'niggard', 'retardant', 'retardation'];
+  low text := lower(coalesce(n, '')); s text := ''; at int[] := '{}'; cut boolean[] := '{}';
+  safe boolean[]; hide boolean[]; w text; k int; e int; m text; found_any boolean := false; out text := '';
+begin
+  for i in 1 .. length(low) loop
+    continue when substr(low, i, 1) in ('_', '-');
+    -- a word starts here: the name's start, a _ or - before it, a capital after a small letter, or a digit read as itself beside it
+    cut := cut || (cardinality(at) = 0 or at[cardinality(at)] < i - 1
+      or substr(n, i, 1) ~ '[A-Z]' and substr(n, i - 1, 1) ~ '[a-z0-9]'
+      or substr(low, i, 1) ~ '[2689]' or substr(low, i - 1, 1) ~ '[2689]');
+    s := s || translate(substr(low, i, 1), '013457', 'oieast');
+    at := at || i;
+  end loop;
+  safe := array_fill(false, array[length(s) + 1]); hide := array_fill(false, array[length(low)]);
+  foreach w in array ok loop
+    k := strpos(s, w);
+    while k > 0 loop
+      for j in k .. k + length(w) - 1 loop safe[j] := true; end loop;
+      k := case when strpos(substr(s, k + 1), w) > 0 then k + strpos(substr(s, k + 1), w) else 0 end;
+    end loop;
+  end loop;
+  for k in 1 .. length(s) loop
+    foreach w in array anywhere loop
+      m := substring(substr(s, k) from '^(' || regexp_replace(w, '(.)', '\1+', 'g') || ')');
+      continue when m is null or not (false = any(safe[k : k + length(m) - 1]));
+      for j in at[k] .. at[k + length(m) - 1] loop hide[j] := true; end loop;
+      found_any := true;
+    end loop;
+    continue when not cut[k];
+    foreach w in array whole loop
+      foreach m in array array[substring(substr(s, k) from '^(' || regexp_replace(w, '(.)', '\1+', 'g') || 'e?s+)'),
+        substring(substr(s, k) from '^(' || regexp_replace(w, '(.)', '\1+', 'g') || ')')] loop
+        continue when m is null;
+        e := k + length(m) - 1;
+        continue when e < length(s) and not cut[e + 1];
+        for j in at[k] .. at[e] loop hide[j] := true; end loop;
+        found_any := true;
+        exit;
+      end loop;
+    end loop;
+  end loop;
+  if not found_any then return n; end if;
+  for i in 1 .. length(low) loop out := out || case when hide[i] then '*' else substr(n, i, 1) end; end loop;
+  return out;
+end $$;
+
 -- The top 10 of a range by one figure ('work', 'talk', 'tank': the tank's XP, or as before 'clock', 'efficiency', 'tokens', 'cost'),
 -- ties by work, with how many are on the board and each one's tank where it shows (else null)
 create or replace function public.lb_board(p_range text default 'd7', p_sort text default 'work') returns jsonb
@@ -336,7 +393,7 @@ language sql stable security definer set search_path = '' as $$
     select *, row_number() over (order by case when p_sort = 'tank' then xp else leaderboard.score(s, p_sort) end desc, leaderboard.score(s, 'work') desc, name) as rank,
       count(*) over () as total from rows
   )
-  select coalesce(jsonb_agg(jsonb_build_object('rank', rank, 'name', name, 'is_public', is_public, 'updated_at', updated_at, 'total', total,
+  select coalesce(jsonb_agg(jsonb_build_object('rank', rank, 'name', name, 'shown', leaderboard.shown_name(name), 'is_public', is_public, 'updated_at', updated_at, 'total', total,
     'model', leaderboard.top_model(s), 'f', leaderboard.f(s), 'tank', leaderboard.tank_of(name)) order by rank), '[]'::jsonb)
   from ranked where rank <= 10
 $$;
@@ -359,7 +416,7 @@ begin
         from jsonb_array_elements(case when jsonb_typeof(s->'models') = 'array' then s->'models' else '[]'::jsonb end) with ordinality as e(m, i) where i <= 12), 'todos', leaderboard.num(s->'todos'), 'flows', leaderboard.num(s->'flows'),
       'most', leaderboard.num(s->'most'), 'per_task', leaderboard.num(s->'per_task')) else leaderboard.f(s) end);
   end loop;
-  return jsonb_build_object('name', p.name, 'is_public', p.is_public, 'joined_at', p.joined_at, 'updated_at', leaderboard.sent_at(p),
+  return jsonb_build_object('name', p.name, 'shown', leaderboard.shown_name(p.name), 'is_public', p.is_public, 'joined_at', p.joined_at, 'updated_at', leaderboard.sent_at(p),
     'accounts', 1 + (select count(*) from leaderboard.parts where name = p.name),
     'total', (select count(*) from leaderboard.people), 'ranks', ranks, 'stats', stats, 'model', models,
     'timeline_public', p.timeline_public, 'tank', leaderboard.tank_of(p.name),
