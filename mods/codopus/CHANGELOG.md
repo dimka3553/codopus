@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.520 · 14 December 2026
+- On your leaderboard profile, long times, your tank, its level and the fish count fit their cards even on a phone or in a split window.
+
 ## 0.2.519 · 14 December 2026
 - You can open the leaderboard from the top of codopus.ai, including on your phone.
 
