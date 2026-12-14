@@ -446,7 +446,14 @@ for try in 1 2 3 4 5; do
     rm -f "$notes" "$notes.err"
     git -C "$top" fetch -q "$REMOTE" "$MAIN"
     echo "released ${label}${what} as $sha"
-    [ "$NAME" = Codopus ] && [ -n "${ver:-}" ] && echo "Codopus $ver is out: once the panel shows it (at its next look, or at once with Config's Check now), press Update, then type /reload-plugins in each open chat."
+    # What the person does once it is out, said for the product it is, by name: only the plugin (its version in a
+    # .claude-plugin/plugin.json) is loaded again with /reload-plugins; the Codopus app takes one press of Update, nothing after it
+    if [ "$NAME" = Codopus ] && [ -n "${ver:-}" ]; then
+      case /$VERSION_FILE in
+        */.claude-plugin/plugin.json) echo "The Codopus plugin $ver is out: once the panel shows it (at its next look, or at once with Config's Check now), press Update, then type /reload-plugins in each open chat." ;;
+        *) echo "The Codopus app $ver is out: press Update when the app shows it." ;;
+      esac
+    fi
     cd "$top" || exit 0
     if [ -n "$AFTER" ]; then bash -c "$AFTER" || say "released, but the after-step failed"; fi
     [ -n "$failed" ] && die "$failed" 4
