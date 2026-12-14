@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 24" width="96" height="24">
-<!-- v2 float shadow: drop on the sand under a swimming creature. Width = creature width; opacity falls with height (see STYLE-v2). -->
-<defs><filter id="fshadow-blur" x="-30%" y="-100%" width="160%" height="300%"><feGaussianBlur stdDeviation="3.5"/></filter></defs>
-<ellipse cx="48" cy="12" rx="38" ry="5" fill="#0B2740" fill-opacity=".22" filter="url(#fshadow-blur)"/>
-</svg>

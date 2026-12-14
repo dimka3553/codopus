@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="48" height="48">
+<!-- v2 Falling fish-food flake particle A (orange). 96 grid, drawn big, shown at 6 to 10 px. Ids prefixed "pfa-". -->
+<defs>
+<filter id="pfa-vol-l" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="1.14" result="g0"/><feOffset in="SourceAlpha" dx="0" dy="-1.2"/><feGaussianBlur stdDeviation="0.2"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#E3F6FF" flood-opacity="0.38"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="g0"/><feMergeNode in="ri"/></feMerge></filter>
+<filter id="pfa-blur-s" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.2"/></filter>
+<linearGradient id="pfa-form" x1=".3" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".7"/><stop offset=".42" stop-color="#FFFFFF" stop-opacity="0"/><stop offset=".58" stop-color="#123B5C" stop-opacity="0"/><stop offset="1" stop-color="#123B5C" stop-opacity=".6"/></linearGradient>
+<path id="pfa-flake" d="M24 28 70 20 74 66 30 76Z"/>
+<mask id="pfa-flake-m" maskUnits="userSpaceOnUse" x="-60" y="-60" width="220" height="220"><use href="#pfa-flake" fill="#fff" stroke="#fff" stroke-width="14" stroke-linejoin="round"/></mask>
+</defs>
+<g filter="url(#pfa-vol-l)"><use href="#pfa-flake" fill="#EC6A1F" stroke="#EC6A1F" stroke-width="14" stroke-linejoin="round"/><rect x="17" y="13" width="64" height="70" fill="url(#pfa-form)" mask="url(#pfa-flake-m)" style="mix-blend-mode:soft-light"/></g><g mask="url(#pfa-flake-m)"><ellipse cx="36" cy="32" rx="11" ry="4" transform="rotate(-12 36 32)" fill="#FFFFFF" opacity="0.12" filter="url(#pfa-blur-s)"/></g>
+</svg>

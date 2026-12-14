@@ -1,93 +1,95 @@
-/* codopus.ai: public tanks on the leaderboard. The visit icon on a row, and the framed tank a visitor opens from it (tank.js).
-   Everything in the tank moves by transform and opacity only, and stands still with reduced motion (site.css stops every animation). */
+/* codopus.ai: public tanks on the leaderboard. Still pictures of the shown tanks on the board, and a visit (tank.js), where the
+   app's own tank scene (tank-view/) moves. Only transform and opacity move here; site.css stops it all with reduced motion. */
 
-/* ---- the visit icon beside a name ---- */
-.lb-tank{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin:-4px 0 -4px var(--s1);vertical-align:middle;border-radius:7px;color:var(--faint);text-decoration:none;transition:color .1s,background-color .1s}
-.lb-tank::before{content:"";width:16px;height:16px;background:currentColor;-webkit-mask:url(/tank-art/ui/icon-visit-tank.svg) center/contain no-repeat;mask:url(/tank-art/ui/icon-visit-tank.svg) center/contain no-repeat}
-.lb-tank:hover{color:var(--ink);background:var(--ground)}
-.lb-tank:focus-visible{outline-offset:1px}
-.lb-tankline{margin:calc(var(--s2) * -1) 0 var(--s4)}
-.lb-tankline a{display:inline-flex;align-items:center;gap:var(--s2);font-weight:600;font-size:var(--t-small)}
-.lb-tankline .lb-tank{margin:0;width:auto;height:auto;background:none;color:inherit}
+.lb [hidden]{display:none!important}
 
-/* ---- the dialog ---- */
-.tk-dialog{width:min(1120px,calc(100vw - 32px));max-width:none;max-height:calc(100vh - 32px);padding:var(--s6);border:0;border-radius:18px;background:var(--raised);color:var(--ink);box-shadow:inset 0 0 0 1px var(--hair-strong),0 30px 80px rgba(0,0,0,.45);overflow:auto}
-.tk-dialog[open]{animation:tk-in .32s cubic-bezier(.2,.7,.3,1)}
-.tk-dialog::backdrop{background:rgba(8,8,10,.62);backdrop-filter:blur(3px);animation:tk-fade .32s ease-out}
-@keyframes tk-in{from{opacity:0;transform:translateY(10px) scale(.985)}}
-@keyframes tk-fade{from{opacity:0}}
-.tk-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s4);margin-bottom:var(--s4)}
-.tk-head h2{font-size:var(--t-title);line-height:1.25;letter-spacing:-.022em}
-.tk-line{margin-top:2px;min-height:1.5em}
-.tk-close{flex:none;display:grid;place-items:center;width:36px;height:36px;margin:-6px -6px 0 0;padding:0;border:0;border-radius:10px;background:none;color:var(--soft);cursor:pointer;transition:color .1s,background-color .1s}
-.tk-close:hover{color:var(--ink);background:var(--ground)}
-@media (max-width:640px){.tk-dialog{padding:var(--s4);width:calc(100vw - 16px);border-radius:14px}}
+/* ---- a still picture of a tank: its art cut to the app's view, Codopus in the water ---- */
+.lb-thumb{position:relative;display:block;overflow:hidden;aspect-ratio:728/434;background:#bfe1ee;border-radius:10px;isolation:isolate}
+.lb-thumb img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none}
+.lb-thumb-codo{aspect-ratio:128/136;transform-origin:50% 90%}
+.lb-thumb::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);pointer-events:none}
 
-/* ---- the frame: a 1200 x 675 stage, scaled to the box ---- */
-.tk-box{position:relative;aspect-ratio:1200/675;border-radius:12px;overflow:hidden;background:var(--ground)}
-.tk-wait{position:absolute;inset:0;background:linear-gradient(180deg,#8cc8e6,#4f9bc8);opacity:.18;animation:tk-breathe 1.6s ease-in-out infinite alternate}
-@keyframes tk-breathe{to{opacity:.32}}
-.tk-stage{position:absolute;left:0;top:0;width:1200px;height:675px;transform:scale(var(--fit,.8));transform-origin:0 0;overflow:hidden;opacity:0;transition:opacity .5s ease-out;contain:strict}
-.tk-stage.is-ready{opacity:1}
-.tk-world{position:absolute;left:0;top:0;width:1200px;height:675px;transform-origin:0 0}
-.tk-world img,.tk-world svg{display:block;max-width:none;user-select:none;-webkit-user-drag:none}
-.tk-fill{position:absolute;left:0;top:0;width:1200px;height:675px}
-.tk-frame{position:absolute;left:0;top:0;width:1200px;height:675px;max-width:none;pointer-events:none}
+/* by a name on the board: the picture and the level, the whole a link to the tank */
+.lb-tank{display:inline-flex;align-items:center;gap:var(--s2);margin:-6px 0 -6px var(--s3);padding:3px 10px 3px 3px;vertical-align:middle;border-radius:10px;background:var(--ground);box-shadow:inset 0 0 0 1px var(--hair);color:var(--soft);text-decoration:none;transition:background-color .12s,color .12s,box-shadow .12s}
+.lb-tank .lb-thumb{width:46px;border-radius:7px}
+.lb-tank:hover{color:var(--ink);box-shadow:inset 0 0 0 1px var(--hair-strong)}
+.lb-tank:hover .lb-thumb-codo{transform:translateY(-6%)}
+.lb-thumb-codo{transition:transform .5s cubic-bezier(.3,.7,.3,1)}
+.lb-lv{font:600 var(--t-note)/1 var(--sans);letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lb-tank:focus-visible{outline-offset:2px}
 
-/* the name plate over the frame's own (444..756 x 606..662) */
-.tk-plate{position:absolute;left:444px;top:606px;width:312px;height:56px;display:flex;align-items:center;gap:12px;padding:0 24px 0 14px;border-radius:28px;background:linear-gradient(160deg,#fff 45%,#eef4f8);color:#111114;font-family:var(--display)}
-.tk-plate img{width:44px;height:44px;flex:none;max-width:none;margin:0 -2px}
-.tk-plate b{flex:1 1 auto;min-width:0;font:700 22px/1.1 var(--display);letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tk-plate span{flex:none;font:600 17px/1 var(--sans);letter-spacing:-.01em;color:#5b6573;font-variant-numeric:tabular-nums}
+/* ---- the tanks to visit, over the board ---- */
+.lb-tanks{margin-top:var(--s8)}
+.lb-tanks h2{font:600 var(--t-note)/1.3 var(--sans);letter-spacing:-.006em;color:var(--faint);margin-bottom:var(--s3)}
+.lb-cards{display:flex;gap:var(--s3);margin:0;padding:2px;list-style:none;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.lb-cards::-webkit-scrollbar{display:none}
+.lb-cards>li{flex:none;scroll-snap-align:start}
+.lb-card{display:block;width:216px;padding:6px;border-radius:16px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--hair);color:var(--ink);text-decoration:none;transition:transform .2s cubic-bezier(.3,.7,.3,1),box-shadow .2s}
+.lb-card .lb-thumb{border-radius:11px}
+.lb-card:hover{transform:translateY(-2px);box-shadow:inset 0 0 0 1px var(--hair-strong),0 10px 28px rgba(0,0,0,.16)}
+.lb-card:hover .lb-thumb-codo{transform:translateY(-5%)}
+.lb-card-foot{display:flex;align-items:center;gap:var(--s2);padding:8px 6px 4px}
+.lb-card-foot img{flex:none;width:28px;height:28px;margin:-2px 0}
+.lb-card-foot b{flex:1 1 auto;min-width:0;font:600 var(--t-small)/1.2 var(--display);letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-card-foot .lb-lv{color:var(--soft)}
+.lb-cards-one{margin:0 0 var(--s6)}
+/* nobody shows a tank yet */
+.lb-tanks.is-none{display:flex;align-items:center;gap:var(--s4);padding:var(--s3) var(--s4) var(--s3) var(--s3);border-radius:14px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--hair);max-width:460px}
+.lb-tanks.is-none h2{margin:0;font:600 var(--t-small)/1.3 var(--display);letter-spacing:-.02em;color:var(--ink)}
+.lb-tanks.is-none p{margin-top:2px}
+.lb-none-art{position:relative;flex:none;width:64px;height:56px;overflow:hidden;border-radius:10px;background:#bfe1ee}
+.lb-none-art img{position:absolute;left:-63px;top:-25px;width:190px;max-width:none}
+@media (max-width:640px){.lb-tank{margin-left:var(--s2);padding-right:8px}.lb-tank .lb-thumb{width:38px}.lb-card{width:184px}.lb-tanks{margin-top:var(--s6)}}
 
-/* ---- the water ---- */
-.tk-over{position:absolute;overflow:hidden;pointer-events:none}
-.tk-over img{position:absolute;left:0;top:0}
-.tk-rays{animation:tk-shimmer 11s ease-in-out infinite alternate;will-change:transform,opacity}
-.tk-rays-b{animation:tk-shimmer-b 7.4s ease-in-out -3s infinite alternate}
-@keyframes tk-shimmer{from{opacity:.62;transform:translateX(-14px) skewX(1.2deg)}to{opacity:1;transform:translateX(12px) skewX(-1deg)}}
-@keyframes tk-shimmer-b{from{opacity:0;transform:translateX(26px) skewX(-1.6deg)}to{opacity:.38;transform:translateX(-8px) skewX(.8deg)}}
-.tk-surf{position:absolute;overflow:hidden;pointer-events:none;animation:tk-heave 5.2s ease-in-out infinite alternate}
-.tk-surf-track{display:flex;animation:tk-slide 7s linear infinite;will-change:transform}
-.tk-surf-track img{flex:none}
-@keyframes tk-slide{to{transform:translateX(var(--p))}}
-@keyframes tk-heave{from{transform:translateY(-1.5px)}to{transform:translateY(1.5px)}}
-.tk-night{position:absolute;inset:0;background:#0b2740;opacity:.16;pointer-events:none}
+/* ---- a visit ---- */
+.tv{padding-top:var(--s2)}
+.tv-top{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin-bottom:var(--s6)}
+.tv-back,.tv-act{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 8px;border:0;border-radius:10px;background:none;color:var(--soft);font:500 var(--t-small)/1 var(--sans);letter-spacing:-.012em;text-decoration:none;cursor:pointer;transition:color .12s,background-color .12s}
+.tv-act{padding:0 12px 0 10px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--hair)}
+.tv-back:hover,.tv-act:hover{color:var(--ink);background:var(--raised)}
+.tv-act.is-done{color:var(--ink)}
+.tv-acts{display:flex;gap:var(--s2)}
+.tv-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3) var(--s4);margin-bottom:var(--s4)}
+.tv-badge{flex:none;width:56px;height:56px;border-radius:50%}
+.tv-who{flex:1 1 auto;min-width:0}
+.tv-name{font:700 clamp(26px,3.6vw,36px)/1.05 var(--display);letter-spacing:-.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tv-lv{display:flex;align-items:baseline;gap:var(--s2);margin-top:4px;font-size:var(--t-small);color:var(--soft)}
+.tv-lv b{color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums}
+.tv-head.is-wait .tv-badge{background:var(--raised)}
+.tv-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.tv-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px 0 8px;border-radius:999px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--hair);font:500 var(--t-note)/1 var(--sans);letter-spacing:-.006em;color:var(--soft);white-space:nowrap}
+.tv-chip b{color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums}
+.tv-ic{flex:none;width:17px;height:17px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+.tv-ic.is-gold{background:#e0a91b}
+.tv-fish{flex:none;height:22px;width:33px;max-width:none;margin:0 -2px 0 -4px;object-fit:contain}
+.tv-gem{flex:none;width:14px;height:14px;max-width:none}
+.tv-rarest{color:var(--ink)}
+.tv-chip.is-golden{color:#a87a07}
+@media (prefers-color-scheme:dark){.tv-chip.is-golden{color:#f0c552}}
+.tv-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
-/* bubbles: one bubble of the art's overlay each, rising, swelling and wobbling a little */
-.tk-bub{position:absolute;width:30px;height:30px;opacity:0;animation:tk-rise var(--d) cubic-bezier(.45,.05,.75,.6) var(--dl) infinite;will-change:transform,opacity}
-.tk-bub-w{width:30px;height:30px;animation:tk-wob var(--w) ease-in-out infinite alternate}
-.tk-bub-i{position:relative;width:30px;height:30px;overflow:hidden;border-radius:50%;transform:scale(var(--s))}
-.tk-bub-i img{position:absolute;left:-149px;top:-141px;width:1200px;height:675px}
-@keyframes tk-rise{0%{opacity:0;transform:translate3d(0,0,0) scale(.7)}12%{opacity:.95}82%{opacity:.9}100%{opacity:0;transform:translate3d(0,var(--rise),0) scale(1.08)}}
-@keyframes tk-wob{from{transform:translateX(calc(var(--a) * -1))}to{transform:translateX(var(--a))}}
+/* the tank: the app's scene in a soft frame, fading in once it has drawn */
+.tv-frame{position:relative;aspect-ratio:728/434;border-radius:18px;overflow:hidden;background:#bfe1ee;box-shadow:0 0 0 1px var(--hair),0 24px 60px rgba(0,0,0,.18);transform:translateZ(0)}
+.tv-frame.is-night{background:#123049}
+.tv-frame.is-wait{background:linear-gradient(180deg,#cde8f2,#9fd0e4);animation:tv-breathe 1.6s ease-in-out infinite alternate}
+@keyframes tv-breathe{from{opacity:.35}to{opacity:.6}}
+.tv-mount{position:absolute;inset:0;opacity:0;transition:opacity .6s ease-out}
+.tv-frame.is-in .tv-mount{opacity:1}
+.tv-mount>.tv-scene{width:100%;height:100%}
+@media (max-width:640px){
+  .tv-top{margin-bottom:var(--s4)}
+  .tv-act span{display:none}
+  .tv-act{padding:0;width:34px;justify-content:center}
+  .tv-badge{width:48px;height:48px}
+  .tv-head{gap:var(--s3)}
+  .tv-chips{order:3;width:100%}
+  .tv-frame{border-radius:14px;margin:0 calc(var(--gutter) * -1 + 8px)}
+}
 
-/* ---- what stands on the sand ---- */
-.tk-thing{position:absolute;pointer-events:none}
-.tk-thing-in,.tk-thing-in img{width:100%;height:100%}
-.tk-sway{animation:tk-sway var(--d) ease-in-out var(--dl) infinite alternate;will-change:transform}
-@keyframes tk-sway{from{transform:rotate(calc(var(--r) * -1)) skewX(.8deg)}to{transform:rotate(var(--r)) skewX(-.8deg)}}
-.tk-egg{animation:tk-egg 3.4s ease-in-out var(--dl) infinite alternate;transform-origin:50% 90%}
-@keyframes tk-egg{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}
-.tk-shadow{position:absolute;max-width:none;pointer-events:none}
-.tk-fish-shadow{left:0;opacity:0;transform-origin:50% 50%;will-change:transform,opacity}
-
-/* ---- Codopus, floating gently over the sand ---- */
-.tk-codo{position:absolute;pointer-events:none}
-.tk-codo svg{width:100%;height:100%;overflow:visible}
-.tk-codo-float{width:100%;height:100%;transform-origin:50% 92%;animation:tk-float 4.6s ease-in-out infinite alternate;will-change:transform}
-@keyframes tk-float{from{transform:translateY(0) rotate(-.6deg)}to{transform:translateY(-9px) rotate(.7deg)}}
-.tk-codo-shadow{animation:tk-float-shadow 4.6s ease-in-out infinite alternate}
-@keyframes tk-float-shadow{from{opacity:.9;transform:scaleX(1)}to{opacity:.6;transform:scaleX(.9)}}
-
-/* ---- the fish, moved by tank.js ---- */
-.tk-fish{position:absolute;left:0;top:0;will-change:transform}
-.tk-fish img{width:100%;height:100%}
-
-/* ---- a tank that isn't shown, or couldn't be reached ---- */
-.tk-box.is-empty{aspect-ratio:auto;min-height:220px;display:grid;place-items:center;background:var(--ground);box-shadow:inset 0 0 0 1px var(--hair)}
-.tk-empty{display:flex;align-items:center;gap:var(--s6);padding:var(--s8) var(--s6);max-width:620px}
-.tk-empty img{width:180px;flex:none;border-radius:10px;opacity:.85}
-.tk-empty h3{font-size:var(--t-title)}
-.tk-empty p{margin-top:var(--s1);font-size:var(--t-small)}
-@media (max-width:640px){.tk-empty{flex-direction:column;text-align:center;gap:var(--s4)}.tk-empty img{width:140px}}
+/* a tank that isn't shown, or couldn't be reached */
+.tv-empty{display:flex;align-items:center;gap:var(--s6);padding:var(--s8) var(--s6);border-radius:16px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--hair)}
+.tv-empty img{width:200px;flex:none;border-radius:12px;object-fit:cover;aspect-ratio:16/9;max-width:none}
+.tv-empty h1{font:600 var(--t-title)/1.25 var(--display);letter-spacing:-.022em}
+.tv-empty p{margin-top:var(--s1);font-size:var(--t-small)}
+.tv-again{margin-top:var(--s3);height:34px;padding:0 14px;border:0;border-radius:10px;background:var(--ink);color:var(--ground);font:600 var(--t-small)/1 var(--sans);cursor:pointer}
+@media (max-width:640px){.tv-empty{flex-direction:column;text-align:center;gap:var(--s4)}.tv-empty img{width:160px}}

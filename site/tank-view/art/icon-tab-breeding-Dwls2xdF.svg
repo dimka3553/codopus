@@ -1,0 +1,4 @@
+<!-- Breeding icon. 24 grid, stroke 2, round caps and joins, currentColor, lucide-compatible. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 2C6.24 2 4 9.6 4 14a8 8 0 0 0 16 0C20 9.6 17.759999999999998 2 12 2Z"/><path d="M12 17.5s-3.5-2-3.5-4.3a1.75 1.75 0 0 1 3.5-.9 1.75 1.75 0 0 1 3.5.9c0 2.3-3.5 4.3-3.5 4.3Z"/>
+</svg>

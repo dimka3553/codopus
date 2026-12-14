@@ -116,21 +116,48 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
   }
   const call = (fn, args) => mock ? fake(fn, args) : rpc(fn, args)
 
-  // ---- public tanks: the names whose tank is shown get a visit icon; the tank opens over the board (tank.js, loaded when needed).
-  // Only the two read functions are called, always the real ones; if they fail or are missing the board looks as it always has ----
-  // The list is asked again every five minutes with the board, and when the connection comes back
-  let tanks = new Set(), tanksAt = 0, tankScript = null
+  // ---- public tanks: only the names in tank_public_list (shown by their owner, and not hidden) get anything: a still picture of
+  // their tank by their name, and a card above the board. A visit (?tank=<name>) shows the app's own tank in the page instead of
+  // the board (tank.js, loaded when needed). Only the two read functions are called; if they fail the board looks as it always has.
+  // The list is asked again every five minutes with the board, and when the connection comes back ----
+  let tanks = new Map(), tanksRead = false, tanksAt = 0, tankScript = null
+  const tankList = rows => new Map((Array.isArray(rows) ? rows : []).filter(r => r && typeof r.name === 'string' && r.name)
+    .map(r => [r.name, { name: r.name, level: Math.max(1, Math.floor(Number(r.level) || 1)), stage: String(r.stage || ''), tank: TANK_VIEW[r.tank] ? r.tank : 'small' }]))
   const loadTanks = async () => {
     tanksAt = Date.now()
     try {
-      const rows = await rpc('tank_public_list', {})
-      const names = new Set((Array.isArray(rows) ? rows : []).map(r => r && r.name).filter(n => typeof n === 'string'))
-      if ([...names].join('\n') === [...tanks].join('\n')) return
-      tanks = names
-      if (had) paint(who ? person(lastP) : board(lastRows))
+      const next = tankList(await call('tank_public_list', {}))
+      const same = tanksRead && JSON.stringify([...next.values()]) === JSON.stringify([...tanks.values()])
+      tanks = next; tanksRead = true
+      if (!same && had) paint(who ? person(lastP) : board(lastRows))
     } catch {}
   }
   window.addEventListener('online', loadTanks)
+
+  // A still picture of a tank: its art by day, cut to the part the app shows, with Codopus at his stage's size in the middle
+  // of the water. Each tank's view of the 1200 x 675 art, grown to the small tank's shape as the app does, and its water's middle
+  const TANK_VIEW = { bowl: [237.7, 144, 724.6, 432, 352], small: [236, 140, 728, 434, 335], medium: [122, 56, 956, 570, 326], large: [34, 0, 1132, 675, 316], reef: [34, 0, 1132, 675, 313], lagoon: [34, 0, 1132, 675, 302], trench: [34, 0, 1132, 675, 288] }
+  const STAGE_NAMES = ['Hatchling', 'Little one', 'Kid', 'Teen', 'Grown-up', 'Senior', 'Elder', 'Ancient', 'Leviathan', 'Kraken']
+  const STAGE_FROM = [1, 5, 10, 20, 30, 45, 60, 75, 90, 100]
+  const STAGE_SCALE = [0.45, 0.68, 0.8, 0.95, 1.07, 1.22, 1.34, 1.44, 1.54, 1.6]
+  const stageNo = t => {
+    const i = STAGE_NAMES.findIndex(n => n.toLowerCase() === t.stage.toLowerCase())
+    return i >= 0 ? i + 1 : Math.max(1, STAGE_FROM.filter(l => t.level >= l).length)
+  }
+  const badge = t => { const n = stageNo(t); return '/tank-art/ui/badge-' + String(n).padStart(2, '0') + '-' + STAGE_NAMES[n - 1].toLowerCase().replace(/[^a-z]+/g, '-') + '.svg' }
+  const pc = v => (+v.toFixed(3)) + '%'
+  const thumb = (t, cls = '') => {
+    const [x, y, w, h, mid] = TANK_VIEW[t.tank], n = stageNo(t)
+    const fh = 150 * STAGE_SCALE[n - 1], fw = fh * 128 / 136
+    return `<span class="lb-thumb${cls}" aria-hidden="true"><img class="lb-thumb-tank" src="/tank-art/tanks/${t.tank}-day.svg" alt="" loading="lazy" decoding="async" style="left:${pc(-x / w * 100)};top:${pc(-y / h * 100)};width:${pc(1200 / w * 100)};height:${pc(675 / h * 100)}"><img class="lb-thumb-codo" src="/tank-art/codopus/${n === 1 ? 'hatchling' : 'idle'}.svg" alt="" loading="lazy" decoding="async" style="left:${pc((600 - fw / 2 - x) / w * 100)};top:${pc((mid - fh * 0.55 - y) / h * 100)};height:${pc(fh / h * 100)}"></span>`
+  }
+  const card = t => `<li><a class="lb-card" href="${esc(withTank(t.name))}" data-tank="${esc(t.name)}" aria-label="Visit ${esc(t.name)}'s tank: level ${t.level}">${thumb(t)}<span class="lb-card-foot"><img src="${badge(t)}" alt="" loading="lazy" width="28" height="28"><b>${esc(t.name)}</b><span class="lb-lv">Lv ${t.level}</span></span></a></li>`
+  // The tanks one can visit, above the board; while nobody shows one, a quiet word that they come here
+  const tankStrip = () => {
+    if (!tanksRead) return ''
+    if (!tanks.size) return `<section class="lb-tanks is-none" aria-label="Tanks"><span class="lb-none-art" aria-hidden="true"><img src="/tank-art/tanks/bowl-day.svg" alt="" loading="lazy"></span><div><h2>No tanks to visit yet</h2><p class="note">Tanks shown from Codopus come here.</p></div></section>`
+    return `<section class="lb-tanks" aria-labelledby="lb-tanks-h"><h2 id="lb-tanks-h">Visit a tank</h2><ul class="lb-cards">${[...tanks.values()].map(card).join('')}</ul></section>`
+  }
   const tankParam = () => new URLSearchParams(location.search).get('tank') || ''
   const withTank = name => {
     const u = new URLSearchParams(location.search)
@@ -138,17 +165,40 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     const s = u.toString()
     return location.pathname + (s ? '?' + s : '') + location.hash
   }
+
+  // ---- a visit: the tank in the page, the board hidden under it until the visitor goes back ----
+  const visitEl = $('#lb-visit'), tanksEl = $('#lb-tanks'), boardParts = ['.lb-head', '#lb-tanks', '.lb-bar', '#lb-view', '#join'].map(s => $(s))
+  let visiting = ''
   const openTank = name => {
+    visiting = name
+    boardParts.forEach(e => { e.hidden = true })
+    visitEl.hidden = false
+    document.title = name + '\'s tank · Codopus'
+    window.scrollTo(0, 0)
     tankScript = tankScript || new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/tank.js'; s.onload = ok; s.onerror = () => { tankScript = null; no() }; document.head.appendChild(s) })
-    tankScript.then(() => window.CodopusTank.open(name, rpc, () => {
-      // closed by the visitor: back to the board's own address
-      if (!tankParam()) return
-      if (history.state && history.state.tank) history.back(); else history.replaceState(null, '', withTank(''))
-    })).catch(() => {})
+    tankScript.then(() => window.CodopusTank.show(visitEl, name, call, withTank('')).then(r => {
+      if (r && visiting === name) document.title = r.title + ' · Codopus'
+    })).catch(() => { visitEl.innerHTML = `<p class="lb-back"><a href="${esc(withTank(''))}" data-tv-back>Back to the leaderboard</a></p><p class="soft">Couldn't open the tank. Try again in a moment.</p>` })
   }
+  const closeTank = () => {
+    if (!visiting) return
+    visiting = ''
+    if (window.CodopusTank) window.CodopusTank.close()
+    visitEl.hidden = true; visitEl.innerHTML = ''
+    boardParts.forEach(e => { e.hidden = false })
+    shown = ''
+    if (had) paint(who ? person(lastP) : board(lastRows)); else document.title = 'Codopus leaderboard: how long their AI tasks worked'
+  }
+  visitEl.addEventListener('click', e => {
+    const a = e.target.closest('a[data-tv-back]')
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+    e.preventDefault()
+    // back to the board it came from, else to the board's own address
+    if (history.state && history.state.tank) history.back(); else { history.replaceState(null, '', withTank('')); closeTank() }
+  })
   window.addEventListener('popstate', () => {
     const name = tankParam()
-    if (name) openTank(name); else if (window.CodopusTank) window.CodopusTank.close()
+    if (name) { if (name !== visiting) openTank(name) } else closeTank()
   })
 
   // ---- the page ----
@@ -159,7 +209,12 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     status.textContent = failed ? 'Couldn\'t reach the leaderboard. Trying again in 30 seconds.' : stamp ? 'Updated ' + ago(stamp) : ''
     status.classList.toggle('is-trouble', failed)
   }
-  const paint = html => { if (html !== shown) { view.innerHTML = html; shown = html } }
+  let strip = null
+  const paint = html => {
+    if (html !== shown) { view.innerHTML = html; shown = html }
+    const next = who ? '' : tankStrip() // the tanks to visit, over the board's range
+    if (next !== strip) { tanksEl.innerHTML = next; strip = next }
+  }
   const paintRange = () => document.querySelectorAll('#lb-range button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.range === range)))
 
   const tile = (label, value, note) => `<li><span class="lb-label">${label}</span><b>${value}</b>${note ? `<span class="note">${note}</span>` : ''}</li>`
@@ -178,8 +233,9 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
       const name = r.is_public
         ? `<a href="${esc(personLink(r.name))}">${esc(r.name)}</a>`
         : `${esc(r.name)} <span class="lb-private">private</span>`
-      const tank = tanks.has(r.name) ? `<a class="lb-tank" href="${esc(withTank(r.name))}" data-tank="${esc(r.name)}" aria-label="Visit ${esc(r.name)}'s tank" title="Visit tank"></a>` : ''
-      return `<tr><td class="lb-rank">${r.rank}</td><td class="lb-who">${name}${tank}</td><td class="num">${hours(f.work)}</td><td class="num">${hours(f.clock)}</td><td class="num">${eff(f)}</td><td>${r.model ? esc(modelName(r.model)) : '–'}</td><td class="num">${tokens(f.tokens)}</td><td class="num">${money(f.cost)}</td><td class="num">${count(f.tasks)}</td></tr>`
+      const t = tanks.get(r.name)
+      const tank = t ? `<a class="lb-tank" href="${esc(withTank(r.name))}" data-tank="${esc(r.name)}" aria-label="Visit ${esc(r.name)}'s tank, level ${t.level}" title="Visit tank">${thumb(t, ' is-row')}<span class="lb-lv">Lv ${t.level}</span></a>` : ''
+      return `<tr${t ? ' class="has-tank"' : ''}><td class="lb-rank">${r.rank}</td><td class="lb-who">${name}${tank}</td><td class="num">${hours(f.work)}</td><td class="num">${hours(f.clock)}</td><td class="num">${eff(f)}</td><td>${r.model ? esc(modelName(r.model)) : '–'}</td><td class="num">${tokens(f.tokens)}</td><td class="num">${money(f.cost)}</td><td class="num">${count(f.tasks)}</td></tr>`
     }).join('')
     return `<div class="lb-scroll"><table class="lb-table"><thead><tr><th>#</th><th>Username</th>${head('work', 'Time of work')}${head('clock', 'Time on the clock')}${head('efficiency', 'Efficiency')}<th>Favourite model</th>${head('tokens', 'Tokens')}${head('cost', 'API cost')}<th class="num">Tasks done</th></tr></thead><tbody>${body}</tbody></table></div>
 <p class="lb-count">${total === 1 ? '1 person' : count(total) + ' people'} on the board</p>
@@ -206,7 +262,8 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
       tile('Tasks done', count(s.tasks)),
     ].join('')}</ul>`
     const back = `<p class="lb-back"><a href="${esc(boardLink())}">Back to the leaderboard</a></p>`
-    const tankLine = tanks.has(p.name) ? `<p class="lb-tankline"><a href="${esc(withTank(p.name))}" data-tank="${esc(p.name)}"><i class="lb-tank" aria-hidden="true"></i>Visit tank</a></p>` : ''
+    const t = tanks.get(p.name)
+    const tankLine = t ? `<ul class="lb-cards lb-cards-one">${card(t)}</ul>` : ''
     if (!p.is_public) return rank + tankLine + tiles + (p.timeline ? timelineHtml(p.timeline, range) : '') + `<p class="lb-private-line soft">${esc(p.name)} keeps the rest of their stats private.</p>` + back
     const all = s.tokens || ((s.read || 0) + (s.write || 0) + (s.input || 0) + (s.output || 0))
     const parts = [['read', 'Cache reads', s.read], ['write', 'Cache writes', s.write], ['input', 'Fresh input', s.input], ['output', 'Output', s.output]]
@@ -261,14 +318,14 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     if (who) { if (had) paint(person(lastP)); return } // a person's ranges all come in one answer
     view.classList.add('is-loading'); load()
   })
-  view.addEventListener('click', e => {
+  $('#lb').addEventListener('click', e => {
     const a = e.target.closest('a[data-tank]')
-    if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-      e.preventDefault()
-      history.pushState({ tank: a.dataset.tank }, '', withTank(a.dataset.tank))
-      openTank(a.dataset.tank)
-      return
-    }
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+    e.preventDefault()
+    history.pushState({ tank: a.dataset.tank }, '', withTank(a.dataset.tank))
+    openTank(a.dataset.tank)
+  })
+  view.addEventListener('click', e => {
     const b = e.target.closest('button[data-sort]')
     if (!b || b.dataset.sort === sort) return
     sort = b.dataset.sort; keep(); view.classList.add('is-loading'); load()
@@ -280,10 +337,32 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last >= EVERY) load() })
   setInterval(() => { if (document.visibilityState === 'visible') paintStatus() }, 1000)
 
-  // ---- the fake set, only on this computer with ?mock=1 (?mock=empty, ?mock=fail) ----
+  // ---- the fake set, only on this computer with ?mock=1 (?mock=empty, ?mock=fail; &night=1 shows the tanks by night) ----
+  function fakeTank(fn, args) {
+    const night = q.get('night') === '1', hour = 3600000
+    const fish = list => list.map(([species, golden, growth]) => ({ species, golden: !!golden, grown: growth === undefined, growth: growth === undefined ? 1 : growth, hungry: false }))
+    const all = mock === 'empty' ? {} : {
+      dima: { level: 23, stage: 'Teen', tank: 'medium', wearing: { hat: 'party_hat', glasses: 'round_glasses', neck: null, held: null, effect: null },
+        decorations: ['tall_seaweed', 'rock_arch', 'brain_coral', 'treasure_chest', 'starfish', 'pebble_pile', 'bubble_stone', 'fan_coral'],
+        decor_at: { rock_arch: { x: 0.16, depth: 0.2 }, tall_seaweed: { x: 0.04, depth: 0.1 }, treasure_chest: { x: 0.78, depth: 0.7 }, bubble_stone: { x: 0.6, depth: 0.4 } },
+        fish: fish([['kernel_koi'], ['cache_clownfish'], ['pixel_tetra', true], ['pixel_tetra'], ['byte_minnow', false, 0.4], ['regex_eel'], ['lambda_angelfish'], ['promise_betta'], ['null_guppy', false, 0.7]]),
+        cove: { size: 'small', fits: true, pairs: 1, eggs: [{ rarity: 'rare', golden: false }] }, level_up_at: new Date(Date.now() - 2 * hour).toISOString() },
+      mira_k: { level: 47, stage: 'Senior', tank: 'reef', wearing: { hat: 'captains_hat', glasses: null, neck: 'scarf', held: null, effect: null },
+        decorations: ['shipwreck', 'git_branch_coral', 'cable_kelp', 'sea_anemone', 'lantern', 'anchor', 'tube_coral', 'seaweed_bunch', 'small_rock', 'shells_and_sand_dollar', 'branch_coral', 'sea_grass'],
+        decor_at: {},
+        fish: fish([['firewall_arowana'], ['hotfix_lionfish', true], ['async_betta'], ['merge_carp'], ['kernel_koi'], ['cache_clownfish'], ['cache_clownfish'], ['regex_eel'], ['lint_puffer'], ['zero_day_dragonfish'], ['pixel_tetra'], ['pixel_tetra'], ['byte_minnow'], ['byte_minnow'], ['null_guppy'], ['lambda_angelfish', false, 0.5]]),
+        cove: null, level_up_at: null },
+      jonas: { level: 3, stage: 'Hatchling', tank: 'bowl', wearing: {}, decorations: ['pebble_pile', 'starfish'], decor_at: {},
+        fish: fish([['byte_minnow', false, 0.3], ['pixel_tetra']]), cove: null, level_up_at: null },
+    }
+    if (fn === 'tank_public_list') return Promise.resolve(Object.entries(all).map(([name, t]) => ({ name, level: t.level, stage: t.stage, tank: t.tank })))
+    const t = all[args.p_name]
+    return Promise.resolve(t ? Object.assign({ name: args.p_name, night, hatch_day: false }, t) : null)
+  }
   function fake(fn, args) {
     if (mock === 'fail') return Promise.reject(new Error('mock'))
     const H = 3600000, now = Date.now()
+    if (fn === 'tank_public_list' || fn === 'tank_public') return fakeTank(fn, args)
     const people = mock === 'empty' ? [] : [
       ['dima', true, 412, 138, 4.1e9, 2210], ['mira_k', true, 388, 120, 3.6e9, 1984], ['octavia', false, 301, 140, 2.9e9, 1502],
       ['jonas', true, 260, 101, 2.2e9, 1210], ['sam-builds', true, 233, 96, 1.9e9, 1100], ['lena', false, 190, 88, 1.4e9, 860],

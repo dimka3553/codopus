@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="755 307 68 149" width="68" height="149">
+
+<defs>
+<filter id="smalln-far" x="-60%" y="-20%" width="220%" height="140%"><feGaussianBlur stdDeviation="1.1" /></filter>
+<clipPath id="smalln-outc"><rect x="290" y="150" width="620" height="390" rx="12" /></clipPath>
+</defs>
+<g clip-path="url(#smalln-outc)"><g transform="translate(600 0) scale(1.0197399999999999 1) translate(-600 0)">
+<path fill="#2F7D3E" opacity=".22" filter="url(#smalln-far)" d="M770.7 450C779.3 391.2 797.9 339 806.5 319.4C802.1 345.5 793.3 397.8 784.7 450Z" />
+</g></g>
+</svg>
