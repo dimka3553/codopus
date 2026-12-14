@@ -413,6 +413,7 @@ select t.err('no fish eats pellets', $$select public.tank_food_drop(t.k('dropper
 select t.has('top-ups count as XP, drops cost nothing more', t.state('dropper'),
   '{"pearls": 765, "xp": 235, "food_stock": {"flakes_tub": 8, "pellets": 1, "shrimp_cube": 0, "deluxe_tin": 0}}');
 select t.eq('a top-up is one ledger row, a drop none', (select count(*) from tank.ledger where name = 'dropper' and what = 'fishfood'), 2::bigint);
+select t.at('2026-12-06 10:00+00');
 
 -- ---- Hungry only stops growth ----
 insert into t.ids select 'tetra', t.id(public.tank_fish_buy(t.k('angler'), 'pixel_tetra'), 'fish_id');
