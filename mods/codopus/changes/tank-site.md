@@ -1,2 +1,3 @@
 - On codopus.ai's leaderboard, a player who shows their tank has a visit icon beside their name: it opens their tank in a frame with their name and level, with Codopus, the fish swimming and the decorations, by day or night. Visitors can only look.
 - The leaderboard on codopus.ai ranks by task time, chat time or the fish tank, and each row shows Codopus at their tank's stage, their level, both times and their fish, with far less text. A person's page shows the same and their tank.
+- A release can start a new minor version (0.4.x to 0.5.0) when asked, instead of only adding one to the last number.
