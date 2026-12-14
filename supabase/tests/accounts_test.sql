@@ -18,7 +18,7 @@ select t.eq('sign-in is off until switched on', public.lb_signin_ways(), '{"goog
 
 -- Mia joins and hatches on her first computer, past work paying her pearls
 select t.join('mia', 10);
-select t.eq('mia hatched', (public.tank_hatch(t.k('mia'), 'UTC')->>'head_start_pearls')::int, 600);
+select t.eq('mia hatched', (public.tank_hatch(t.k('mia'), 'UTC')->>'head_start_pearls')::int, 600 + 100);
 select t.as('');
 select t.err('keeping needs a sign-in', $$select public.lb_keep(t.k('mia'))$$, 'not signed in');
 select t.as('a');
@@ -49,7 +49,7 @@ select t.err('only the keeping account signs out', $$select public.lb_signout(t.
 select t.as('a');
 select t.eq('the first computer signs out', public.lb_signout(t.k('mia')), true);
 select t.eq('its secret is no one''s now', public.tank_state(t.k('mia'))->>'joined', 'false');
-select t.eq('the second computer still has the tank', t.tank(t.k('mia-2')), '{"joined": true, "hatched": true, "pearls": 600}'::jsonb);
+select t.eq('the second computer still has the tank', t.tank(t.k('mia-2')), '{"joined": true, "hatched": true, "pearls": 700}'::jsonb);
 select t.eq('the name is still on the board', (select count(*) from leaderboard.people where name = 'mia')::int, 1);
 select t.eq('and still kept', public.lb_kept()->>'name', 'mia');
 
