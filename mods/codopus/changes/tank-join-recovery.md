@@ -1,0 +1,1 @@
+- If the reply to Join gets lost, trying again from the same computer can recover your tank without claiming a second name.
