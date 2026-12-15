@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.533 · 15 December 2026
+- A task marked done again with no new work still gives one pearl, once its last Done is 10 minutes old.
+
 ## 0.2.532 · 15 December 2026
 - The fish tank no longer has a daily pearl limit: every task marked done pays its pearls, however many you have earned that day.
 - Every task marked done pays in full, however many you finished before it that day (later tasks used to pay half, then a quarter).
