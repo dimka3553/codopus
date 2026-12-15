@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.534 · 15 December 2026
+- Fish die after more than seven days without a meal, even while you’re away. Grown fish eat too, including from the auto feeder.
+
 ## 0.2.533 · 15 December 2026
 - A task marked done again with no new work still gives one pearl, once its last Done is 10 minutes old.
 

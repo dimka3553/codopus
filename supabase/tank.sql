@@ -318,6 +318,14 @@ do $$ begin
 end $$;
 -- (a sprinkle's bites toward a whole meal, before fullness: a fish now eats each flake at once)
 alter table tank.fish drop column if exists bites;
+-- A new fish's fed_at starts at acquisition. An incomplete old record with no reliable meal
+-- time gets one clock start here, never a guessed death or a new week on every read.
+alter table tank.fish add column if not exists fed_at timestamptz, add column if not exists died_at timestamptz;
+update tank.fish set fed_at = case when eaten = 0 then coalesce(born_at, tank.clock()) else tank.clock() end
+  where fed_at is null;
+alter table tank.fish alter column fed_at set not null;
+create index if not exists fish_living on tank.fish(name, id) where sold_at is null and died_at is null;
+create index if not exists fish_losses on tank.fish(name, died_at desc, id desc) where died_at is not null;
 -- A sprinkle or a top-up the app sent with its own key is done once: sent again (a retry, a double click, a queue sent twice) it
 -- answers as it did, and nothing is taken twice
 create table if not exists tank.once (
@@ -348,6 +356,8 @@ do $$ begin
     update tank.food_stock set flakes = flakes * 10;
   end if;
 end $$;
+-- A refill cannot supply meals from before the flakes were bought.
+alter table tank.food_stock add column if not exists stocked_at timestamptz;
 alter table tank.food_stock enable row level security;
 revoke all on tank.food_stock from public, anon, authenticated;
 
@@ -586,7 +596,7 @@ $$;
 create or replace function tank.ran(f tank.fish) returns numeric language sql stable set search_path = '' as $$
   select greatest(0, least(f.food_s, extract(epoch from tank.clock() - f.fed_at)))
 $$;
--- The seconds of food left in its system now (12 h is full; 0 is hungry)
+-- The seconds of food left in its system now (24 h is full; 0 is hungry)
 create or replace function tank.food_left(f tank.fish) returns numeric language sql stable set search_path = '' as $$
   select f.food_s - tank.ran(f)
 $$;
@@ -620,10 +630,70 @@ create or replace function tank.decor_list(p_tz text, p_hatched timestamptz) ret
   select coalesce(jsonb_agg(jsonb_build_object('id', id, 'price', coalesce(price, 0), 'season', season, 'on_sale_now', tank.on_sale(season, p_tz, p_hatched),
     'min_tank', min_tank) order by ord), '[]'::jsonb) from tank.items where kind = 'decor'
 $$;
--- His unsold fish (the cove's too), the fish his tank holds, the decorations standing in it (in the order they were placed) and
+-- The last instant a fish can still eat. This is elapsed time, independent of the player's
+-- days, the amount it ate and the compatibility fed_at in its app view.
+create or replace function tank.starves_at(f tank.fish) returns timestamptz language sql stable set search_path = '' as $$
+  select greatest(f.fed_at, f.born_at) + interval '168 hours'
+$$;
+
+-- The feeder serves a whole meal as each fish empties. Share a finite supply in time order,
+-- even after a long absence, so visiting more often never changes who gets to eat.
+create or replace function tank.auto_meals(who text) returns table(fid bigint, first_at timestamptz, meals int)
+language plpgsql stable set search_path = '' as $$
+declare placed timestamptz; t_now timestamptz := tank.clock();
+begin
+  select placed_at into placed from tank.owned where name = who and item = 'auto_feeder';
+  if placed is null then return; end if;
+  return query
+    with due as (
+      select f.id, s.food, st.flakes / 10 as supply, tank.starves_at(f) as deadline,
+        greatest(f.fed_at + f.food_s * interval '1 second', placed, st.stocked_at) as starts
+      from tank.fish f join tank.species s on s.id = f.species
+        join tank.food_stock st on st.name = f.name and st.food = s.food
+      where f.name = who and f.sold_at is null and f.died_at is null and st.flakes >= 10
+    ), scheduled as (
+      select d.id, d.starts, d.supply, row_number() over (partition by d.food order by meal, d.id) as turn
+      from due d cross join lateral generate_series(d.starts,
+        least(t_now, d.starts + (d.supply - 1) * interval '12 hours'), interval '12 hours') meal
+      where d.starts <= d.deadline
+    )
+    select id, starts, count(*)::int from scheduled where turn <= supply group by id, starts;
+end $$;
+
+-- The owner saves this result under the player lock. Public reads and the board use the very
+-- same calculation without spending flakes, recording deaths or needing the owner to be online.
+create or replace function tank.fish_now(who text) returns setof tank.fish language plpgsql stable set search_path = '' as $$
+declare t_now timestamptz := tank.clock(); r record; f tank.fish; remaining numeric;
+begin
+  for r in select x as fish, s.days * 86400 as total, a.first_at, a.meals
+    from tank.fish x join tank.species s on s.id = x.species left join tank.auto_meals(who) a on a.fid = x.id
+    where x.name = who and x.sold_at is null and x.died_at is null loop
+    f := r.fish;
+    if f.grown_at is null then
+      remaining := r.total - f.grown_s;
+      if remaining <= tank.ran(f) then
+        f.grown_at := f.fed_at + remaining * interval '1 second';
+      elsif r.meals > 0 and remaining - f.food_s <= least(r.meals * 43200.0, extract(epoch from t_now - r.first_at)) then
+        f.grown_at := r.first_at + (remaining - f.food_s) * interval '1 second';
+      end if;
+      if f.grown_at is not null then f.grown_s := r.total;
+      elsif r.meals > 0 then f.grown_s := f.grown_s + f.food_s + (r.meals - 1) * 43200.0;
+      end if;
+    end if;
+    if r.meals > 0 then
+      f.fed_at := r.first_at + (r.meals - 1) * interval '12 hours';
+      f.food_s := 43200;
+      f.eaten := f.eaten + r.meals * 10;
+    end if;
+    if t_now > tank.starves_at(f) then f.died_at := tank.starves_at(f) + interval '1 microsecond'; end if;
+    return next f;
+  end loop;
+end $$;
+
+-- His living fish (the cove's too), the fish his tank holds, the decorations standing in it (in the order they were placed) and
 -- the slots it has for them, and his cove's size: 'big' once he owns the big one, 'small', or null
 create or replace function tank.fish_count(who text) returns int language sql stable set search_path = '' as $$
-  select count(*)::int from tank.fish where name = who and sold_at is null
+  select count(*)::int from tank.fish_now(who) where died_at is null
 $$;
 create or replace function tank.cap(p_tank text) returns int language sql stable set search_path = '' as $$
   select cap from tank.items where id = p_tank and kind = 'tank'
@@ -656,36 +726,31 @@ create or replace function tank.may_show(who text) returns boolean language sql 
 $$;
 
 -- A fish as the app sees it (full) or a visitor (not): growth is the seconds it grew while it had food in it, over its days;
--- grown at 1 (needs no more food). `fullness` is the food in it now, 1 (a day, `full_s`) to 0, falling as the clock runs, and `full_until`
--- when it runs out: then it is `hungry` (it only stops growing); a grown fish has none (it needs no food). It `can_feed` while it has room for a flake (95% full or less),
+-- grown at 1. All fish need food. `fullness` falls from 1 (a day, `full_s`) to 0 at `full_until`.
+-- A fish is then hungry and growth pauses. It `can_feed` while it has room for a flake (95% full or less),
 -- and `room` is how many. (`fed_at` is when it would have had a whole meal to be as full: what older apps count 12 h from.)
 -- `value` is what the trader pays now, `value_grown` once grown, and `cost` what it took: its price (none for a bred one) and
 -- each flake it ate, a tenth of a meal's price
 create or replace function tank.fish_view(f tank.fish, p_full boolean) returns jsonb language sql stable set search_path = '' as $$
   select case when p_full then jsonb_build_object('id', f.id, 'species', f.species, 'golden', f.golden, 'bred', f.bred, 'grown', g.grown,
-      'growth', g.growth, 'hungry', not g.grown and g.left_s <= 0, 'fullness', g.fullness,
-      'can_feed', not g.grown and g.room > 0, 'room', case when g.grown then 0 else g.room end,
+      'growth', g.growth, 'hungry', g.left_s <= 0, 'fullness', g.fullness,
+      'can_feed', g.room > 0, 'room', g.room, 'starves_at', tank.starves_at(f),
       'full_until', g.until, 'full_s', tank.stomach(), 'fed_at', g.until - interval '12 hours', 'grown_at', f.grown_at,
       'value', tank.value(f.species, f.golden, f.bred, tank.growth(f)), 'value_grown', tank.value(f.species, f.golden, f.bred),
       'cost', case when f.bred then 0 else g.price end + round(g.food * f.eaten / 10.0)::int,
       'pair_id', (select id from tank.pairs where ended_at is null and f.id in (a, b)))
     else jsonb_build_object('species', f.species, 'golden', f.golden, 'grown', g.grown,
-      'growth', g.growth, 'hungry', not g.grown and g.left_s <= 0, 'fullness', g.fullness) end
+      'growth', g.growth, 'hungry', g.left_s <= 0, 'fullness', g.fullness) end
   from (select s.days, coalesce(s.price, 0) as price, i.price as food, l.left_s, tank.room(f) as room,
       f.fed_at + f.food_s * interval '1 second' as until,
-      case when k.grown then null else round(l.left_s / tank.stomach(), 4)::float8 end as fullness,
+      round(l.left_s / tank.stomach(), 4)::float8 as fullness,
       case when k.grown then 1 else round((f.grown_s + tank.ran(f)) / (s.days * 86400.0), 4)::float8 end as growth, k.grown
     from tank.species s join tank.items i on i.id = s.food,
       lateral (select tank.food_left(f) as left_s) l,
       lateral (select f.grown_at is not null or f.grown_s + tank.ran(f) >= s.days * 86400 as grown) k
     where s.id = f.species) g
 $$;
--- Stamp the fish that reached their full size since, at the moment they did
-create or replace function tank.ripen(who text) returns void language sql set search_path = '' as $$
-  update tank.fish f set grown_s = s.days * 86400, grown_at = f.fed_at + (s.days * 86400 - f.grown_s) * interval '1 second'
-  from tank.species s where s.id = f.species and f.name = who and f.sold_at is null and f.grown_at is null
-    and f.grown_s + tank.ran(f) >= s.days * 86400
-$$;
+drop function if exists tank.ripen(text);
 -- What the trader did today: he buys any fish, as many as you sell
 create or replace function tank.trader(who text, d date) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('sold_today', (select count(*) from tank.fish where name = who and sold_day = d)::int)
@@ -706,40 +771,34 @@ begin
   golden := g and exists (select 1 from tank.species where id = kid and price is not null);
 end $$;
 
--- What happened while no one asked, done on any call for that player (so its time is the server's alone): fish that grew up are
--- stamped; with the auto feeder placed, each fish whose food ran out is fed a meal of its food (10 flakes, 12 h: half full) from
--- his supply the moment it ran out, and again each 12 h after while it is not grown, as the clock allows and flakes last (too
--- few for a meal: it feeds nothing); and each pair whose hidden egg time the clock passed lays its egg, at that time. The fish the
--- feeder fed go to state_of's auto_fed (for this answer only)
+-- Apply elapsed time once, even if another device or a background task wakes the tank first.
 create or replace function tank.wake(who text) returns void language plpgsql set search_path = '' as $$
-declare t_now timestamptz := tank.clock(); fed jsonb := '[]'; has int; r record; n int; pr tank.pairs; c record; d date; paused timestamptz;
+declare t_now timestamptz := tank.clock(); fed jsonb := '[]'; r record; f tank.fish; pr tank.pairs; c record; paused timestamptz;
 begin
-  select tank.today(tz), cove_paused_at into d, paused from tank.players where name = who for update;
+  select cove_paused_at into paused from tank.players where name = who for update;
   if not found then return; end if;
-  perform tank.ripen(who);
-  if exists (select 1 from tank.owned where name = who and item = 'auto_feeder' and placed_at is not null) then
-    for r in select f.id, f.grown_s, f.food_s, f.fed_at + f.food_s * interval '1 second' as empty_at, s.days * 86400 as total, s.food
-      from tank.fish f join tank.species s on s.id = f.species
-      where f.name = who and f.sold_at is null and f.grown_at is null and f.fed_at + f.food_s * interval '1 second' <= t_now
-      order by f.fed_at + f.food_s * interval '1 second', f.id loop
-      has := coalesce((select flakes from tank.food_stock where name = who and food = r.food for update), 0);
-      -- the meals since it ran out, those it still needs to grow, and those the flakes make
-      n := least(floor(extract(epoch from t_now - r.empty_at) / 43200)::int + 1, ceil((r.total - r.grown_s - r.food_s) / 43200)::int, has / 10);
-      if n > 0 then
-        update tank.fish set grown_s = grown_s + food_s + (n - 1) * 43200, fed_at = r.empty_at + (n - 1) * interval '12 hours',
-          food_s = 43200, eaten = eaten + 10 * n where id = r.id;
-        update tank.food_stock set flakes = flakes - 10 * n where name = who and food = r.food;
-        fed := fed || to_jsonb(r.id);
-      end if;
-    end loop;
-    perform tank.ripen(who);
-  end if;
-  -- (none while his cove is put away in a tank it does not fit)
-  for pr in select * from tank.pairs where name = who and ended_at is null and next_egg_at <= t_now and paused is null order by next_egg_at, id for update loop
+  for r in select x as fish, s.food, x.eaten - old.eaten as used
+    from tank.fish_now(who) x join tank.fish old on old.id = x.id join tank.species s on s.id = x.species
+    where x.died_at is not null or x.eaten <> old.eaten or x.grown_at is distinct from old.grown_at order by x.id loop
+    f := r.fish;
+    update tank.fish set grown_at = f.grown_at, grown_s = f.grown_s, fed_at = f.fed_at, food_s = f.food_s,
+      eaten = f.eaten, died_at = f.died_at where id = f.id;
+    if r.used > 0 then
+      update tank.food_stock set flakes = flakes - r.used where name = who and food = r.food;
+      if f.died_at is null then fed := fed || to_jsonb(f.id); end if;
+    end if;
+  end loop;
+  -- A pair can have laid an egg before either parent died during the absence. Already laid eggs stay.
+  for pr in select * from tank.pairs p where p.name = who and p.ended_at is null and p.next_egg_at <= t_now and paused is null
+    and not exists (select 1 from tank.fish x where x.id in (p.a, p.b) and x.died_at <= p.next_egg_at)
+    order by p.next_egg_at, p.id for update loop
     select * into c from tank.child((select species from tank.fish where id = pr.a), (select species from tank.fish where id = pr.b));
     insert into tank.eggs(name, pair_id, species, golden, laid_at, ready_at) values (who, pr.id, c.kid, c.golden, pr.next_egg_at, pr.next_egg_at + interval '12 hours');
     update tank.pairs set laid_at = pr.next_egg_at, next_egg_at = null where id = pr.id;
   end loop;
+  update tank.pairs p set ended_at = least(a.died_at, b.died_at), next_egg_at = null
+    from tank.fish a, tank.fish b where p.name = who and p.ended_at is null and a.id = p.a and b.id = p.b
+    and (a.died_at is not null or b.died_at is not null);
   perform set_config('tank.auto_fed', jsonb_build_object('name', who, 'fed', fed)::text, true);
 end $$;
 
@@ -805,7 +864,10 @@ begin
     'tanks_owned', (select coalesce(jsonb_agg(o.item order by i.ord), '[]'::jsonb) from tank.owned o join tank.items i on i.id = o.item where o.name = who and i.kind = 'tank'),
     'tank_cap', tank.cap(p.tank), 'decor_slots', tank.slots(p.tank),
     'decor_owned', (select coalesce(jsonb_agg(o.item order by i.ord), '[]'::jsonb) from tank.owned o join tank.items i on i.id = o.item where o.name = who and i.kind = 'decor'),
-    'fish', (select coalesce(jsonb_agg(tank.fish_view(f, true) order by f.id), '[]'::jsonb) from tank.fish f where f.name = who and f.sold_at is null),
+    'fish', (select coalesce(jsonb_agg(tank.fish_view(f, true) order by f.id), '[]'::jsonb) from tank.fish f where f.name = who and f.sold_at is null and f.died_at is null),
+    -- Keep the latest tankful for the owner's devices, even when a background tick saw the loss first.
+    'fish_losses', (select coalesce(jsonb_agg(loss order by loss.died_at desc, loss.id desc), '[]'::jsonb) from
+      (select id, species, golden, died_at from tank.fish where name = who and died_at is not null order by died_at desc, id desc limit 40) loss),
     -- the flakes he holds, and (for older apps, which count servings) the whole meals they make
     'food_flakes', (select coalesce(jsonb_object_agg(i.id, coalesce(f.flakes, 0)), '{}'::jsonb) from tank.items i
       left join tank.food_stock f on f.food = i.id and f.name = who where i.kind = 'fishfood'),
@@ -1048,6 +1110,8 @@ begin
   if i.kind = 'tank' and i.cap > tank.cap(p.tank) then
     went := tank.move_into(p.name, i.id);
     moved := true;
+  elsif placed and i.id = 'auto_feeder' then
+    perform tank.wake(p.name);
   end if;
   return tank.state_of(p.name) || went || jsonb_build_object('item', i.id, 'bought', true, 'already', false, 'spent', cost, 'moved', moved, 'placed', placed);
 end $$;
@@ -1174,16 +1238,21 @@ begin
   has := tank.pearls(p.name);
   if has < cost then raise exception 'not enough pearls: % flakes of % cost %, you have %', p_count * 10, i.id, cost, has using errcode = '54000'; end if;
   insert into tank.ledger(name, at, day, amount, what, ref) values (p.name, tank.clock(), tank.today(p.tz), -cost, 'fishfood', i.id || ':x' || p_count);
-  insert into tank.food_stock as f (name, food, flakes) values (p.name, i.id, p_count * 10)
-  on conflict (name, food) do update set flakes = f.flakes + p_count * 10 returning flakes into left_now;
+  insert into tank.food_stock as f (name, food, flakes, stocked_at) values (p.name, i.id, p_count * 10, tank.clock())
+  on conflict (name, food) do update set flakes = f.flakes + p_count * 10, stocked_at = excluded.stocked_at returning flakes into left_now;
+  -- An empty feeder can serve a hungry fish now, never back when the food ran out.
+  if exists (select 1 from tank.auto_meals(p.name)) then
+    perform tank.wake(p.name);
+    select flakes into left_now from tank.food_stock where name = p.name and food = i.id;
+  end if;
   return tank.state_of(p.name) || tank.once_keep(p.name, p_key,
     jsonb_build_object('food', i.id, 'bought', p_count * 10, 'spent', cost, 'flakes', left_now, 'servings', left_now / 10));
 end $$;
 
 -- Sprinkle `p_flakes` flakes of a fish food in the tank (1 to 100, as many as he holds), each one from his supply. They go to the
--- fish that eat it and have room (not grown, 90% full or less), the emptiest first (of the empty, the one empty longest),
+-- fish that eat it and have room (95% full or less), the emptiest first (of the empty, the one empty longest),
 -- each as many as fit: every flake is 1.2 h
--- more food in it (10% fuller), at once, and it grows while that lasts. Flakes no fish had room for are wasted. `ate` says which
+-- more food in it (5% fuller), at once, and it grows while that lasts. Flakes no fish had room for are wasted. `ate` says which
 -- fish ate how many, how full each is now and whether it is `full` (no room for another), `fed` the fish that ate, `wanted` the
 -- flakes all of them had room for before. Refused, nothing taken, with none left or no fish with room. Older apps drop a serving
 -- at a time: with no count it is 10 flakes. With `p_key`, done once: sent again it answers as it did and takes nothing
@@ -1202,25 +1271,23 @@ begin
   if seen is not null then return tank.state_of(p.name) || seen; end if;
   has := coalesce((select flakes from tank.food_stock where name = p.name and food = i.id for update), 0);
   if has < 1 then raise exception 'no % left: top it up first', i.id using errcode = '54000'; end if;
-  perform tank.ripen(p.name);
   n := least(p_flakes, has);
   rest := n;
   wanted := 0;
   for r in select x.id, tank.food_left(x) as left_s, tank.ran(x) as ran, tank.room(x) as room from tank.fish x join tank.species s on s.id = x.species
-    where x.name = p.name and x.sold_at is null and x.grown_at is null and s.food = i.id and tank.room(x) > 0
+    where x.name = p.name and x.sold_at is null and x.died_at is null and s.food = i.id and tank.room(x) > 0
     order by tank.food_left(x), x.fed_at + x.food_s * interval '1 second', x.id for update of x loop
     wanted := wanted + r.room;
     give := least(rest, r.room);
     continue when give = 0;
     food_now := least(tank.stomach(), r.left_s + give * 4320);
-    update tank.fish set grown_s = grown_s + r.ran, food_s = food_now, fed_at = t_now, eaten = eaten + give where id = r.id;
+    update tank.fish set grown_s = case when grown_at is null then grown_s + r.ran else grown_s end, food_s = food_now, fed_at = t_now, eaten = eaten + give where id = r.id;
     fed := fed || to_jsonb(r.id);
     ate := ate || jsonb_build_object('fish', r.id, 'bites', give, 'fullness', round(food_now / tank.stomach(), 4)::float8, 'full', r.room = give);
     rest := rest - give;
   end loop;
-  if wanted = 0 then raise exception 'no fish wants % now: the fish that eat it are grown or full', i.id using errcode = '42501'; end if;
+  if wanted = 0 then raise exception 'no fish wants % now: no fish has room for this food', i.id using errcode = '42501'; end if;
   update tank.food_stock set flakes = flakes - n where name = p.name and food = i.id returning flakes into left_now;
-  perform tank.ripen(p.name);
   return tank.state_of(p.name) || tank.once_keep(p.name, p_key, jsonb_build_object('ate', ate, 'fed', fed, 'wanted', wanted, 'food', i.id,
     'dropped', n, 'wasted', rest, 'flakes', left_now, 'servings', left_now / 10));
 end $$;
@@ -1232,7 +1299,7 @@ declare p tank.players; d date; t_now timestamptz := tank.clock(); f tank.fish; 
 begin
   p := tank.player(p_token);
   d := tank.today(p.tz);
-  select * into f from tank.fish where id = p_fish and name = p.name and sold_at is null for update;
+  select * into f from tank.fish where id = p_fish and name = p.name and sold_at is null and died_at is null for update;
   if not found then raise exception 'no such fish' using errcode = '22023'; end if;
   if exists (select 1 from tank.pairs where ended_at is null and f.id in (a, b)) then
     raise exception 'fish % is in the breeding cove: unpair it first', f.id using errcode = '42501';
@@ -1276,6 +1343,7 @@ begin
     update tank.pairs set next_egg_at = next_egg_at + (t_now - paused) where name = who and ended_at is null and next_egg_at is not null;
     update tank.players set cove_paused_at = null where name = who;
   end if;
+  if back ? 'auto_feeder' then perform tank.wake(who); end if;
   return jsonb_build_object('put_away', away, 'brought_back', back);
 end $$;
 
@@ -1312,6 +1380,7 @@ begin
       raise exception 'the % has room for % decorations: put one away first', p.tank, tank.slots(p.tank) using errcode = '42501';
     end if;
     update tank.owned set placed_at = tank.clock(), away_by_tank = false where name = p.name and item = i.id;
+    if i.id = 'auto_feeder' then perform tank.wake(p.name); end if;
   elsif not p_on then
     update tank.owned set placed_at = null, away_by_tank = false where name = p.name and item = i.id;
   end if;
@@ -1351,11 +1420,11 @@ begin
   if p.cove_paused_at is not null then
     raise exception 'the breeding cove is put away: it needs a % tank or bigger', (select min_tank from tank.items where id = 'cove_' || cove) using errcode = '42501';
   end if;
-  for f in select * from tank.fish where id in (p_a, p_b) and name = p.name and sold_at is null loop
+  for f in select * from tank.fish where id in (p_a, p_b) and name = p.name and sold_at is null and died_at is null loop
     if f.grown_at is null then raise exception 'fish % is not grown: only grown fish pair', f.id using errcode = '42501'; end if;
     if exists (select 1 from tank.pairs where ended_at is null and f.id in (a, b)) then raise exception 'fish % is already paired', f.id using errcode = '42501'; end if;
   end loop;
-  if (select count(*) from tank.fish where id in (p_a, p_b) and name = p.name and sold_at is null) < 2 then raise exception 'no such fish' using errcode = '22023'; end if;
+  if (select count(*) from tank.fish where id in (p_a, p_b) and name = p.name and sold_at is null and died_at is null) < 2 then raise exception 'no such fish' using errcode = '22023'; end if;
   if (select count(*) from tank.pairs where name = p.name and ended_at is null) >= (select pairs from tank.items where id = 'cove_' || cove) then
     raise exception 'the cove holds % pair%: unpair one first', (select pairs from tank.items where id = 'cove_' || cove), case when cove = 'big' then 's' else '' end
       using errcode = '42501';
@@ -1420,13 +1489,16 @@ end $$;
 -- the owner's clock; the cove's pairs as a count, its eggs by rarity and goldenness only
 create or replace function tank.public_of(p tank.players) returns jsonb language plpgsql stable set search_path = '' as $$
 declare l int := tank.level_of(p.xp); cove text := tank.cove_of(p.name); h int := extract(hour from tank.clock() at time zone p.tz);
+  fish jsonb; living bigint[];
 begin
+  select coalesce(jsonb_agg(tank.fish_view(f, false) order by f.id), '[]'::jsonb), array_agg(f.id) into fish, living
+    from tank.fish_now(p.name) f where f.died_at is null;
   return jsonb_build_object('name', p.name, 'shown', leaderboard.shown_name(p.name), 'level', l, 'stage', tank.stage(l), 'tank', p.tank, 'night', h >= 20 or h < 7,
     'wearing', jsonb_build_object('hat', p.hat, 'glasses', p.glasses, 'neck', p.neck, 'held', p.held, 'effect', p.effect),
     'decorations', tank.placed(p.name), 'decor_at', tank.decor_at(p.name),
-    'fish', (select coalesce(jsonb_agg(tank.fish_view(f, false) order by f.id), '[]'::jsonb) from tank.fish f where f.name = p.name and f.sold_at is null),
+    'fish', fish,
     'cove', case when cove is not null then jsonb_build_object('size', cove, 'fits', p.cove_paused_at is null,
-      'pairs', (select count(*) from tank.pairs where name = p.name and ended_at is null),
+      'pairs', (select count(*) from tank.pairs where name = p.name and ended_at is null and a = any(living) and b = any(living)),
       'eggs', (select coalesce(jsonb_agg(jsonb_build_object('rarity', s.rarity, 'golden', e.golden) order by e.id), '[]'::jsonb)
         from tank.eggs e join tank.species s on s.id = e.species where e.name = p.name and e.opened_at is null)) end,
     'hatch_day', tank.hatch_day(p.hatched_at, p.tz), 'level_up_at', p.level_up_at);
