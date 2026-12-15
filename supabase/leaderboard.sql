@@ -66,11 +66,10 @@ create or replace function leaderboard.models_seen(s jsonb) returns jsonb langua
     from jsonb_array_elements(case when jsonb_typeof(s->'models') = 'array' then s->'models' else '[]'::jsonb end) as e(m) where jsonb_typeof(m) = 'array' and jsonb_typeof(m->0) = 'string'
     order by leaderboard.num(m->1) desc, 1 limit 12) x
 $$;
--- A range's figures as everyone may see them: all of leaderboard.f and every model's tokens and cost when the person made their stats
--- public, else only the times the board ranks by (work, talk, clock). Tokens, cost, models, tasks and messages of a private person
--- never leave the database
+-- A range's figures as everyone may see them: all of leaderboard.f when the person made their stats public, else only the times the
+-- board ranks by (work, talk, clock). Tokens, cost, models, tasks and messages of a private person never leave the database
 create or replace function leaderboard.f_seen(s jsonb, pub boolean) returns jsonb language sql immutable set search_path = '' as $$
-  select case when pub then leaderboard.f(s) || jsonb_build_object('models', leaderboard.models_seen(s))
+  select case when pub then leaderboard.f(s)
     else jsonb_build_object('work', leaderboard.num(s->'work'), 'talk', leaderboard.num(s->'talk'), 'clock', leaderboard.num(s->'clock')) end
 $$;
 
@@ -440,7 +439,7 @@ begin
     ranks := ranks || jsonb_build_object(r, n);
     models := models || jsonb_build_object(r, case when p.is_public then leaderboard.top_model(s) end);
     stats := stats || jsonb_build_object(r, case when p.is_public then leaderboard.f_seen(s, true) || jsonb_build_object(
-      'todos', leaderboard.num(s->'todos'), 'flows', leaderboard.num(s->'flows'),
+      'models', leaderboard.models_seen(s), 'todos', leaderboard.num(s->'todos'), 'flows', leaderboard.num(s->'flows'),
       'most', leaderboard.num(s->'most'), 'per_task', leaderboard.num(s->'per_task')) else leaderboard.f_seen(s, false) end);
   end loop;
   return jsonb_build_object('name', p.name, 'shown', leaderboard.shown_name(p.name), 'is_public', p.is_public, 'joined_at', p.joined_at, 'updated_at', leaderboard.sent_at(p),

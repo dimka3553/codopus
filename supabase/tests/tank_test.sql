@@ -1213,8 +1213,8 @@ update leaderboard.people set stats = '{"all": {"work": 7.2e11, "talk": 60000, "
 update leaderboard.people set is_public = true, stats = '{"all": {"work": 6e10}}' where name = 'oldie';
 select t.eq('public: the model, tokens and cost on the board', jsonb_build_array(t.row('all', 'work', 'opener')->>'model', t.row('all', 'work', 'opener')#>'{f,tokens}',
   t.row('all', 'work', 'opener')#>'{f,cost}', t.row('all', 'work', 'opener')#>'{f,messages}'), '["claude-opus-5-5", 5000, 1.5, 9]'::jsonb);
-select t.eq('public: every model on the board and the page, most tokens first', jsonb_build_array(t.row('all', 'work', 'opener')#>'{f,models}', public.lb_person('opener')#>'{stats,all,models}'),
-  '[[["claude-opus-5-5", 4000, 1.2], ["gpt-5.5-codex", 1000, 0.3]], [["claude-opus-5-5", 4000, 1.2], ["gpt-5.5-codex", 1000, 0.3]]]'::jsonb);
+select t.eq('public: every model on the page, most tokens first, none in the board''s rows', jsonb_build_array(t.row('all', 'work', 'opener')#>'{f,models}', public.lb_person('opener')#>'{stats,all,models}'),
+  '[null, [["claude-opus-5-5", 4000, 1.2], ["gpt-5.5-codex", 1000, 0.3]]]'::jsonb);
 select t.eq('private: times alone on the board, no model', jsonb_build_array(t.row('all', 'work', 'closer')->'f', t.row('all', 'work', 'closer')->'model'),
   '[{"work": 720000000000, "talk": 60000, "clock": 360000000000}, null]'::jsonb);
 select t.eq('private: times alone on the page, no model', jsonb_build_array(public.lb_person('closer')#>'{stats,all}', public.lb_person('closer')#>'{model,all}'),
@@ -1224,7 +1224,7 @@ select t.eq('private: last by tokens and by cost, though they used the most', js
   (select e->>'name' from jsonb_array_elements(public.lb_board('all', 'tokens')) e where (e->>'rank')::int = 1),
   (select e->>'name' from jsonb_array_elements(public.lb_board('all', 'cost')) e where (e->>'rank')::int = 1)), '["opener", "opener"]'::jsonb);
 select t.eq('an older record with no usage: 0 and no models', jsonb_build_array(t.row('all', 'work', 'oldie')#>'{f,tokens}', t.row('all', 'work', 'oldie')->'model',
-  public.lb_person('oldie')#>'{stats,all,models}', t.row('all', 'work', 'oldie')#>'{f,models}'), '[0, null, [], []]'::jsonb);
+  public.lb_person('oldie')#>'{stats,all,models}', public.lb_person('oldie')#>'{stats,all,cost}'), '[0, null, [], 0]'::jsonb);
 select public.lb_leave(t.k('opener')), public.lb_leave(t.k('closer')), public.lb_leave(t.k('oldie'));
 select t.task('dima', 'after', '2026-12-20 14:00+00', 3);
 select t.eq('only patterns after the look hide it again', (t.state('dima')#>>'{public,hidden}')::boolean, false);

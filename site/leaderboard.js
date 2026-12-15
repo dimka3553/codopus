@@ -10,7 +10,6 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
   const AI_TIP = 'How long the AI worked: every task and helper on all their Macs added up, as if they ran one after another'
   const REAL_TIP = 'How long anything was working, with work done side by side counted once'
   const EFF_TIP = 'AI time divided by real time: 4× means four hours of AI work in every real hour'
-  const MODEL_TIP = 'Every model they used, most tokens first: point at one for its tokens and cost. Shown only when they share their stats'
   const COST_TIP = 'What the same use would cost at each model\'s list prices. Shown only when they share their stats'
   const EVERY = 30000
   const BOARD_TITLE = 'Codopus leaderboard'
@@ -278,20 +277,14 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
       const tank = t
         ? `<a class="lb-tank" href="${esc(withTank(r.name))}" data-tank="${esc(r.name)}" aria-label="Visit ${esc(shownOf(r))}'s tank${t.fish === null ? '' : ', ' + fishWord(t.fish)}" title="Visit tank">${thumb(t, ' is-row', 2.2, 1.6)}${t.fish === null ? '' : `<span class="lb-fishes">${FISH}${count(t.fish)}</span>`}</a>`
         : '<span class="lb-none">–</span>'
-      return `<tr><td class="lb-rank">${r.rank}</td><td class="lb-who"><span class="lb-who-in">${stage(t)}<span class="lb-name">${name}</span>${t ? `<span class="lb-lv" title="Codopus's level">Lv ${t.level}</span>` : ''}</span></td><td class="num${sort === 'work' ? ' is-on' : ''}">${cell(f.work)}</td><td class="num lb-c-clock${sort === 'clock' ? ' is-on' : ''}">${cell(f.clock)}</td><td class="num lb-c-eff${sort === 'efficiency' ? ' is-on' : ''}">${times(f)}</td><td class="lb-c-use lb-c-models">${r.is_public ? modelsCell(f.models) : '–'}</td><td class="num lb-c-use${sort === 'tokens' ? ' is-on' : ''}">${r.is_public ? tokens(f.tokens) : '–'}</td><td class="num lb-c-use${sort === 'cost' ? ' is-on' : ''}">${r.is_public ? money(f.cost) : '–'}</td><td class="num lb-tank-cell${sort === 'tank' ? ' is-on' : ''}">${tank}</td></tr>`
+      return `<tr><td class="lb-rank">${r.rank}</td><td class="lb-who"><span class="lb-who-in">${stage(t)}<span class="lb-name">${name}</span>${t ? `<span class="lb-lv" title="Codopus's level">Lv ${t.level}</span>` : ''}</span></td><td class="num${sort === 'work' ? ' is-on' : ''}">${cell(f.work)}</td><td class="num lb-c-clock${sort === 'clock' ? ' is-on' : ''}">${cell(f.clock)}</td><td class="num lb-c-eff${sort === 'efficiency' ? ' is-on' : ''}">${times(f)}</td><td class="num lb-c-use${sort === 'tokens' ? ' is-on' : ''}">${r.is_public ? tokens(f.tokens) : '–'}</td><td class="num lb-c-use${sort === 'cost' ? ' is-on' : ''}">${r.is_public ? money(f.cost) : '–'}</td><td class="num lb-tank-cell${sort === 'tank' ? ' is-on' : ''}">${tank}</td></tr>`
     }).join('')
-    return `<div class="lb-scroll"><table class="lb-table${sort === 'efficiency' ? ' by-efficiency' : ''}"><thead><tr><th class="lb-rank-h">#</th><th>Name</th>${th('work', 'AI time', AI_TIP)}${th('clock', 'Real time', REAL_TIP, ' lb-c-clock')}${th('efficiency', 'Efficiency', EFF_TIP, ' lb-c-eff')}<th class="lb-c-use" title="${MODEL_TIP}">Models</th>${th('tokens', 'Tokens', 'Every token their models read and wrote. Shown only when they share their stats', ' lb-c-use')}${th('cost', 'API cost', COST_TIP, ' lb-c-use')}${th('tank', 'Tank', 'Their fish. Press a tank to visit')}</tr></thead><tbody>${body}</tbody></table></div>
+    return `<div class="lb-scroll"><table class="lb-table${sort === 'efficiency' ? ' by-efficiency' : ''}"><thead><tr><th class="lb-rank-h">#</th><th>Name</th>${th('work', 'AI time', AI_TIP)}${th('clock', 'Real time', REAL_TIP, ' lb-c-clock')}${th('efficiency', 'Efficiency', EFF_TIP, ' lb-c-eff')}${th('tokens', 'Tokens', 'Every token their models read and wrote. Shown only when they share their stats', ' lb-c-use')}${th('cost', 'API cost', COST_TIP, ' lb-c-use')}${th('tank', 'Tank', 'Their fish. Press a tank to visit')}</tr></thead><tbody>${body}</tbody></table></div>
 <p class="lb-count note">${total === 1 ? '1 person' : count(total) + ' people'}</p>`
   }
 
-  // Every model of a row, most tokens first, each with its tokens and cost when pointed at
+  // Every model of a person, most tokens first
   const modelList = list => (Array.isArray(list) ? list : []).filter(m => Array.isArray(m) && typeof m[0] === 'string').slice().sort((a, b) => (Number(b[1]) || 0) - (Number(a[1]) || 0))
-  const modelsCell = list => {
-    const all = modelList(list)
-    if (!all.length) return '–'
-    const one = ([id, t, c]) => `<span class="lb-model" title="${esc(modelName(id) + ' · ' + tokens(Number(t)) + ' tokens · ' + money(Number(c)))}">${dot(id)}${esc(modelName(id))}</span>`
-    return all.map(one).join(' ')
-  }
   // A person's tokens, models and work, only when they share their stats: the board sends none of it otherwise. Never a task's name
   const usage = (p, s) => {
     if (!p.is_public) return ''
