@@ -80,7 +80,7 @@ export function visitOf(answer: unknown, now = Date.now(), ids = 0): Visit | nul
         golden: f.golden === true && !info.secret,
         grown,
         growth: grown ? 1 : Math.min(1, Math.max(0, num(f.growth, 0))),
-        hungry: f.hungry === true && !grown,
+        hungry: f.hungry === true,
         pairId: null,
       },
     ];

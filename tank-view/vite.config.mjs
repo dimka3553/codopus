@@ -23,10 +23,13 @@ const tokensOnly = {
   },
 }
 
-// The app's tooltips bring much of the app: the scene's parts get a stand-in that draws only what it wraps
-const stubTooltip = {
-  name: 'stub-tooltip',
+// Leave desktop settings and tooltips out of the public scene. It still follows the browser's reduced-motion preference.
+const standaloneScene = {
+  name: 'standalone-scene',
   enforce: 'pre',
+  load(id) {
+    if (id === join(web, 'src/codopus/power.ts')) return 'export const isCalm = () => false; export const subscribeCalm = () => () => {};'
+  },
   async resolveId(source, importer, options) {
     if (!/components\/ui\/shared-tooltip$/.test(source) || !importer) return null
     const found = await this.resolve(source, importer, { ...options, skipSelf: true })
@@ -40,7 +43,7 @@ export default {
   base: '/tank-view/',
   publicDir: false,
   cacheDir: join(process.env.TMPDIR || '/tmp', 'codopus-tank-view-cache'),
-  plugins: [tokensOnly, stubTooltip, react()],
+  plugins: [tokensOnly, standaloneScene, react()],
   resolve: {
     alias: [
       { find: '@tank', replacement: join(web, 'src/codopus/tank') },

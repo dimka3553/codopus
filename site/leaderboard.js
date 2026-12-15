@@ -326,6 +326,7 @@ ${usage(p, s)}${timelineHtml(p.timeline, range)}<p class="lb-back"><a href="${es
 
   const load = async () => {
     if (busy) return
+    if (visiting) window.CodopusTank?.refresh?.()
     busy = true; last = Date.now()
     let old = false
     try {

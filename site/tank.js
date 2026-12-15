@@ -23,8 +23,10 @@
     import(VIEW + 'tank-view.js').then(() => window.CodopusTankView ? ok(window.CodopusTankView) : no(new Error('tank view'))).catch(e => { viewing = null; no(e) })
   })
 
-  let current = null, asking = 0
-  const stop = () => { if (current) { current(); current = null } }
+  let current = null, asking = 0, refresh = null
+  const stop = () => { refresh = null; if (current) { current(); current = null } }
+  // A meal, growth or a loss changes the scene. The steady decline of fullness needn't restart the swim.
+  const fishOf = visit => JSON.stringify(visit?.world.fish.map(f => [f.species, f.golden, f.grown, f.hungry]))
 
   const top = (back, name, shown = name) => `<nav class="tv-top" aria-label="Tank">
 <a class="tv-back" href="${esc(back)}" data-tv-back>${BACK}<span>Leaderboard</span></a>
@@ -48,7 +50,10 @@
       return null
     }
     if (token !== asking) return null
-    const visit = view.visitOf(answer)
+    return draw(el, name, rpc, back, token, view, answer, view.visitOf(answer))
+  }
+
+  const draw = (el, name, rpc, back, token, view, answer, visit) => {
     if (!visit) { empty(el, back, name, 'This tank isn\'t shown', 'Only tanks their owners show from Codopus can be visited.'); return null }
     const f = view.factsOf(visit), size = visit.world.tank, shown = typeof answer.shown === 'string' && answer.shown ? answer.shown : visit.name
     const chip = (label, body, cls = '') => `<li class="tv-chip${cls}" title="${esc(label)}"><span class="tv-sr">${esc(label)}: </span>${body}</li>`
@@ -68,6 +73,21 @@
 <div class="tv-frame${visit.world.night ? ' is-night' : ''}"><div class="tv-mount"></div></div>`
     const frame = el.querySelector('.tv-frame')
     current = view.mount(el.querySelector('.tv-mount'), visit, label)
+    // Follow the board's existing refresh cycle. A late answer cannot reopen a visit that has ended.
+    let reading = false
+    refresh = async () => {
+      if (reading) return
+      reading = true
+      try {
+        const next = await rpc('tank_public', { p_name: name })
+        if (token !== asking) return
+        const changed = view.visitOf(next)
+        if (fishOf(changed) === fishOf(visit)) return
+        stop()
+        draw(el, name, rpc, back, token, view, next, changed)
+      } catch { /* Keep the last view until the next board read. */ }
+      finally { reading = false }
+    }
     requestAnimationFrame(() => frame.classList.add('is-in'))
     const copy = el.querySelector('[data-tv-copy]')
     copy.addEventListener('click', async () => {
@@ -92,6 +112,7 @@
   window.CodopusTank = {
     show,
     mini,
+    refresh() { return refresh?.() },
     // Takes the tank down (its scene stops and its loops end)
     close() { asking++; stop() },
   }

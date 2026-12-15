@@ -1,0 +1,1 @@
+- Fish die after more than seven days without a meal, even while you’re away. Grown fish eat too, including from the auto feeder.
