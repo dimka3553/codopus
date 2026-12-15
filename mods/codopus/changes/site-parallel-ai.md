@@ -1,0 +1,1 @@
+- The home page shows how much AI runs in parallel from one chat. The download button matches your computer, and you can choose any Mac, Windows or Linux installer.

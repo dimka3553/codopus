@@ -1,6 +1,6 @@
 # Codopus
 
-> Codopus is a Mac app that puts your coding agents in one group chat. Each request becomes a task that works beside the others with a browser of its own, questions from every task wait on cards with answer buttons, and what each task found is kept so the next one starts from it. It is installed from https://www.codopus.ai with a download or one line in Terminal: `curl -fsSL https://www.codopus.ai/app.sh | sh` (Macs with an Apple chip). Codopus is an unofficial app based on the T3 Code source, not affiliated with T3 Tools, Inc. or Anthropic.
+> Codopus runs multiple tasks in parallel from one chat with Claude or Codex. Every question and result comes back to that chat. Each task has a browser of its own and can use what earlier tasks learned. Download the desktop app at https://www.codopus.ai/#install for Mac with Apple silicon, Windows x64 or Linux x64 and arm64. Codopus is an unofficial app based on the T3 Code source, not affiliated with T3 Tools, Inc. or Anthropic.
 
 Codopus also comes as a free, open-source (MIT) plugin for Claude Code, Anthropic's coding agent, for macOS, Windows and Linux, described at https://www.codopus.ai/plugin and in the rest of this page. Each message you send in a chat becomes a task that Claude runs in the background, so the chat is free for your next message straight away. A panel beside the chat shows every task as a card, questions that need you come to the top of it, and what each finished task found is kept in a Results list. Codopus is not made by Anthropic.
 
@@ -49,11 +49,11 @@ At the prompt of Claude Code in a terminal, the same in two lines:
 
 ## Figures from real use
 
-The author's own use (29 Oct to 21 Nov 2026), from Codopus's Stats tab: about three weeks of work done in one week, which is 19 days 14 hours of task time in 6 days 13 hours of real time, so about three tasks ran whenever any ran. 825 tasks were done, up to 18 at once. That is not three times the output, and it is not cheaper: it used 20.44 billion tokens.
+The home page uses the all-time totals for the people shown on the public leaderboard. AI hours add up the time each task and helper runs. Active hours count overlapping time once per person. Dividing total AI hours by total active hours measures concurrency. It does not measure human output or time saved.
 
 ## Pages
 
-- [Home](https://www.codopus.ai/): one short page: the problem, the measured figures (three weeks of work done in one week), the five things that change with a picture of the task cards for each, and how to install it
+- [Home](https://www.codopus.ai/): running tasks in parallel from one chat, AI hours per active hour, and downloads for each platform
 - [Tour](https://www.codopus.ai/tour.html): a video of one chat running many tasks
 - [Changelog](https://www.codopus.ai/changelog.html): what changed in each version
 - [Privacy](https://www.codopus.ai/privacy.html): what the website collects about a visit

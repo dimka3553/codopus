@@ -1,5 +1,4 @@
-// codopus.ai's homepage: the copy buttons, the newest version of the app, the leaderboard's live count, and the chat that
-// plays in the product view.
+// codopus.ai's homepage: downloads, release notes, leaderboard figures and the chat in the product view.
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]
   const said = $('#said')
@@ -11,7 +10,7 @@
       // no clipboard here (an old browser, a page not served safely): select the line so one keypress copies it
       const range = document.createRange(); range.selectNodeContents(button.previousElementSibling)
       const picked = getSelection(); picked.removeAllRanges(); picked.addRange(range)
-      if (said) said.textContent = 'The install line is selected. Copy it with Command C.'
+      if (said) said.textContent = 'The install line is selected. Copy it to your clipboard.'
       return
     }
     button.classList.add('is-copied')
@@ -20,7 +19,85 @@
     button.timer = setTimeout(() => button.classList.remove('is-copied'), 1800)
   })
 
-  // ---- The newest version and what each one brought, from /app/version.json, which each release of the app replaces ----
+  // The platform list is usable on its own. Phones, tablets and unknown systems go there
+  // instead of downloading a desktop installer. iPads can identify themselves as Macs.
+  const desktop = async () => {
+    const { userAgentData, userAgent, platform, maxTouchPoints } = navigator
+    const os = userAgentData?.platform || /\b(Windows|Macintosh|Linux)\b/i.exec(userAgent)?.[0] || platform || ''
+    if (userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile|Windows Phone|CrOS/i.test(userAgent)
+      || /Android|iOS|Chrome OS|iPad|iPhone/i.test(os) || (/Mac/i.test(os) && maxTouchPoints > 1)) return
+    if (/^Win/i.test(os)) return 'windows'
+    if (/^Mac/i.test(os)) return 'mac'
+    if (!/^Linux/i.test(os)) return
+    const cpu = platform + ' ' + userAgent
+    if (/aarch64|arm64/i.test(cpu)) return 'linux-arm64'
+    if (/armv\d|i[3-6]86|riscv|ppc|s390/i.test(cpu)) return
+    // Chromium can report x86_64 on ARM. Use its local architecture hint when available.
+    try {
+      const hints = await userAgentData?.getHighEntropyValues?.(['architecture', 'bitness'])
+      if (hints?.bitness === '32') return
+      if (hints?.architecture === 'arm') return 'linux-arm64'
+    } catch {}
+    return 'linux'
+  }
+
+  const detected = desktop()
+  const chooseDownload = async () => {
+    const key = await detected
+    const row = key && $(`[data-platform="${key}"]`)
+    if (!row) return
+    const file = $('.packages a:not([hidden])', row)
+    const [label, detail] = {
+      mac: ['Download for Mac', 'Apple silicon'],
+      windows: ['Download on Windows', 'Windows x64'],
+      linux: ['Download for Linux', 'Linux x64'],
+      'linux-arm64': ['Download for Linux', 'Linux arm64'],
+    }[key]
+    const hero = $('.hero [data-download]')
+    const name = file ? label : 'Choose your download'
+    for (const link of $$('[data-download]')) link.href = file?.getAttribute('href') || '#install'
+    $('.top [data-download]').setAttribute('aria-label', name)
+    $('span', hero).textContent = name
+    $('use', hero).setAttribute('href', file ? $('svg use', row).getAttribute('href') : '#download-icon')
+    $('.all-platforms').hidden = !file
+    file?.classList.add('btn-ink')
+    $('[data-newest]').textContent = file
+      ? [detail, key.startsWith('linux') && file.textContent, $('[data-version]', row).textContent].filter(Boolean).join(' · ')
+      : 'Choose an available desktop installer'
+  }
+  chooseDownload()
+
+  // Start with version-independent URLs. When the feed arrives, use only the files it
+  // actually offers. Windows and each Linux architecture can be on different versions.
+  const showFiles = page => {
+    if (!Array.isArray(page.files) || !page.files.length) return
+    const files = new Map()
+    for (const file of page.files) {
+      if (!file) continue
+      const { name, kind, arch } = file
+      const version = kind === 'dmg' ? page.version : file.version
+      if (!['x64', 'arm64'].includes(arch) || !['dmg', 'exe', 'deb', 'AppImage'].includes(kind) || !/^\d+\.\d+\.\d+$/.test(version)) continue
+      const cpu = arch === 'x64' ? { exe: 'x64', deb: 'amd64', AppImage: 'x86_64' }[kind] : 'arm64'
+      const expected = kind === 'AppImage' ? `Codopus-${cpu}.AppImage` : `Codopus-${version}-${cpu}.${kind}`
+      if (name === expected) files.set(`${kind}-${arch}`, { name, version })
+    }
+    if (!files.size) return
+    for (const row of $$('[data-platform]')) {
+      let version
+      for (const link of $$('[data-file]', row)) {
+        const file = files.get(link.dataset.file)
+        link.hidden = !file
+        if (!file) continue
+        link.href = `/app/${file.name}`
+        version ??= file.version
+      }
+      const note = $('[data-version]', row)
+      note.textContent = version ? [`Version\u00a0${version}`, note.textContent].filter(Boolean).join(' · ') : 'Currently unavailable'
+    }
+    chooseDownload()
+  }
+
+  // ---- The app’s release notes ----
   const day = text => {
     const date = new Date(`${text}T00:00:00Z`)
     return isNaN(date) ? '' : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -33,43 +110,8 @@
       if (answer.ok) page = await answer.json()
     } catch {}
     if (!page || typeof page.version !== 'string') return
-    const disk = (page.files ?? []).find(file => file.kind === 'dmg' && file.arch === 'arm64' && /^Codopus-[0-9.]+-arm64\.dmg$/.test(file.name))
-    const facts = `Version ${page.version} · For Macs with an Apple chip`
-    for (const line of $$('[data-newest]')) line.textContent = facts
-    // straight to the file, without the hop through /app/download
-    if (disk) for (const link of $$('[data-download]')) link.href = `/app/${disk.name}`
-    // Windows and Linux, only while version.json lists them, which it does from their own update feeds: Codopus-1.2.3-x64.exe, Codopus-x86_64.AppImage, Codopus-1.2.3-amd64.deb
-    const other = (kind, arch) => (page.files ?? []).find(file => file.kind === kind && file.arch === arch &&
-      /^Codopus-(?:[0-9]+\.[0-9]+\.[0-9]+-)?(?:x64|x86_64|arm64|amd64)\.(?:exe|AppImage|deb)$/.test(file.name))
-    const windows = other('exe', 'x64')
-    const linux = [['AppImage', 'AppImage'], ['deb', '.deb']]
-      .map(([kind, words]) => [words, ['x64', 'arm64'].map(arch => [arch, other(kind, arch)]).filter(([, file]) => file)])
-      .filter(([, files]) => files.length)
-    if (windows || linux.length) for (const box of $$('[data-others]')) {
-      const line = document.createElement('p'), note = document.createElement('p')
-      const link = (file, words) => Object.assign(document.createElement('a'), { href: `/app/${file.name}`, textContent: words })
-      line.className = note.className = 'facts'
-      line.append('Also for ')
-      if (windows) line.append(link(windows, 'Windows'))
-      if (windows && linux.length) line.append(' · ')
-      if (linux.length) line.append('Linux: ')
-      linux.forEach(([words, files], at) => {
-        line.append(`${at ? ', ' : ''}${words} `)
-        files.forEach(([arch, file], i) => line.append(i ? ' ' : '', link(file, arch)))
-      })
-      // Their builds follow the Mac app's, so say so while they are a version behind
-      const behind = [['Windows', [windows]], ['Linux', linux.flatMap(([, files]) => files.map(([, file]) => file))]]
-        .map(([name, files]) => [name, files.find(file => file && /^[0-9]+\.[0-9]+\.[0-9]+$/.test(file.version ?? '') && file.version !== page.version)?.version])
-        .filter(([, version]) => version)
-      note.textContent = [
-        windows ? 'Windows is unsigned: More info, then Run anyway.' : '',
-        behind.length === 2 && behind[0][1] === behind[1][1] ? `Windows and Linux are at version ${behind[0][1]} until the newest is built.`
-          : behind.length ? `${behind.map(([name, version]) => `${name} is at version ${version}`).join(', ')} until the newest is built.` : '',
-      ].filter(Boolean).join(' ')
-      box.replaceChildren(line, note)
-      box.hidden = false
-    }
-    const versions = (page.versions ?? []).filter(entry => /^[0-9]+\.[0-9]+\.[0-9]+$/.test(entry.version))
+    showFiles(page)
+    const versions = (Array.isArray(page.versions) ? page.versions : []).filter(entry => /^\d+\.\d+\.\d+$/.test(entry?.version))
     if (!versions.length) return
     const list = $('#versions'), more = $('#more')
     versions.forEach((entry, at) => {
@@ -94,46 +136,26 @@
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
-  // ---- The proof: the work the people on the leaderboard have had done so far, added up and counted on as you watch ----
+  // Use the same all-time totals as the leaderboard. Overlap counts once per person
+  // for active time, and once for each task and helper for AI time. Never project a pace.
   const proof = $('#proof')
-  if (proof) {
-    const work = $('[data-work]', proof), clock = $('[data-clock]', proof), people = $('[data-people]', proof), tasks = $('[data-tasks]', proof)
-    const two = n => String(n).padStart(2, '0')
-    // 125d 17h 32m 08s, and without its seconds for the time on the clock
-    const span = (ms, seconds) => {
-      const s = Math.floor(ms / 1000), d = Math.floor(s / 86400)
-      return `${d ? `${d.toLocaleString('en-US')}d ` : ''}${Math.floor(s / 3600) % 24}h ${two(Math.floor(s / 60) % 60)}m${seconds ? ` ${two(s % 60)}s` : ''}`
-    }
-    const EVERY = 30000, AHEAD = 45000
-    let board, at = 0, worked = 0, passed = 0, ticking
-    // Between the board's answers the count goes on at the last seven days' pace: never back, and never further ahead of
-    // an answer than the wait for the next one, so with nobody at work it soon stands still
-    const paint = () => {
-      const since = Math.min(Date.now() - at, AHEAD)
-      worked = Math.max(worked, board.work + board.pace.work * since)
-      passed = Math.max(passed, board.clock + board.pace.clock * since)
-      work.textContent = span(worked, true)
-      clock.textContent = span(passed, false)
-    }
-    const ask = async () => {
-      try {
-        const answer = await fetch('/api/work')
-        if (!answer.ok) return
-        const body = await answer.json()
-        if (!(body.work > 0 && body.clock > 0)) return
-        board = { work: body.work, clock: body.clock, pace: { work: +body.pace?.work || 0, clock: +body.pace?.clock || 0 } }
-        at = Date.now()
-        const count = n => Math.round(+n || 0).toLocaleString('en-US')
-        people.textContent = body.people > body.shown ? `the top ${count(body.shown)} of ${count(body.people)} people` : body.shown === 1 ? '1 person' : `${count(body.shown)} people`
-        tasks.textContent = count(body.tasks)
-        paint()
-        proof.hidden = false
-        ticking ??= setInterval(() => { if (!document.hidden) paint() }, still ? 1000 : 100)
-      } catch {}
-    }
-    ask()
-    setInterval(() => { if (!document.hidden) ask() }, EVERY)
+  const updateProof = async () => {
+    try {
+      const answer = await fetch('/api/work')
+      if (!answer.ok) return
+      const { work, clock, shown, people } = await answer.json()
+      if (![work, clock, shown].every(n => Number.isFinite(n) && n > 0) || work < clock) return
+      const hours = ms => (ms / 3600000).toLocaleString('en-US', { maximumFractionDigits: 1 })
+      const group = shown < people ? `the top ${shown}` : shown === 1 ? 'one person' : `${shown} people`
+      $('[data-ratio] strong', proof).textContent = `${(work / clock).toFixed(1)} AI hours`
+      $('[data-example]', proof).hidden = true
+      $('[data-ratio]', proof).hidden = false
+      $('[data-totals]', proof).textContent = `${hours(work)} AI hours across ${hours(clock)} active hours for ${group}`
+      $('[data-sample]', proof).hidden = false
+    } catch {}
   }
+  updateProof()
+  setInterval(() => { if (!document.hidden) updateProof() }, 30000)
 
   // ---- The crew of the first screen: tasks finish and new ones start, so there is always work being done ----
   const crew = $('#crew')
