@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.530 · 15 December 2026
+- Codopus in the fish tank now grows by the pearls your tasks and rewards earn, not by the pearls you spend: buying and selling fish no longer moves his level, and every tank keeps the level it had.
+- The first level takes a little longer: level 2 now needs 40 pearls, about one first task of the day, and the levels after are spaced for earning.
+
 ## 0.2.529 · 15 December 2026
 - A press on a web page on a task's screen no longer asks you to allow a folder: a page's address was read as a file, and a press on Chrome's reload button asked to let tasks open files anywhere on your disk.
 - A task's screen asks for an app, a folder or a file in plain words: "Can I open files in ~/Projects/site on my own screen?", naming the file and the app that opens it, and saying exactly what your press allows and that it lasts.

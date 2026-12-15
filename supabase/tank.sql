@@ -2,7 +2,7 @@
 -- schema the API does not serve; the app reaches them only through the tank_* functions below, with the person's leaderboard
 -- secret, so a linked Mac shares the person's one tank. The leaderboard's tables are only read.
 -- Pearls are earned by finishing tasks and spent in the shops; every pearl is a row of the ledger, which is never changed. Codopus
--- grows by the pearls spent: his XP is every pearl spent on anything, and is never fed.
+-- grows by the pearls earned by work: his XP is every pearl tasks and rewards paid (and past work, up to Kid), and is never fed.
 -- All time is the server's (tank.clock()); a client's clock is never asked.
 
 create extension if not exists pgcrypto with schema extensions;
@@ -30,7 +30,7 @@ alter table tank.items enable row level security;
 revoke all on tank.items from public, anon, authenticated;
 alter table tank.items add column if not exists cap int, add column if not exists slots int, add column if not exists pairs int,
   add column if not exists season text;
--- Codopus is no longer fed (he grows by the pearls spent): what he ate goes, and his foods with it. The ledger keeps their rows
+-- Codopus is no longer fed (he grows by the pearls earned): what he ate goes, and his foods with it. The ledger keeps their rows
 drop table if exists tank.meals;
 delete from tank.items where kind = 'food';
 alter table tank.items drop constraint if exists items_kind_check;
@@ -84,9 +84,8 @@ update tank.items i set min_tank = v.t from (values
   ('terminal_cave', 'large'), ('shipwreck', 'large'), ('bioluminescent_cave', 'large'), ('data_centre_ruins', 'large'), ('golden_data_temple', 'large')
 ) as v(id, t) where i.id = v.id and i.min_tank is distinct from v.t;
 
--- A hatched pet, one per person: its time zone (the day its limits count by, set at hatching), its XP (the pearls spent, kept by
--- tank.spent below), the level it hatched at
--- (always 1 now: past work pays pearls instead, tank_hatch; kept for apps that read it), its tank and what it wears in each slot
+-- A hatched pet, one per person: its time zone (the day its limits count by, set at hatching), its XP (the pearls earned, kept by
+-- tank.earned below), the level it hatched at (what its past work grew it to, tank_hatch), its tank and what it wears in each slot
 create table if not exists tank.players (
   name text primary key references leaderboard.people(name) on update cascade on delete cascade,
   hatched_at timestamptz not null,
@@ -397,11 +396,12 @@ revoke all on tank.eggs from public, anon, authenticated;
 
 -- ---- The rules ----
 
--- The XP (pearls spent) that reaches a level (1 to 100), the level some XP reaches, and its stage. The curve is gentle at the start,
--- so someone who works a few short tasks a week is a Little one in their first week or two and a Kid within about two months, and
--- steep at the end, so a Kraken stays a goal of years: level 2 at 5 pearls, 5 at 149, 10 at 1,089, 20 at 6,791, 50 at 69,175, 100 at 387,504
+-- The XP (pearls earned) that reaches a level (1 to 100), the level some XP reaches, and its stage. A first task (25, the day's first
+-- 50 more, a pearl a minute) reaches level 2, and level 1 needs 40; then a few short tasks a week make a Little one within a week or
+-- two and a Kid within about two months, and the end is steep, so a Kraken stays a goal of years even at the day's most: level 2 at
+-- 40 pearls, 5 at 440, 10 at 2,700, 20 at 16,306, 50 at 169,540, 100 at 978,157
 create or replace function tank.xp_at(l int) returns bigint language sql immutable set search_path = '' as $$
-  select round(5 * power(greatest(least(l, 100), 1) - 1, 2.45))::bigint
+  select round(30 * (greatest(least(l, 100), 1) - 1) + 10 * power(greatest(least(l, 100), 1) - 1, 2.5))::bigint
 $$;
 create or replace function tank.level_of(xp bigint) returns int language sql immutable set search_path = '' as $$
   select coalesce(max(l), 1) from generate_series(1, 100) as g(l) where tank.xp_at(l) <= xp
@@ -412,26 +412,58 @@ create or replace function tank.stage(l int) returns text language sql immutable
     else 'Hatchling' end
 $$;
 drop function if exists tank.eat_limit(int);
--- His XP is the pearls spent, with no limit a day: each row of the ledger that spends adds its pearls, and one that takes him past a
--- level stamps when (level_up_at: the treasure chest opens). Pearls earned (tasks, the trader, past work) add nothing, and nor does
--- a fish's price: a fish can be sold again, so buying one is no spending, and counting it let buying and selling fish raise his
--- level for next to nothing. Its food counts. The ledger is only added to, so the XP is always its spending; each load of this file
--- sets it so again
-create or replace function tank.counts_xp(p_what text, p_ref text) returns boolean language sql stable set search_path = '' as $$
-  select not (p_what = 'item' and exists (select 1 from tank.species where id = p_ref))
+-- The XP a row of the ledger adds: what work earned. A task's pay and a one-time reward count; past work paid at hatching counts up
+-- to level 10 (a Kid), so a long history starts him there at most. Spending adds nothing, nor the welcome pearls, nor what the
+-- trader pays: a fish's sale is pearls already earned coming back, and counting it would let buying and selling fish raise his
+-- level. Each row is added once and never changed, and a reward takes one row (ledger_bonus_once), so nothing sent again or
+-- replayed grows him twice
+create or replace function tank.xp_gain(p_what text, p_ref text, p_amount int) returns bigint language sql immutable set search_path = '' as $$
+  select (case when p_amount <= 0 then 0 when p_what in ('task', 'bonus') then p_amount
+    when p_what = 'head_start' and p_ref = 'past work' then least(p_amount, tank.xp_at(10)) else 0 end)::bigint
 $$;
-create or replace function tank.spent() returns trigger language plpgsql set search_path = '' as $$
+-- He grew by the pearls spent until 15 Dec 2026. Moving to the pearls earned keeps every tank's level and its way through it: once,
+-- as xp_kept first arrives, each is given the XP that puts him where he stood on the curve before (level and share of it, on the
+-- old curve, 5 x (level - 1)^2.45 pearls spent, fish not counted) beyond what his earnings already give. Pearls are untouched
+create or replace function tank.old_xp_at(l int) returns numeric language sql immutable set search_path = '' as $$
+  select round(5 * power(greatest(least(l, 100), 1) - 1, 2.45))
+$$;
+drop function if exists tank.keep_levels();
+-- (`p_names` only these players, for the tests; null all)
+create or replace function tank.keep_levels(p_names text[] default null) returns void language plpgsql set search_path = '' as $$
 begin
-  if not tank.counts_xp(new.what, new.ref) then return null; end if;
-  update tank.players set xp = xp - new.amount,
-    level_up_at = case when tank.level_of(xp - new.amount) > tank.level_of(xp) then new.at else level_up_at end
+  update tank.players p set xp_kept = greatest(0, ceil(w.at) - w.earned)::bigint
+  from (select p2.name,
+      case when o.l >= 100 then tank.xp_at(100)
+        else tank.xp_at(o.l) + (tank.xp_at(o.l + 1) - tank.xp_at(o.l)) * (p2.xp - tank.old_xp_at(o.l)) / (tank.old_xp_at(o.l + 1) - tank.old_xp_at(o.l)) end as at,
+      coalesce((select sum(tank.xp_gain(x.what, x.ref, x.amount)) from tank.ledger x where x.name = p2.name), 0) as earned
+    from tank.players p2, lateral (select coalesce(max(g.l), 1) as l from generate_series(1, 100) g(l) where tank.old_xp_at(g.l) <= p2.xp) o) w
+  where w.name = p.name and (p_names is null or p.name = any(p_names));
+end $$;
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'tank' and table_name = 'players' and column_name = 'xp_kept') then return; end if;
+  alter table tank.players add column xp_kept bigint not null default 0 check (xp_kept >= 0);
+  perform tank.keep_levels();
+end $$;
+-- His XP grows with each row that earns, with no limit a day beyond the day's pay itself, and one that takes him past a level stamps
+-- when (level_up_at: the treasure chest opens). The ledger is only added to, so the XP is always what it earned and what was kept;
+-- each load of this file sets it so again
+drop trigger if exists spent on tank.ledger;
+drop function if exists tank.spent();
+drop function if exists tank.counts_xp(text, text);
+create or replace function tank.earned() returns trigger language plpgsql set search_path = '' as $$
+declare g bigint := tank.xp_gain(new.what, new.ref, new.amount);
+begin
+  if g = 0 then return null; end if;
+  update tank.players set xp = xp + g,
+    level_up_at = case when tank.level_of(xp + g) > tank.level_of(xp) then new.at else level_up_at end
   where name = new.name;
   return null;
 end $$;
-drop trigger if exists spent on tank.ledger;
-create trigger spent after insert on tank.ledger for each row when (new.amount < 0) execute function tank.spent();
-update tank.players p set xp = s.spent from (select p2.name, coalesce((select -sum(amount) from tank.ledger l where l.name = p2.name and l.amount < 0 and tank.counts_xp(l.what, l.ref)), 0)::bigint as spent
-  from tank.players p2) s where s.name = p.name and p.xp <> s.spent;
+drop trigger if exists earned on tank.ledger;
+create trigger earned after insert on tank.ledger for each row when (new.amount > 0) execute function tank.earned();
+update tank.players p set xp = s.xp from (select p2.name, p2.xp_kept + coalesce((select sum(tank.xp_gain(l.what, l.ref, l.amount)) from tank.ledger l
+  where l.name = p2.name), 0)::bigint as xp from tank.players p2) s where s.name = p.name and p.xp <> s.xp;
 drop function if exists tank.task_pay(numeric);
 -- The share of a task's pay the day's nth paid task gets: the first 12 in full, the next 12 half, the rest a quarter
 create or replace function tank.tier(n int) returns text language sql immutable set search_path = '' as $$
@@ -819,8 +851,8 @@ begin
   return tank.state_of(who);
 end $$;
 
--- Hatch, once, in the person's time zone (kept for good). Everyone hatches a Hatchling, level 1 with no XP. Past work pays pearls
--- instead: their work on the board until now, all their accounts' and all time, a pearl a minute, at most 10,000 (a long
+-- Hatch, once, in the person's time zone (kept for good). He hatches at the level his past work earned (its pearls up to level 10,
+-- tank.xp_gain; the welcome adds none), level 1 with none. Past work pays pearls: their work on the board until now, all their accounts' and all time, a pearl a minute, at most 10,000 (a long
 -- history gives a good start without buying the early game outright), one head_start row in the ledger on his first day (not a task's: it counts toward no day's limits). Everyone also gets
 -- 100 welcome pearls, a second head_start row, enough for a first fish and its flakes. Hatching again pays nothing. He starts in
 -- the bowl, owning nothing else: every tank and decoration after it is bought
@@ -846,6 +878,7 @@ begin
     insert into tank.ledger(name, at, day, amount, what, ref) values (who, tank.clock(), tank.today(p_tz), pay, 'head_start', 'past work');
   end if;
   insert into tank.ledger(name, at, day, amount, what, ref) values (who, tank.clock(), tank.today(p_tz), 100, 'head_start', 'welcome');
+  update tank.players set head_start_level = tank.level_of(xp), level_up_at = null where name = who;
   return tank.state_of(who) || jsonb_build_object('hatched_now', true, 'head_start_hours', round(ms / 3600000, 1), 'head_start_pearls', pay + 100);
 end $$;
 
@@ -976,7 +1009,7 @@ end $$;
 create or replace function public.tank_feed(p_token text, p_food text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
-  raise exception 'Codopus isn''t fed any more: he grows with every pearl you spend' using errcode = '42501';
+  raise exception 'Codopus isn''t fed any more: he grows with every pearl you earn' using errcode = '42501';
 end $$;
 
 -- Buy a piece of the wardrobe, a tank, a decoration or a breeding cove, once; an earned piece is claimed free once its level is
