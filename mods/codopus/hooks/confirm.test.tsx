@@ -195,19 +195,19 @@ test('the confirmation of a press says what happens with the figures the page it
   expect(apps[2]?.[0]?.lines.join('\n')).not.toContain('marked in red')
 })
 
-test("an app or a folder not on the person's list of those a task's screen may use asks once to allow it for good, saying what that allows and what still asks", () => {
-  const cases: [string, string, string, string, string, string[]][] = [
-    ['app', 'Mail', '/System/Applications/Mail.app', 'Let tasks use Mail on their own screens?', 'Allow Mail', ['I want to open Mail on my own screen, out of your sight.', '- App: /System/Applications/Mail.app', "Mail isn't on your list of apps tasks may use there.", 'Once allowed, any task may use Mail there, and a press in it that sends, pays or deletes still waits for your press.']],
-    ['folder', '~/Library/Foo', '/Users/sam/Library/Foo', 'Let tasks open files in ~/Library/Foo on their own screens?', 'Allow this folder', ['I want to open a file in ~/Library/Foo on my own screen, out of your sight.', '- Folder: /Users/sam/Library/Foo', "This folder isn't on your list of folders tasks may open files in there.", 'Once allowed, any task may open files in it there, and a press in them that sends, pays or deletes still waits for your press.']],
+test("an app, a folder or a single file not on the person's list of those a task's screen may use asks once in plain words, naming the file, the app that opens it and what the press allows for good", () => {
+  const cases: [string, string, string, string, string, string, string, string[]][] = [
+    ['app', 'Mail', '/System/Applications/Mail.app', '', '', 'Can I open Mail on my own screen?', 'Allow Mail', ['I want to open Mail on my own screen, where you can watch it with View screen.', '- App: /System/Applications/Mail.app', 'What you allow: from now on, any task may open and use Mail on its own screen without asking you again.', 'Sending, paying or deleting in it still asks you each time.']],
+    ['folder', '~/Library/Foo', '/Users/sam/Library/Foo', '~/Library/Foo/notes.txt', 'TextEdit', 'Can I open files in ~/Library/Foo on my own screen?', 'Allow this folder', ['I want to open “notes.txt” in TextEdit on my own screen.', '- Folder: /Users/sam/Library/Foo', 'What you allow: from now on, any task may open files in this folder and the folders in it on its own screen without asking you again.', 'Sending, paying or deleting from there still asks you each time.']],
+    ['file', '/etc/hosts', '/etc/hosts', '/etc/hosts', 'the browser', 'Can I open /etc/hosts on my own screen?', 'Allow this file', ['I want to open it in the browser on my own screen.', '- File: /etc/hosts', 'What you allow: from now on, any task may open this one file on its own screen without asking you again. Nothing else in its folder.']],
   ]
-  for (const [allow, site, url, ask, yes, words] of cases) {
+  for (const [allow, site, url, file, using, ask, yes, words] of cases) {
     const print = `allow\n${allow}\n${allow === 'app' ? 'com.apple.mail' : url}`
-    const act = pressAct({ need: true, allow, site, url, button: `Open ${site}`, how: 'open', why: `a${allow === 'app' ? 'n app' : ' folder'} not on your list`, lines: [], amounts: [], print }, 't')
+    const act = pressAct({ need: true, allow, site, url, file, using, button: `Open ${site}`, how: 'open', why: `a ${allow} not on your list`, lines: [], amounts: [], print }, 't', true)
     expect([act?.kind, act?.ask, act?.yes, act?.seal]).toEqual(['press', ask, yes, { screen: 't', print }])
     const said = act?.lines.join('\n') ?? ''
     for (const one of [...words, `Only your press on ${yes} adds it to your list.`]) expect(said).toContain(one)
-    expect(said).not.toContain('Codopus read')
-    expect(said).not.toContain("can't be undone")
+    for (const never of ['Codopus read', "can't be undone", 'The picture', 'out of your sight']) expect(said).not.toContain(never)
   }
 })
 

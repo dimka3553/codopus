@@ -67,9 +67,10 @@ export const screenCalls = (command: string): ScreenCall[] =>
     return [{ name, verb, args }]
   })
 // What the screen says a press would hit (`screen NAME aim VERB ...`): nothing to confirm, or the press, the page and what it reads.
-// `app`: the press is in a Mac app's window, `site` the app's name; `allow`: an app or a folder not on the person's list of those a
-// task's screen may use, which a press adds for good (`site` its name, the home shown as ~; `url` its full path)
-export type Aim = { need?: boolean; app?: boolean; allow?: string; site?: string; url?: string; title?: string; button?: string; how?: string; why?: string; amounts?: string[]; lines?: string[]; print?: string; box?: number[] }
+// `app`: the press is in a Mac app's window, `site` the app's name; `allow`: an app, a folder or a single file not on the person's
+// list of those a task's screen may use, which a press adds for good (`site` its name, the home shown as ~; `url` its full path;
+// `file` the file it opens and `using` the app that opens it)
+export type Aim = { need?: boolean; app?: boolean; allow?: string; site?: string; url?: string; title?: string; button?: string; how?: string; why?: string; amounts?: string[]; lines?: string[]; print?: string; box?: number[]; file?: string; using?: string }
 export const aimOf = (stdout: string): Aim | undefined => {
   try {
     const one = JSON.parse(stdout.trim().split('\n').pop() ?? '') as Aim
@@ -163,7 +164,7 @@ const PRESS_UNDO: Record<PressDoes['does'], string> = {
 // `pictured`: a picture of the task's screen goes with it, the press marked (gate.tsx)
 export const pressAct = (aim: Aim, screen: string, pictured = false): Act | undefined => {
   if (!aim.need || !aim.print) return undefined
-  if (aim.allow === 'app' || aim.allow === 'folder') return allowAct(aim, screen, pictured)
+  if (aim.allow === 'app' || aim.allow === 'folder' || aim.allow === 'file') return allowAct(aim, screen)
   const facts = pageFacts(aim.lines ?? [])
   const amounts = aim.amounts ?? []
   // (the sum the button itself names first: fal.ai's "Quick buy $25.00 credits" stands among a dozen sums, 9 Dec)
@@ -241,21 +242,34 @@ export const pressAct = (aim: Aim, screen: string, pictured = false): Act | unde
   return { kind, ask, yes, ...(does === 'money' ? { no: `Don't ${verb.toLowerCase()}`, amount, site } : {}), lines, seal: { screen, print: aim.print }, aim }
 }
 const PICTURED = "The picture is my screen as it is now."
-// An app or a folder not on the person's list of those a task's screen may use without asking: their press adds it for good, for
-// every task, and a press in it that sends, pays or deletes still asks on its own card
-const allowAct = (aim: Aim, screen: string, pictured: boolean): Act => {
-  const isApp = aim.allow === 'app'
-  const what = cut(oneLine(aim.site || (isApp ? 'an app' : 'a folder')), 80)
-  const yes = isApp ? `Allow ${cut(what, 30)}` : 'Allow this folder'
+// An app, a folder or one file not on the person's list of those a task's screen may use without asking: a plain "Can I ...?" that
+// names the file and the app that opens it, what the press allows and for how long. Their press adds it for good, for every
+// task, and a press in it that sends, pays or deletes still asks on its own card. No picture: the screen as it is says nothing of
+// a folder (15 Dec, the person: "that image has nothing to do with using a folder")
+const allowAct = (aim: Aim, screen: string): Act => {
+  const kind = aim.allow === 'app' ? 'app' : aim.allow === 'file' ? 'file' : 'folder'
+  const what = cut(oneLine(aim.site || (kind === 'app' ? 'an app' : kind === 'file' ? 'a file' : 'a folder')), 80)
+  const file = aim.file ? cut(oneLine(aim.file), 80) : ''
+  const name = file ? (file.split('/').pop() ?? file) : ''
+  const using = aim.using ? cut(oneLine(aim.using), 40) : ''
+  const yes = kind === 'app' ? `Allow ${cut(what, 30)}` : kind === 'file' ? 'Allow this file' : 'Allow this folder'
+  const ask =
+    kind === 'app' ? `Can I open ${what} on my own screen?`
+    : kind === 'file' ? `Can I open ${what} on my own screen?`
+    : `Can I open files in ${what} on my own screen?`
+  const wants =
+    kind === 'app' ? `I want to open ${what} on my own screen, where you can watch it with View screen.`
+    : `I want to open ${kind === 'folder' ? (name ? `“${name}”` : 'a file from this folder') : 'it'}${using ? ` in ${using}` : ''} on my own screen.`
   const lines = [
-    `I want to open ${isApp ? what : `a file in ${what}`} on my own screen, out of your sight.`,
-    aim.url ? `- ${isApp ? 'App' : 'Folder'}: ${aim.url}` : '',
-    isApp ? `${what} isn't on your list of apps tasks may use there.` : "This folder isn't on your list of folders tasks may open files in there.",
-    `Once allowed, any task may ${isApp ? `use ${what}` : 'open files in it'} there, and a press in ${isApp ? 'it' : 'them'} that sends, pays or deletes still waits for your press.`,
-    pictured ? PICTURED : '',
+    wants,
+    aim.url ? `- ${kind === 'app' ? 'App' : kind === 'file' ? 'File' : 'Folder'}: ${aim.url}` : '',
+    kind === 'app' ? `What you allow: from now on, any task may open and use ${what} on its own screen without asking you again.`
+    : kind === 'file' ? 'What you allow: from now on, any task may open this one file on its own screen without asking you again. Nothing else in its folder.'
+    : 'What you allow: from now on, any task may open files in this folder and the folders in it on its own screen without asking you again.',
+    `Sending, paying or deleting ${kind === 'app' ? 'in it' : 'from there'} still asks you each time.`,
     `Only your press on ${yes} adds it to your list.`,
   ].filter(Boolean)
-  return { kind: 'press', ask: isApp ? `Let tasks use ${what} on their own screens?` : `Let tasks open files in ${what} on their own screens?`, yes, lines, seal: { screen, print: aim.print ?? '' }, aim }
+  return { kind: 'press', ask, yes, lines, seal: { screen, print: aim.print ?? '' }, aim }
 }
 const BUYS = /\b(?:buy|purchase|top ?up|add (?:credits?|funds?)|order|subscribe|upgrade|check ?out)\b/
 // What pays for a purchase, as the page shows it: a card it names (Visa ••4242), else a saved card or payment method

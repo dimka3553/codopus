@@ -603,8 +603,8 @@ const gateConfirm = async ($: EngineInterface, e: ToolCallInput, next: { signal?
     const isOnce = Boolean(pressedFor) || (isLive && first.kind === 'deploy') || (card && (await takeOnce($, top, 'confirm', first.ask, shown)))
     // A press on its screen is asked with a picture of that screen as it stands now, the press outlined (8 Dec, the person: "it would
     // be useful also to receive a screenshot of the thing that it's trying to do")
-    const picture = !isOnce && first.aim && first.seal ? await screenPicture($, first.seal.screen, id, first.aim.box) : ''
-    const act = picture && first.aim && first.seal ? (pressAct(first.aim, first.seal.screen, true) ?? first) : first
+    const picture = !isOnce && first.aim && first.seal && !first.aim.allow ? await screenPicture($, first.seal.screen, id, first.aim.box) : ''
+    const act = picture ? (pressAct(first.aim!, first.seal!.screen, true) ?? first) : first
     const said = isOnce ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'confirm', host: act.ask, command: shown, ask: act.ask, about: act.lines.join('\n\n'), yes: act.yes, ...(act.no ? { no: act.no } : {}), ...(act.seal ? { screen: act.seal.screen } : {}), ...(picture ? { pictures: [picture] } : {}), at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
     const gate = { kind: 'confirm' as const }
     if (said !== 'once') return (await dropGrants($, grants), { deny: gateRefused(said, gate, id), grants: [] })
