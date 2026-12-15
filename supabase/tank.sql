@@ -465,12 +465,13 @@ create trigger earned after insert on tank.ledger for each row when (new.amount 
 update tank.players p set xp = s.xp from (select p2.name, p2.xp_kept + coalesce((select sum(tank.xp_gain(l.what, l.ref, l.amount)) from tank.ledger l
   where l.name = p2.name), 0)::bigint as xp from tank.players p2) s where s.name = p.name and p.xp <> s.xp;
 drop function if exists tank.task_pay(numeric);
--- The share of a task's pay the day's nth paid task gets: the first 12 in full, the next 12 half, the rest a quarter
+-- The share of a task's pay the day's nth paid task gets: every task in full, however many came before it that day (there were
+-- tiers: the first 12 in full, the next 12 half, the rest a quarter)
 create or replace function tank.tier(n int) returns text language sql immutable set search_path = '' as $$
-  select case when n <= 12 then 'full' when n <= 24 then 'half' else 'quarter' end
+  select 'full'::text
 $$;
 create or replace function tank.tier_share(n int) returns numeric language sql immutable set search_path = '' as $$
-  select case when n <= 12 then 1 when n <= 24 then 0.5 else 0.25 end
+  select 1::numeric
 $$;
 -- What finishing a task pays beside its minutes, and what the day's first finished task pays on top: most for someone who works a
 -- little each day. (A task settled when finishing paid 10 pays the 15 more once, on a later press after more work)

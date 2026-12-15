@@ -1,1 +1,2 @@
 - The fish tank no longer has a daily pearl limit: every task marked done pays its pearls, however many you have earned that day.
+- Every task marked done pays in full, however many you finished before it that day (later tasks used to pay half, then a quarter).
