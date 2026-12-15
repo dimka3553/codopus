@@ -59,6 +59,20 @@ create or replace function leaderboard.f(s jsonb) returns jsonb language sql imm
     'output', leaderboard.num(s->'output'), 'cost', leaderboard.num(s->'cost'),
     'tasks', leaderboard.num(s->'tasks'), 'messages', leaderboard.num(s->'messages'))
 $$;
+-- A range's models as [id, tokens, cost], the 12 that used the most tokens, ids cut to 60 characters
+create or replace function leaderboard.models_seen(s jsonb) returns jsonb language sql immutable set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_array(id, t, c) order by t desc, id), '[]'::jsonb) from (
+    select left(m->>0, 60) as id, leaderboard.num(m->1) as t, leaderboard.num(m->2) as c
+    from jsonb_array_elements(case when jsonb_typeof(s->'models') = 'array' then s->'models' else '[]'::jsonb end) as e(m) where jsonb_typeof(m) = 'array' and jsonb_typeof(m->0) = 'string'
+    order by leaderboard.num(m->1) desc, 1 limit 12) x
+$$;
+-- A range's figures as everyone may see them: all of leaderboard.f and every model's tokens and cost when the person made their stats
+-- public, else only the times the board ranks by (work, talk, clock). Tokens, cost, models, tasks and messages of a private person
+-- never leave the database
+create or replace function leaderboard.f_seen(s jsonb, pub boolean) returns jsonb language sql immutable set search_path = '' as $$
+  select case when pub then leaderboard.f(s) || jsonb_build_object('models', leaderboard.models_seen(s))
+    else jsonb_build_object('work', leaderboard.num(s->'work'), 'talk', leaderboard.num(s->'talk'), 'clock', leaderboard.num(s->'clock')) end
+$$;
 
 -- A range's figures as one account sent them, empty once out of date: a today not sent within 26 hours is no longer today's
 create or replace function leaderboard.range_at(stats jsonb, at timestamptz, r text) returns jsonb language sql stable set search_path = '' as $$
@@ -396,23 +410,24 @@ begin
 end $$;
 
 -- The top 10 of a range by one figure ('work', 'talk', 'tank': the tank's XP, or as before 'clock', 'efficiency', 'tokens', 'cost'),
--- ties by work, with how many are on the board and each one's tank where it shows (else null)
+-- ties by work, with how many are on the board and each one's tank where it shows (else null). A private person's row holds only
+-- their times and no favourite model, and ranks as 0 by tokens or cost, so no sort tells their use apart
 create or replace function public.lb_board(p_range text default 'd7', p_sort text default 'work') returns jsonb
 language sql stable security definer set search_path = '' as $$
   with r as (select case when p_range in ('today', 'd7', 'd30', 'all') then p_range else 'd7' end as r),
   rows as (select p.name, p.is_public, leaderboard.sent_at(p) as updated_at, leaderboard.whole(p, (select r from r)) as s,
     case when p_sort = 'tank' then leaderboard.tank_xp(p.name) else 0 end as xp from leaderboard.people p),
   ranked as (
-    select *, row_number() over (order by case when p_sort = 'tank' then xp else leaderboard.score(s, p_sort) end desc, leaderboard.score(s, 'work') desc, name) as rank,
+    select *, row_number() over (order by case when p_sort = 'tank' then xp else leaderboard.score(leaderboard.f_seen(s, is_public), p_sort) end desc, leaderboard.score(s, 'work') desc, name) as rank,
       count(*) over () as total from rows
   )
   select coalesce(jsonb_agg(jsonb_build_object('rank', rank, 'name', name, 'shown', leaderboard.shown_name(name), 'is_public', is_public, 'updated_at', updated_at, 'total', total,
-    'model', leaderboard.top_model(s), 'f', leaderboard.f(s), 'tank', leaderboard.tank_of(name)) order by rank), '[]'::jsonb)
+    'model', case when is_public then leaderboard.top_model(s) end, 'f', leaderboard.f_seen(s, is_public), 'tank', leaderboard.tank_of(name)) order by rank), '[]'::jsonb)
   from ranked where rank <= 10
 $$;
 
--- One person, all their accounts added up: their rank by hours of work in each range, their headline figures (talk among them), the
--- rest only when they made it public, and their tank where it shows (else null)
+-- One person, all their accounts added up: their rank by hours of work in each range, their times (talk among them), their tokens,
+-- cost, models and the rest only when they made their stats public, and their tank where it shows (else null)
 create or replace function public.lb_person(p_name text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare p leaderboard.people; ranks jsonb := '{}'; stats jsonb := '{}'; models jsonb := '{}'; r text; s jsonb; n bigint;
@@ -423,11 +438,10 @@ begin
     s := leaderboard.whole(p, r);
     select 1 + count(*) into n from leaderboard.people o where leaderboard.score(leaderboard.whole(o, r), 'work') > leaderboard.score(s, 'work');
     ranks := ranks || jsonb_build_object(r, n);
-    models := models || jsonb_build_object(r, leaderboard.top_model(s));
-    stats := stats || jsonb_build_object(r, case when p.is_public then leaderboard.f(s) || jsonb_build_object(
-      'models', (select coalesce(jsonb_agg(jsonb_build_array(left(coalesce(m->>0, ''), 60), leaderboard.num(m->1), leaderboard.num(m->2))), '[]'::jsonb)
-        from jsonb_array_elements(case when jsonb_typeof(s->'models') = 'array' then s->'models' else '[]'::jsonb end) with ordinality as e(m, i) where i <= 12), 'todos', leaderboard.num(s->'todos'), 'flows', leaderboard.num(s->'flows'),
-      'most', leaderboard.num(s->'most'), 'per_task', leaderboard.num(s->'per_task')) else leaderboard.f(s) end);
+    models := models || jsonb_build_object(r, case when p.is_public then leaderboard.top_model(s) end);
+    stats := stats || jsonb_build_object(r, case when p.is_public then leaderboard.f_seen(s, true) || jsonb_build_object(
+      'todos', leaderboard.num(s->'todos'), 'flows', leaderboard.num(s->'flows'),
+      'most', leaderboard.num(s->'most'), 'per_task', leaderboard.num(s->'per_task')) else leaderboard.f_seen(s, false) end);
   end loop;
   return jsonb_build_object('name', p.name, 'shown', leaderboard.shown_name(p.name), 'is_public', p.is_public, 'joined_at', p.joined_at, 'updated_at', leaderboard.sent_at(p),
     'accounts', 1 + (select count(*) from leaderboard.parts where name = p.name),

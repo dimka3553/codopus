@@ -1,0 +1,1 @@
+- The leaderboard shows every model, its tokens and its API cost again for people who share their stats, each model in its own colour, the same as Stats in Codopus. A person who keeps their stats private shows only their times: their models, tokens and cost no longer leave the board.

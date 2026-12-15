@@ -115,10 +115,11 @@ const personCard = (p: any, rg: string, octo: string | null) => {
       h('div', { style: { fontSize: 84, fontWeight: 700, letterSpacing: -2 } }, String(p.shown || p.name || '').slice(0, 20)),
       h('div', { style: { fontSize: 30, color: PURPLE, fontWeight: 700, marginLeft: 24 } }, `${rank} · ${RANGES[rg]}`)),
     h('div', { style: { display: 'flex', marginTop: 22 } }, stat(hours(num(f.work)), 'time of work'), stat(hours(num(f.clock)), 'time on the clock'), stat(times(f), 'efficiency')),
-    h('div', { style: { display: 'flex', marginTop: 18, fontSize: 26, color: SOFT } },
+    // the model, cost and tasks only for a person who shares their stats: the board sends a private one's times alone
+    p.is_public ? h('div', { style: { display: 'flex', marginTop: 18, fontSize: 26, color: SOFT } },
       h('span', { style: { color: INK, fontWeight: 700, marginRight: 8 } }, modelName(p.model?.[rg])), 'favourite model ·',
       h('span', { style: { color: INK, fontWeight: 700, margin: '0 8px' } }, money(num(f.cost))), 'API cost ·',
-      h('span', { style: { color: INK, fontWeight: 700, margin: '0 8px' } }, num(f.tasks).toLocaleString('en-US')), 'tasks'),
+      h('span', { style: { color: INK, fontWeight: 700, margin: '0 8px' } }, num(f.tasks).toLocaleString('en-US')), 'tasks') : null,
     bars.length
       ? h('div', { style: { display: 'flex', position: 'relative', width: 1072, height: 150, marginTop: 'auto', background: RAISED } },
           ...bars.map(b => h('div', { style: { position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h, background: b.c } })))
