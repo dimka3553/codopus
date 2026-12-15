@@ -266,7 +266,8 @@ out=$("$screen" t aim app Mail 2>&1)
 ok 'an app not on the person'"'"'s list waits for their press, and aim names it to allow' 'echo "$out" | grep -qF "\"need\":true" && echo "$out" | grep -qF "\"allow\":\"app\"" && echo "$out" | grep -qF "allow\\napp\\ncom.apple.mail"'
 out=$("$screen" t app Mail 2>&1); code=$?
 ok 'and opening it is held, the app not started' '[ "$code" = 7 ] && echo "$out" | grep -q "not on the person.s list of apps" && ! "$screen" t windows | grep -q "^Mail:"'
-ok 'a page of a file outside the folders on the list is held; one in a folder on it is not' '"$screen" t aim browser file:///etc/hosts | grep -qF "\"allow\":\"folder\"" && [ "$("$screen" t aim browser "file://$tmp/pay/send.html")" = "{\"need\":false}" ]'
+ok 'a page of a file outside the folders on the list is held; one in a folder on it is not' '"$screen" t aim browser file:///etc/hosts | grep -qF "\"allow\":\"file\"" && [ "$("$screen" t aim browser "file://$tmp/pay/send.html")" = "{\"need\":false}" ]'
+ok 'it asks for the folder a file is in, but for a file at the top of the disk or the home folder that file alone, never the folder' '"$screen" t aim browser file:///usr/share/dict/words | grep -qF "allow\\nfolder\\n/usr/share/dict\"" && "$screen" t aim browser file:///etc/hosts | grep -qF "allow\\nfile\\n/etc/hosts\"" && "$screen" t aim app TextEdit "$HOME/.zshrc" | grep -qF "allow\\nfile\\n$HOME/.zshrc\""'
 # each part has a short name that stays the same part when the page scrolls: of two buttons that read alike, the one meant is
 # pressed by it after a scroll; look --json gives the parts with their short names
 cat > "$tmp/pay/twins.html" <<'HTML'

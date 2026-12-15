@@ -9731,8 +9731,8 @@ if (pressedFor) (pressFollow.delete(pressedFor[0]), pressFollow.set(e.tool_use_i
 for (const [n, first] of [...foldActs(acts.filter(one => !one.seal)), ...acts.filter(one => one.seal)].entries()) {
 const id = `${e.tool_use_id}-c${n}`
 const isOnce = Boolean(pressedFor) || (isLive && first.kind === 'deploy') || (card && (await takeOnce($, top, 'confirm', first.ask, shown)))
-const picture = !isOnce && first.aim && first.seal ? await screenPicture($, first.seal.screen, id, first.aim.box) : ''
-const act = picture && first.aim && first.seal ? (pressAct(first.aim, first.seal.screen, true) ?? first) : first
+const picture = !isOnce && first.aim && first.seal && !first.aim.allow ? await screenPicture($, first.seal.screen, id, first.aim.box) : ''
+const act = picture ? (pressAct(first.aim!, first.seal!.screen, true) ?? first) : first
 const said = isOnce ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'confirm', host: act.ask, command: shown, ask: act.ask, about: act.lines.join('\n\n'), yes: act.yes, ...(act.no ? { no: act.no } : {}), ...(act.seal ? { screen: act.seal.screen } : {}), ...(picture ? { pictures: [picture] } : {}), at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
 const gate = { kind: 'confirm' as const }
 if (said !== 'once') return (await dropGrants($, grants), { deny: gateRefused(said, gate, id), grants: [] })

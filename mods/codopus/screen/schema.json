@@ -59,7 +59,7 @@
     {"command": "screen list", "does": "The screens there are."},
     {"command": "screen stop-all", "does": "Stop every task screen at once, as the person's Stop all screens does. Never run it yourself."},
     {"command": "screen actions [N] [--screen NAME]", "does": "The last N steps done on task screens, from their saved log, with what came of each and what waited for the person."},
-    {"command": "screen allowed [--forget APP|FOLDER]", "does": "The apps and folders a screen opens without asking, and those the person allowed."},
+    {"command": "screen allowed [--forget APP|FOLDER|FILE]", "does": "The apps and folders a screen opens without asking, and the apps, folders and single files the person allowed."},
     {"command": "screen check", "does": "Whether this Mac lets it take pictures and use apps, which browser it opens, and whether the unpublished Mac parts it uses are there."},
     {"command": "screen help", "does": "All of it in words."}
   ],
