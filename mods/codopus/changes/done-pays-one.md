@@ -1,0 +1,1 @@
+- A task marked done again with no new work still gives one pearl, once its last Done is 10 minutes old.

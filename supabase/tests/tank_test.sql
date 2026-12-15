@@ -240,7 +240,9 @@ select t.eq('earned today', (t.state('busy')->>'earned_today')::int, 1948);
 select t.eq('tasks today', (t.state('busy')->>'tasks_today')::int, 33);
 select t.eq('pearls: the day''s 1,948 and the welcome', (t.state('busy')->>'pearls')::int, 2048);
 select t.eq('the day''s 50 paid once', (select count(*) from tank.sessions where name = 'busy' and paid = 125), 1::bigint);
-select t.eq('a task done again', (public.tank_done(t.k('busy'), 'q2')->>'already')::boolean, true);
+select t.eq('a task done again within 10 minutes pays nothing', (public.tank_done(t.k('busy'), 'z7')->>'already')::boolean, true);
+-- one done 42 minutes ago with no new work still has its least pearl to give
+select t.eq('a task done long ago would pay 1 again', public.tank_preview(t.k('busy'), array['q2', 'z7']), '{"q2": 1, "z7": 0}'::jsonb);
 -- ---- 4. A new day by the server's clock: the tiers and the day's 50 start again ----
 select t.eq('next day pays in full', t.task('busy', 'morning', '2026-12-02 09:00+00', 30) @> '{"paid": 105, "tier": "full", "task_no": 1, "earned_today": 105, "tasks_today": 1, "pearls": 2153}', true);
 

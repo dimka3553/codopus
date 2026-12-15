@@ -494,12 +494,13 @@ $$;
 -- day's first task that takes a place in its tiers pays 50 more (tank.first_of_day). A press pays at
 -- least 1: its first, and any after new paid work; one with under 2 minutes since the last press (own and helper) pays just that 1
 -- and takes no place in the day's tiers, at most 40 such a day (`tiny`; past them it pays 0, `reason` tiny_limit). The first press with 2 minutes or more takes its place (`counts`, `n`, `tier`); a later one
--- pays in full, with no daily limit. Nothing (`payable` false) for a press with no new work
+-- pays in full, with no daily limit. A press with no new work pays that least 1 too, once its last press is 10 minutes old (so a
+-- task that comes back with a new result always has a pearl to give); within 10 minutes it pays nothing (`payable` false)
 create or replace function tank.due(s tank.sessions, d date, out payable boolean, out pay int, out helpers_paid int, out tier text, out n int,
   out capped boolean, out counts boolean, out tiny boolean, out reason text) language plpgsql stable set search_path = '' as $$
 declare fresh numeric := (s.minutes - s.done_minutes) + (s.helper_minutes - s.done_helper_minutes); share numeric := 1; own_due int := 1; help_due int := 0;
 begin
-  payable := s.done_at is null or fresh > 0;
+  payable := s.done_at is null or fresh > 0 or s.done_at <= tank.clock() - interval '10 minutes';
   pay := 0; helpers_paid := 0; capped := false; counts := false; tiny := fresh < 2;
   if not payable then return; end if;
   if tiny and coalesce((select x.n from tank.tiny_paid x where x.name = s.name and x.day = d), 0) >= 40 then
