@@ -1,0 +1,2 @@
+- Codopus in the fish tank now grows by the pearls your tasks and rewards earn, not by the pearls you spend: buying and selling fish no longer moves his level, and every tank keeps the level it had.
+- The first level takes a little longer: level 2 now needs 40 pearls, about one first task of the day, and the levels after are spaced for earning.

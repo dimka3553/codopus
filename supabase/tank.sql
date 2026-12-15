@@ -427,19 +427,24 @@ $$;
 create or replace function tank.old_xp_at(l int) returns numeric language sql immutable set search_path = '' as $$
   select round(5 * power(greatest(least(l, 100), 1) - 1, 2.45))
 $$;
-do $$
+drop function if exists tank.keep_levels();
+-- (`p_names` only these players, for the tests; null all)
+create or replace function tank.keep_levels(p_names text[] default null) returns void language plpgsql set search_path = '' as $$
 begin
-  if exists (select 1 from information_schema.columns where table_schema = 'tank' and table_name = 'players' and column_name = 'xp_kept') then return; end if;
-  alter table tank.players add column xp_kept bigint not null default 0 check (xp_kept >= 0);
   update tank.players p set xp_kept = greatest(0, ceil(w.at) - w.earned)::bigint
   from (select p2.name,
       case when o.l >= 100 then tank.xp_at(100)
         else tank.xp_at(o.l) + (tank.xp_at(o.l + 1) - tank.xp_at(o.l)) * (p2.xp - tank.old_xp_at(o.l)) / (tank.old_xp_at(o.l + 1) - tank.old_xp_at(o.l)) end as at,
       coalesce((select sum(tank.xp_gain(x.what, x.ref, x.amount)) from tank.ledger x where x.name = p2.name), 0) as earned
     from tank.players p2, lateral (select coalesce(max(g.l), 1) as l from generate_series(1, 100) g(l) where tank.old_xp_at(g.l) <= p2.xp) o) w
-  where w.name = p.name;
+  where w.name = p.name and (p_names is null or p.name = any(p_names));
 end $$;
-drop function if exists tank.old_xp_at(int);
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'tank' and table_name = 'players' and column_name = 'xp_kept') then return; end if;
+  alter table tank.players add column xp_kept bigint not null default 0 check (xp_kept >= 0);
+  perform tank.keep_levels();
+end $$;
 -- His XP grows with each row that earns, with no limit a day beyond the day's pay itself, and one that takes him past a level stamps
 -- when (level_up_at: the treasure chest opens). The ledger is only added to, so the XP is always what it earned and what was kept;
 -- each load of this file sets it so again

@@ -307,6 +307,22 @@ select t.at('2026-12-02 12:30+00');
 insert into tank.ledger(name, at, day, amount, what, ref) values ('busy', tank.clock(), '2026-12-02', 50, 'task', 'test');
 select t.has('a task within his level: XP', t.state('busy'), '{"xp": 1655, "level": 8, "to_next": 395}');
 select t.eq('and no level up', (t.state('busy')->>'level_up_at')::timestamptz, '2026-12-02 12:20+00'::timestamptz);
+-- A tank that grew by the pearls spent keeps its level and its way through it when growing by the pearls earned starts, his
+-- pearls untouched: level 39 and a third (old curve: 37,106 to 39,544 spent) with 9,000 earned (past work counted to 2,700) is
+-- level 39 and a third of the new curve, 90,154 to 96,156; level 1 with 150 earned keeps nothing and is level 3
+select t.hatch('old39', 0);
+select t.hatch('old1', 0);
+insert into tank.ledger(name, at, day, amount, what, ref) values ('old39', '2026-11-30', '2026-11-30', 6300, 'task', 'test'), ('old39', '2026-11-30', '2026-11-30', 50000, 'head_start', 'past work'),
+  ('old1', '2026-11-30', '2026-11-30', 150, 'task', 'test');
+update tank.players set xp = 37106 + 813 where name = 'old39';
+update tank.players set xp = 0 where name = 'old1';
+select tank.keep_levels(array['old39', 'old1']);
+update tank.players p set xp = s.xp from (select p2.name, p2.xp_kept + coalesce((select sum(tank.xp_gain(l.what, l.ref, l.amount)) from tank.ledger l
+  where l.name = p2.name), 0)::bigint as xp from tank.players p2) s where s.name = p.name and p.xp <> s.xp;
+select t.has('kept: level 39, a third through it', t.state('old39'), jsonb_build_object('level', 39, 'xp', 90154 + 2002, 'pearls', 100 + 6300 + 50000));
+select t.eq('kept: what work earned beyond it', (select xp_kept from tank.players where name = 'old39'), 90154 + 2002 - 9000::bigint);
+select t.has('nothing kept below his earnings: level 3', t.state('old1'), '{"level": 3, "xp": 150}');
+select t.eq('kept: then every pearl earned grows him', (select (r->>'xp')::int - (r->>'paid')::int from t.task('old39', 'o1', '2026-12-02 13:00+00', 30) r), 90154 + 2002);
 -- Loaded again, the XP is what the ledger earned and nothing more
 update tank.players set xp = 0 where name = 'busy';
 update tank.players p set xp = s.xp from (select p2.name, p2.xp_kept + coalesce((select sum(tank.xp_gain(l.what, l.ref, l.amount)) from tank.ledger l
@@ -1137,7 +1153,9 @@ select t.eq('looked: public again', public.tank_public('dima')->>'name', 'dima')
 create function t.row(rg text, by text, who text) returns jsonb language sql as $$
   select e from jsonb_array_elements(public.lb_board(rg, by)) e where e->>'name' = who $$;
 select t.eq('a shown tank on the board: level, stage by number, size, fish', t.row('all', 'tank', 'dima')->'tank',
-  '{"level": 23, "stage": 4, "size": "medium", "fish": 3}'::jsonb);
+  '{"level": 27, "stage": 4, "size": "medium", "fish": 3}'::jsonb);
+select t.eq('the board, his public tank and his own app agree on his level', jsonb_build_array(t.row('all', 'tank', 'dima')#>'{tank,level}', public.tank_public('dima')->'level',
+  (select e->'level' from jsonb_array_elements(public.tank_public_list()) e where e->>'name' = 'dima'), t.state('dima')->'level'), '[27, 27, 27, 27]'::jsonb);
 select t.eq('stage 4 is a Teen, and 3 fish are his unsold ones', (select tank.stage(tank.level_of(xp)) from tank.players where name = 'dima') || ' ' ||
   (select count(*) from tank.fish where name = 'dima' and sold_at is null), 'Teen 3');
 select t.eq('the Tank sort: the shown tank first', public.lb_board('all', 'tank')->0->>'name', 'dima');
