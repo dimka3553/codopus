@@ -13,8 +13,7 @@ How a person's days are rebuilt:
 - Without a timeline, from their 30-day tasks and work: each day the same number of tasks, of the same length, side by side.
 - Each minute an agent is at work, its counts rise 70% of the time (as the design assumed); the app ticks every minute.
 - The rules as tank.sql has them: a task's own rising minute pays 1, each of its helpers' 0.5 (up to 8), never past the minutes since
-  it began, at most 8 tasks paid in a minute; done pays 10 + the minutes, at most 240, nothing under 2 minutes; the day's 1-8th in
-  full, 9-16th half, then a quarter; 1,200 a day at most.
+  it began, at most 8 tasks paid in a minute; done pays 10 + the minutes, at most 240, nothing under 2 minutes; every task in full; no daily limit.
 - Growing: XP is every pearl spent, with no limit a day; the player spends what he earns (SPEND_SHARE of it) the day he earns it,
   and the trader's pay is left out (it adds at most half a day's task pearls to what he can spend). No head start: a player
   hatched on day 1 with no hours.
@@ -30,7 +29,7 @@ QUERY = ("select extract(epoch from leaderboard.sent_at(p)) * 1000 as sent_ms, l
 # ---- The rules (keep in step with tank.sql) ----
 CURVE_A, CURVE_B = 20, 2.17         # tank.xp_at: round(A * (L - 1) ^ B), in pearls spent
 STAGES = [('Little one', 5), ('Kid', 10), ('Teen', 20), ('Grown-up', 30), ('Senior', 45), ('Elder', 60), ('Ancient', 75), ('Leviathan', 90), ('Kraken', 100)]
-DAY_CAP, TASK_CAP, AT_ONCE, HELPERS_MAX = 1200, 240, 8, 8
+TASK_CAP, AT_ONCE, HELPERS_MAX = 240, 8, 8
 RISING, SPEND_SHARE = 0.7, 1.0
 
 
@@ -50,7 +49,7 @@ def task_pay(minutes):
 
 
 def share(n):
-    return 1 if n <= 8 else 0.5 if n <= 16 else 0.25
+    return 1
 
 
 # ---- A person's tasks and helpers, minute by minute ----
@@ -132,7 +131,7 @@ def earnings(tasks, base_ms=0, seed=1):
         d, pay = day_of(t['e']), task_pay(t['minutes'])
         if pay:
             counted[d] = counted.get(d, 0) + 1
-            pay = min(math.floor(pay * share(counted[d])), DAY_CAP - days.get(d, 0))
+            pay = math.floor(pay * share(counted[d]))
         days[d] = days.get(d, 0) + pay
     lo, hi = day_of(first), day_of(last)
     return [days.get(d, 0) for d in range(lo, hi + 1)]

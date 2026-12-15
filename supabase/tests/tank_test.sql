@@ -150,16 +150,16 @@ select t.has('veteran: a task on his first day pays as on any day', t.task('vete
 select t.at('2026-12-01 08:00+00');
 select t.has('huge: capped at 10,000', t.hatch('huge', 2000), '{"head_start_hours": 2000.0, "head_start_pearls": 10100, "pearls": 10100, "xp": 2700, "level": 10}'::jsonb);
 select t.eq('huge: one past work row of 10,000', (select array_agg(amount::bigint order by id) from tank.ledger where name = 'huge'), array[10000, 100]::bigint[]);
--- Nor do head start rows count as unusual earning: past the day cap on 5 of the last 7 days, were they tasks
+-- Nor do head start rows count as unusual earning: four big days of them, were they tasks
 insert into tank.ledger(name, at, day, amount, what, ref) select 'huge', d + interval '12 hours', d, 1200, 'head_start', 'test' from generate_series('2026-11-27'::date, '2026-11-30', '1 day') d;
 select t.has('huge: a task pays in full', t.task('huge', 'h1', '2026-12-01 09:00+00', 30), '{"paid": 105, "earned_today": 105}'::jsonb);
 select t.eq('huge: not hidden', (select hidden from tank.players where name = 'huge'), false);
--- Nor does the welcome take any of the day's 1,200: 1,190 task pearls on his first day leave 10 for the next task (worth 105)
+-- No daily limit: past 1,190 task pearls on his first day, the next task (worth 105) still pays in full
 select t.at('2026-12-01 08:00+00');
 select t.hatch('welcomed', 0);
 insert into tank.ledger(name, at, day, amount, what, ref) values ('welcomed', tank.clock(), '2026-12-01', 1190, 'task', 'test');
-select t.has('welcomed: the welcome takes none of the day''s 1,200', t.task('welcomed', 'w1', '2026-12-01 09:00+00', 30),
-  '{"paid": 10, "capped": true, "earned_today": 1200, "pearls": 1300, "head_start_pearls": 100}');
+select t.has('welcomed: no daily limit', t.task('welcomed', 'w1', '2026-12-01 09:00+00', 30),
+  '{"paid": 105, "capped": false, "earned_today": 1295, "pearls": 1395, "head_start_pearls": 100}');
 select t.at('2026-12-01 08:00+00');
 -- 10 hours and 30 seconds: 600 whole minutes, and the welcome
 select t.has('10 hours: 600 pearls', t.hatch('middling', 10 + 30 / 3600.0), '{"head_start_pearls": 700, "pearls": 700, "xp": 600, "level": 5, "head_start_level": 5}'::jsonb);
@@ -184,7 +184,7 @@ select t.at('2026-12-01 09:00+00');
 select t.eq('30 minutes', t.task('thirty', 't30', '2026-12-01 09:00+00', 30) - 'catalogue' - 'server_now' - 'owned' - 'decorations' - 'wearing' - 'hatched_at' - 'level_xp' - 'next_xp' - 'to_next'
   - array['tanks_owned', 'tank_cap', 'decor_slots', 'decor_owned', 'decor_at', 'fish', 'food_flakes', 'food_stock', 'trader', 'cove', 'auto_fed', 'book', 'season', 'hatch_day', 'level_up_at', 'public'],
   '{"joined": true, "hatched": true, "tz": "UTC", "day": "2026-12-01", "pearls": 205, "xp": 105, "level": 2, "stage": "Hatchling", "head_start_level": 1, "head_start_pearls": 100,
-    "earned_today": 105, "tasks_today": 1, "day_cap": 1200, "tank": "small", "task": "t30", "paid": 105, "minutes": 30.0, "already": false, "tier": "full", "task_no": 1, "capped": false,
+    "earned_today": 105, "tasks_today": 1, "tank": "small", "task": "t30", "paid": 105, "minutes": 30.0, "already": false, "tier": "full", "task_no": 1, "capped": false,
     "helper_minutes": 0.0, "helpers_paid": 0, "reason": null}'::jsonb);
 -- ---- 5. The same task marked done twice: the second pays nothing ----
 select t.eq('done twice: paid', (public.tank_done(t.k('thirty'), 't30')->>'paid')::int, 0);
@@ -219,7 +219,7 @@ select t.eq('counts down: minutes', (select minutes from tank.sessions where nam
 select t.eq('start again', (public.tank_task_start(t.k('thirty'), 'down', 'work')->>'started')::boolean, false);
 select t.eq('start again keeps its minutes', (select minutes from tank.sessions where name = 'thirty' and task = 'down'), 1.0);
 
--- ---- 2. 30 tasks in a day: under 2 minutes pays nothing, then the tiers and the day's 1,200 ----
+-- ---- 2. 30 tasks in a day: under 2 minutes pays nothing, then the tiers, with no daily limit ----
 select t.hatch('busy', 0);
 do $$ begin for i in 1..5 loop perform t.task('busy', 'tiny' || i, '2026-12-01 08:00+00'::timestamptz + make_interval(mins => i * 5), 1); end loop; end $$;
 select t.eq('under 2 minutes pays the least, 1', (select sum(paid) from tank.sessions where name = 'busy'), 5::bigint);
@@ -228,20 +228,21 @@ select t.eq('and takes no place in the tiers', (t.state('busy')->>'tasks_today')
 -- it, has the day's 50 more
 select t.eq('tasks 1-12 in full: 1-8, the first with the day''s 50', t.many('busy', 'big', 8, '2026-12-01 10:00+00', 50), '[125, 75, 75, 75, 75, 75, 75, 75]'::jsonb);
 select t.eq('tasks 1-12 in full: 9-12', t.many('busy', 'big2_', 4, '2026-12-01 11:00+00', 50), '[75, 75, 75, 75]'::jsonb);
--- 2 minutes: (25 + 2) / 2, 13 each
-select t.eq('tasks 13-24 at half', t.many('busy', 'mid', 8, '2026-12-01 13:00+00', 2) || t.many('busy', 'mid2_', 4, '2026-12-01 13:10+00', 2),
-  '[13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13]'::jsonb);
--- 5 + 125 + 11 * 75 + 12 * 13 = 1,111 so far: 240 / 4 = 60, then the 29 left
-select t.eq('tasks 25+ at a quarter, to the day''s 1,200', t.many('busy', 'q', 2, '2026-12-01 14:00+00', 230), '[60, 29]'::jsonb);
-select t.eq('past 1,200 nothing', t.many('busy', 'z', 7, '2026-12-01 18:30+00', 2), '[0, 0, 0, 0, 0, 0, 0]'::jsonb);
+-- 2 minutes: 25 + 2, 27 each, in full however many came before (there were tiers)
+select t.eq('tasks 13-24 in full', t.many('busy', 'mid', 8, '2026-12-01 13:00+00', 2) || t.many('busy', 'mid2_', 4, '2026-12-01 13:10+00', 2),
+  '[27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27]'::jsonb);
+-- 5 + 125 + 11 * 75 + 12 * 27 = 1,279 so far: tasks 25+ in full too, 240 each
+select t.eq('tasks 25+ in full', t.many('busy', 'q', 2, '2026-12-01 14:00+00', 230), '[240, 240]'::jsonb);
+-- 1,759 so far, and past 1,200 they still pay: 25 + 2, 27 each
+select t.eq('past 1,200 still paid', t.many('busy', 'z', 7, '2026-12-01 18:30+00', 2), '[27, 27, 27, 27, 27, 27, 27]'::jsonb);
 select t.eq('38 tasks', (select count(*) from tank.sessions where name = 'busy'), 38::bigint);
-select t.eq('earned today', (t.state('busy')->>'earned_today')::int, 1200);
+select t.eq('earned today', (t.state('busy')->>'earned_today')::int, 1948);
 select t.eq('tasks today', (t.state('busy')->>'tasks_today')::int, 33);
-select t.eq('pearls: the day''s 1,200 and the welcome', (t.state('busy')->>'pearls')::int, 1300);
-select t.eq('the day''s 50 paid once', (select count(*) from tank.sessions where name = 'busy' and paid > 75), 1::bigint);
-select t.eq('a capped task done again', (public.tank_done(t.k('busy'), 'q2')->>'already')::boolean, true);
--- ---- 4. A new day by the server's clock: the tiers, the day's 50 and the cap start again ----
-select t.eq('next day pays in full', t.task('busy', 'morning', '2026-12-02 09:00+00', 30) @> '{"paid": 105, "tier": "full", "task_no": 1, "earned_today": 105, "tasks_today": 1, "pearls": 1405}', true);
+select t.eq('pearls: the day''s 1,948 and the welcome', (t.state('busy')->>'pearls')::int, 2048);
+select t.eq('the day''s 50 paid once', (select count(*) from tank.sessions where name = 'busy' and paid = 125), 1::bigint);
+select t.eq('a task done again', (public.tank_done(t.k('busy'), 'q2')->>'already')::boolean, true);
+-- ---- 4. A new day by the server's clock: the tiers and the day's 50 start again ----
+select t.eq('next day pays in full', t.task('busy', 'morning', '2026-12-02 09:00+00', 30) @> '{"paid": 105, "tier": "full", "task_no": 1, "earned_today": 105, "tasks_today": 1, "pearls": 2153}', true);
 
 -- ---- 3. Nine tasks at once: only 8 are paid each minute ----
 select t.hatch('nine', 0);
@@ -278,7 +279,7 @@ select t.eq('helpers alone: 25 and their 240, and 50 as the next day''s first (i
 select t.hatch('tokyo', 0, 'Asia/Tokyo');
 select t.eq('Tokyo: 12 in full', t.many('tokyo', 'tk', 8, '2026-12-01 14:00+00', 2) || t.many('tokyo', 'tl', 4, '2026-12-01 14:10+00', 2),
   '[77, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27]'::jsonb);
-select t.eq('Tokyo: 23:52 is the 13th', t.task('tokyo', 'late', '2026-12-01 14:50+00', 2) @> '{"paid": 13, "tier": "half", "task_no": 13, "day": "2026-12-01"}', true);
+select t.eq('Tokyo: 23:52 is the 13th, in full', t.task('tokyo', 'late', '2026-12-01 14:50+00', 2) @> '{"paid": 27, "tier": "full", "task_no": 13, "day": "2026-12-01"}', true);
 select t.eq('Tokyo: 00:02 is the next day''s first, with its 50', t.task('tokyo', 'next', '2026-12-01 15:00+00', 2) @> '{"paid": 77, "tier": "full", "task_no": 1, "day": "2026-12-02"}', true);
 
 -- ---- He grows by the pearls earned by work, with no limit a day beyond the day's pay; spending adds nothing; he is never fed ----
@@ -287,25 +288,25 @@ select t.err('he is not fed', $$select public.tank_feed(t.k('busy'), 'bug_bites'
 select t.eq('no foods sold', t.state('busy')#>'{catalogue,foods}', '[]'::jsonb);
 select t.eq('no eating limits sent', t.state('busy') ?| array['ate_today', 'eat_limit', 'eat_left'], false);
 select t.eq('his foods are gone', (select count(*) from tank.items where kind = 'food'), 0::bigint);
-select t.has('his tasks'' 1,305 pearls are his XP (the welcome adds none)', t.state('busy'), '{"pearls": 1405, "xp": 1305, "level": 7, "level_xp": 1062, "next_xp": 1506, "to_next": 201}');
+select t.has('his tasks'' 2,053 pearls are his XP (the welcome adds none)', t.state('busy'), '{"pearls": 2153, "xp": 2053, "level": 9, "level_xp": 2050, "next_xp": 2700, "to_next": 647}');
 select t.eq('a task''s level up stamps when', (t.state('busy')->>'level_up_at')::timestamptz is not null, true);
-select t.has('a fish, 40, adds no XP', public.tank_fish_buy(t.k('busy'), 'byte_minnow'), '{"pearls": 1365, "xp": 1305, "level": 7}');
-select t.has('nor its food', public.tank_food_buy(t.k('busy'), 'flakes_tub'), '{"pearls": 1345, "xp": 1305, "level": 7}');
-select t.has('nor a decoration', public.tank_buy(t.k('busy'), 'tall_seaweed'), '{"pearls": 1295, "xp": 1305}');
-select t.has('nor a beanie', public.tank_buy(t.k('busy'), 'beanie'), '{"pearls": 945, "xp": 1305, "level": 7, "stage": "Little one"}');
-select t.eq('his XP is his tasks'' pearls', array[(select sum(amount) from tank.ledger where name = 'busy' and what = 'task'), (t.state('busy')->>'xp')::bigint], array[1305, 1305]::bigint[]);
+select t.has('a fish, 40, adds no XP', public.tank_fish_buy(t.k('busy'), 'byte_minnow'), '{"pearls": 2113, "xp": 2053, "level": 9}');
+select t.has('nor its food', public.tank_food_buy(t.k('busy'), 'flakes_tub'), '{"pearls": 2093, "xp": 2053, "level": 9}');
+select t.has('nor a decoration', public.tank_buy(t.k('busy'), 'tall_seaweed'), '{"pearls": 2043, "xp": 2053}');
+select t.has('nor a beanie', public.tank_buy(t.k('busy'), 'beanie'), '{"pearls": 1693, "xp": 2053, "level": 9, "stage": "Little one"}');
+select t.eq('his XP is his tasks'' pearls', array[(select sum(amount) from tank.ledger where name = 'busy' and what = 'task'), (t.state('busy')->>'xp')::bigint], array[2053, 2053]::bigint[]);
 -- Buying a fish and selling it again grows him none: the trader's pearls are pearls already earned coming back
 select t.at('2026-12-02 12:20+00');
 update tank.players set level_up_at = null where name = 'busy';
 insert into tank.ledger(name, at, day, amount, what, ref) values ('busy', tank.clock(), '2026-12-02', 500, 'trade', 'fish:0');
-select t.eq('the trader''s pay adds no XP', (t.state('busy')->>'xp')::int, 1305);
+select t.eq('the trader''s pay adds no XP', (t.state('busy')->>'xp')::int, 2053);
 -- Past work counts up to level 10's 2,700 a row; one that passes a level stamps when
-insert into tank.ledger(name, at, day, amount, what, ref) values ('busy', tank.clock(), '2026-12-02', 300, 'head_start', 'past work');
-select t.has('past work grows him: level 8', t.state('busy'), '{"xp": 1605, "level": 8, "to_next": 445}');
+insert into tank.ledger(name, at, day, amount, what, ref) values ('busy', tank.clock(), '2026-12-02', 700, 'head_start', 'past work');
+select t.has('past work grows him: level 10', t.state('busy'), '{"xp": 2753, "level": 10, "to_next": 709}');
 select t.eq('a level up stamps when', (t.state('busy')->>'level_up_at')::timestamptz, '2026-12-02 12:20+00'::timestamptz);
 select t.at('2026-12-02 12:30+00');
 insert into tank.ledger(name, at, day, amount, what, ref) values ('busy', tank.clock(), '2026-12-02', 50, 'task', 'test');
-select t.has('a task within his level: XP', t.state('busy'), '{"xp": 1655, "level": 8, "to_next": 395}');
+select t.has('a task within his level: XP', t.state('busy'), '{"xp": 2803, "level": 10, "to_next": 659}');
 select t.eq('and no level up', (t.state('busy')->>'level_up_at')::timestamptz, '2026-12-02 12:20+00'::timestamptz);
 -- A tank that grew by the pearls spent keeps its level and its way through it when growing by the pearls earned starts, his
 -- pearls untouched: level 39 and a third (old curve: 37,106 to 39,544 spent) with 9,000 earned (past work counted to 2,700) is
@@ -327,7 +328,7 @@ select t.eq('kept: then every pearl earned grows him', (select (r->>'xp')::int -
 update tank.players set xp = 0 where name = 'busy';
 update tank.players p set xp = s.xp from (select p2.name, p2.xp_kept + coalesce((select sum(tank.xp_gain(l.what, l.ref, l.amount)) from tank.ledger l
   where l.name = p2.name), 0)::bigint as xp from tank.players p2) s where s.name = p.name and p.xp <> s.xp;
-select t.eq('his XP from the ledger again', (t.state('busy')->>'xp')::int, 1655);
+select t.eq('his XP from the ledger again', (t.state('busy')->>'xp')::int, 2803);
 
 -- ---- The wardrobe ----
 select t.hatch('rich', 0);
@@ -994,15 +995,14 @@ select t.eq('preview of a task done: 0', public.tank_preview(t.k('previewer'), a
 select t.many('previewer', 'm', 7, '2026-12-21 10:00+00', 2), t.many('previewer', 'mm', 4, '2026-12-21 10:10+00', 2);
 select public.tank_task_start(t.k('previewer'), 'p9', 'work');
 do $$ begin for i in 1..30 loop perform t.at('2026-12-21 11:00+00'::timestamptz + make_interval(mins => i)); perform public.tank_tick(t.k('previewer'), 'p9', i, i); end loop; end $$;
-select t.eq('preview = done at the tier boundary (the 13th: half)', t.preview_then_done('previewer', 'p9'), array[27, 27]);
-select t.pay('previewer', 1200 - 105 - 11 * 27 - 27 - 10);
+select t.eq('preview = done for the 13th, in full', t.preview_then_done('previewer', 'p9'), array[55, 55]);
 select public.tank_task_start(t.k('previewer'), 'p10', 'work');
 do $$ begin for i in 1..30 loop perform t.at('2026-12-21 12:00+00'::timestamptz + make_interval(mins => i)); perform public.tank_tick(t.k('previewer'), 'p10', i, i); end loop; end $$;
-select t.eq('preview = done at the day cap (10 left)', t.preview_then_done('previewer', 'p10'), array[10, 10]);
-select t.eq('preview = done for a task worth nothing yet, past the day''s 1,200', t.preview_then_done('previewer', 'tiny'), array[0, 0]);
+select t.eq('preview = done for the 14th', t.preview_then_done('previewer', 'p10'), array[55, 55]);
+select t.eq('preview = done for a task worth nothing yet: the least, 1', t.preview_then_done('previewer', 'tiny'), array[1, 1]);
 select public.tank_task_start(t.k('previewer'), 'p11', 'work');
 do $$ begin for i in 1..30 loop perform t.at('2026-12-21 13:00+00'::timestamptz + make_interval(mins => i)); perform public.tank_tick(t.k('previewer'), 'p11', i, i); end loop; end $$;
-select t.eq('preview = done past the cap', t.preview_then_done('previewer', 'p11'), array[0, 0]);
+select t.eq('preview = done for the 15th', t.preview_then_done('previewer', 'p11'), array[55, 55]);
 select t.err('a preview of too many', $$select public.tank_preview(t.k('previewer'), array_fill('x'::text, array[65]))$$, 'too many tasks: at most 64');
 select t.err('a preview on an unknown token', $$select public.tank_preview('nope', array['x'])$$, 'not joined%');
 
@@ -1060,14 +1060,14 @@ select t.has('1 new minute pays 1', public.tank_done(t.k('again'), 'r'), '{"paid
 select t.has('then nothing new pays 0', public.tank_done(t.k('again'), 'r'), '{"paid": 0, "already": true}');
 select t.work('again', array['r'], '2026-12-23 11:02+00', 2);
 select t.eq('and 1 more minute 1, its clock starting again at its first tick after the press', (public.tank_done(t.k('again'), 'r')->>'paid')::int, 1);
--- A press after more work pays in full even past the day's 24th task, and within the day's 1,200
+-- A press after more work pays in full even past the day's 24th task
 select t.many('again', 'm', 8, '2026-12-23 12:00+00', 2), t.many('again', 'n', 8, '2026-12-23 12:10+00', 2), t.many('again', 'o', 8, '2026-12-23 12:20+00', 2);
 select t.work('again', array['r'], '2026-12-23 13:00+00', 11);
 select t.has('past the day''s 24th task the new work pays in full', public.tank_done(t.k('again'), 'r'), '{"paid": 10, "tier": null, "tasks_today": 25}');
--- so far r's 105 + 10 + 1 + 1 + 10, tasks 2-12 27 each, 13-24 13 each, the 25th 6: 5 left for its next 10
-select t.pay('again', 1200 - 127 - 11 * 27 - 12 * 13 - 6 - 5);
+-- No daily limit: past 1,200 task pearls, its next 10 minutes pay 10
+select t.pay('again', 1200);
 select t.work('again', array['r'], '2026-12-23 14:00+00', 11);
-select t.has('the day''s 1,200 still holds', public.tank_done(t.k('again'), 'r'), '{"paid": 5, "capped": true, "earned_today": 1200}');
+select t.has('no daily limit', public.tank_done(t.k('again'), 'r'), '{"paid": 10, "capped": false}');
 -- Over its whole life its own part stays at most 240
 select t.at('2026-12-24 09:00+00');
 select t.eq('a long task pays 240, and the day''s 50', (t.task('again', 'long', '2026-12-24 09:00+00', 235)->>'paid')::int, 240 + 50);
@@ -1134,18 +1134,16 @@ select public.tank_show(t.k('eve'), false);
 select public.tank_show(t.k('dima'), false);
 select t.eq('off takes it off', jsonb_build_array(public.tank_public('dima'), public.tank_public_list()), '[null, []]'::jsonb);
 select public.tank_show(t.k('dima'), true);
--- unusual earning hides it until tank.look: the day cap on 5 of the last 7 days
+-- Many big days no longer count as unusual earning (there was a day cap of 1,200 on 5 of the last 7 days)
 insert into tank.ledger(name, at, day, amount, what, ref) select 'dima', d + interval '12 hours', d, 1200, 'task', 'test' from generate_series('2026-12-16'::date, '2026-12-19', '1 day') d;
 select t.task('dima', 'cap4', '2026-12-20 13:00+00', 3);
-select t.eq('the cap on 4 of the last 7 days: still shown', jsonb_array_length(public.tank_public_list()), 1);
+select t.eq('4 big days of the last 7: still shown', jsonb_array_length(public.tank_public_list()), 1);
 insert into tank.ledger(name, at, day, amount, what, ref) values ('dima', '2026-12-13 12:00+00', '2026-12-13', 1200, 'task', 'test');
 select t.task('dima', 'cap5a', '2026-12-20 13:10+00', 3);
-select t.eq('the cap 7 days ago is outside the last 7', jsonb_array_length(public.tank_public_list()), 1);
+select t.eq('a big day 7 days ago: still shown', jsonb_array_length(public.tank_public_list()), 1);
 insert into tank.ledger(name, at, day, amount, what, ref) values ('dima', '2026-12-15 12:00+00', '2026-12-15', 1200, 'task', 'test');
 select t.task('dima', 'cap5', '2026-12-20 13:20+00', 3);
-select t.eq('unusual earning hides it until tank.look', jsonb_build_array(public.tank_public('dima'), public.tank_public_list(), t.state('dima')->'public'),
-  '[null, [], {"shown": true, "hidden": true, "may_show": true}]'::jsonb);
-select t.eq('hidden: why', (select hidden_reason from tank.players where name = 'dima'), 'the day cap reached on 5 of the last 7 days');
+select t.eq('5 big days of the last 7: still shown', jsonb_build_array(public.tank_public('dima')->>'name', t.state('dima')#>'{public,hidden}'), '["dima", false]'::jsonb);
 select t.eq('tank.look shows it again', tank.look('dima') @> '{"hidden": false}', true);
 select t.eq('looked: public again', public.tank_public('dima')->>'name', 'dima');
 -- The board: a tank shows only as tank_public_list shows it, ranks the Tank sort by its XP (others as none, ties by work), and
@@ -1233,11 +1231,11 @@ do $$ begin for i in 1..39 loop perform t.task('dima', 'small' || i, '2026-12-20
 select t.eq('40 paid tasks after the look: shown', (t.state('dima')#>>'{public,hidden}')::boolean, false);
 select t.task('dima', 'small40', '2026-12-20 18:00+00', 3);
 select t.eq('more than 40 paid tasks in a day hides it', (select hidden::text || ' ' || hidden_reason from tank.players where name = 'dima'), 'true more than 40 paid tasks in a day');
--- more than 20 paid hours in a day (checked when a task pays: so within the day's 1,200, its first 24 tasks short, then 8 of 150
--- minutes at a quarter, 43 each: 48 + 1,200 minutes, 874 pearls)
+-- more than 20 paid hours in a day (checked when a task pays: its first 24 tasks short, then 8 of 150
+-- minutes in full, 175 each: 48 + 1,200 minutes)
 select t.many('eve', 'a', 8, '2026-12-20 12:10+00', 2), t.many('eve', 'b', 4, '2026-12-20 12:20+00', 2), t.many('eve', 'c', 8, '2026-12-20 12:30+00', 2),
   t.many('eve', 'd', 4, '2026-12-20 12:40+00', 2);
-select t.eq('eve: tasks 25-32 at a quarter, all paid', t.many('eve', 'h', 8, '2026-12-20 13:00+00', 150), '[43, 43, 43, 43, 43, 43, 43, 43]'::jsonb);
+select t.eq('eve: tasks 25-32 in full, all paid', t.many('eve', 'h', 8, '2026-12-20 13:00+00', 150), '[175, 175, 175, 175, 175, 175, 175, 175]'::jsonb);
 select t.eq('more than 20 paid hours in a day hides it', (select hidden::text || ' ' || hidden_reason from tank.players where name = 'eve'), 'true more than 20 paid hours in a day');
 
 -- ---- A visitor can look but change nothing ----
@@ -1286,11 +1284,11 @@ select t.has('already paid from his other Mac', public.tank_bonus(t.k('newcomer-
 select t.has('a reward counts toward no day''s limits', t.state('newcomer'), '{"earned_today": 0, "tasks_today": 0, "head_start_pearls": 100, "xp": 100, "level": 2}');
 -- Spent like any pearl: shrimp cubes at 150 are more than the 100 welcome pearls alone buy
 select t.has('a reward is spent like any pearl', public.tank_food_buy(t.k('newcomer'), 'shrimp_cube', 1), '{"food": "shrimp_cube", "spent": 150, "pearls": 50, "xp": 100}');
--- Nor are rewards unusual earning, or any of the day's 1,200: 1,200 a day on the four days before, were they tasks, would hide his
--- tank at today's cap, and 1,190 task pearls today leave 10 for the next task
+-- Nor are rewards unusual earning or today's task pearls: 1,200 a day on the four days before, and 1,190 task pearls today, still
+-- leave the next task paid in full
 insert into tank.ledger(name, at, day, amount, what, ref) select 'newcomer', d + interval '12 hours', d, 1200, 'bonus', 'test ' || d from generate_series('2027-03-06'::date, '2027-03-09', '1 day') d;
 insert into tank.ledger(name, at, day, amount, what, ref) values ('newcomer', tank.clock(), '2027-03-10', 1190, 'task', 'test');
-select t.has('a reward takes none of the day''s 1,200', t.task('newcomer', 'nb1', '2027-03-10 10:00+00', 30), '{"paid": 10, "capped": true, "earned_today": 1200, "tasks_today": 1}');
+select t.has('a reward is no task pearl', t.task('newcomer', 'nb1', '2027-03-10 10:00+00', 30), '{"paid": 105, "capped": false, "earned_today": 1295, "tasks_today": 1}');
 select t.eq('rewards are no unusual earning: not hidden', (select hidden from tank.players where name = 'newcomer'), false);
 
 -- ---- tank.sql loaded again over a tank set before sizes: what is too big for the tank he is in is put away, to come back, and

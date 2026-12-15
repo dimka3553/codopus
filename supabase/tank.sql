@@ -157,7 +157,7 @@ create table if not exists tank.ledger (
   ref text not null
 );
 -- Phase 2's kinds: fish food, and what the trader pays for a fish (fish, tanks, decorations and coves are items); and head_start,
--- the one row of pearls for past work that hatching pays. Only task rows count toward the day cap, the trader's half of the day's
+-- the one row of pearls for past work that hatching pays. Only task rows count toward the trader's half of the day's
 -- task pearls, earned_today and the unusual-earning checks. And bonus: a one-time reward (tank_bonus), its ref the reward's key
 alter table tank.ledger drop constraint if exists ledger_what_check;
 alter table tank.ledger add constraint ledger_what_check check (what in ('task', 'food', 'item', 'fishfood', 'trade', 'head_start', 'bonus'));
@@ -465,12 +465,13 @@ create trigger earned after insert on tank.ledger for each row when (new.amount 
 update tank.players p set xp = s.xp from (select p2.name, p2.xp_kept + coalesce((select sum(tank.xp_gain(l.what, l.ref, l.amount)) from tank.ledger l
   where l.name = p2.name), 0)::bigint as xp from tank.players p2) s where s.name = p.name and p.xp <> s.xp;
 drop function if exists tank.task_pay(numeric);
--- The share of a task's pay the day's nth paid task gets: the first 12 in full, the next 12 half, the rest a quarter
+-- The share of a task's pay the day's nth paid task gets: every task in full, however many came before it that day (there were
+-- tiers: the first 12 in full, the next 12 half, the rest a quarter)
 create or replace function tank.tier(n int) returns text language sql immutable set search_path = '' as $$
-  select case when n <= 12 then 'full' when n <= 24 then 'half' else 'quarter' end
+  select 'full'::text
 $$;
 create or replace function tank.tier_share(n int) returns numeric language sql immutable set search_path = '' as $$
-  select case when n <= 12 then 1 when n <= 24 then 0.5 else 0.25 end
+  select 1::numeric
 $$;
 -- What finishing a task pays beside its minutes, and what the day's first finished task pays on top: most for someone who works a
 -- little each day. (A task settled when finishing paid 10 pays the 15 more once, on a later press after more work)
@@ -480,10 +481,8 @@ $$;
 create or replace function tank.first_of_day() returns int language sql immutable set search_path = '' as $$
   select 50
 $$;
--- The most pearls tasks pay in a player's day
-create or replace function tank.day_cap() returns int language sql immutable set search_path = '' as $$
-  select 1200
-$$;
+-- Tasks pay with no daily limit (there was one of 1,200 a day)
+drop function if exists tank.day_cap();
 -- What each one-time reward pays, by its key (tank_bonus): set here, as the app only names the reward and never its pearls. Null
 -- for a key that is no reward
 create or replace function tank.bonus_pay(p_key text) returns int language sql immutable set search_path = '' as $$
@@ -495,11 +494,10 @@ $$;
 -- day's first task that takes a place in its tiers pays 50 more (tank.first_of_day). A press pays at
 -- least 1: its first, and any after new paid work; one with under 2 minutes since the last press (own and helper) pays just that 1
 -- and takes no place in the day's tiers, at most 40 such a day (`tiny`; past them it pays 0, `reason` tiny_limit). The first press with 2 minutes or more takes its place (`counts`, `n`, `tier`); a later one
--- pays in full. All within the day's 1,200, its own part first. Nothing (`payable` false) for a press with no new work
+-- pays in full, with no daily limit. Nothing (`payable` false) for a press with no new work
 create or replace function tank.due(s tank.sessions, d date, out payable boolean, out pay int, out helpers_paid int, out tier text, out n int,
   out capped boolean, out counts boolean, out tiny boolean, out reason text) language plpgsql stable set search_path = '' as $$
 declare fresh numeric := (s.minutes - s.done_minutes) + (s.helper_minutes - s.done_helper_minutes); share numeric := 1; own_due int := 1; help_due int := 0;
-  left_today bigint; own_paid int;
 begin
   payable := s.done_at is null or fresh > 0;
   pay := 0; helpers_paid := 0; capped := false; counts := false; tiny := fresh < 2;
@@ -519,11 +517,8 @@ begin
     help_due := floor((least(240, floor(s.helper_minutes))::int - s.done_helper_part) * share);
     if own_due + help_due < 1 then own_due := 1; end if;
   end if;
-  left_today := greatest(0, tank.day_cap() - coalesce((select sum(amount) from tank.ledger where name = s.name and day = d and what = 'task'), 0));
-  own_paid := least(own_due, left_today);
-  helpers_paid := least(help_due, left_today - own_paid);
-  pay := own_paid + helpers_paid;
-  capped := pay < own_due + help_due;
+  helpers_paid := help_due;
+  pay := own_due + help_due;
 end $$;
 -- What a task's delegated tasks add to its helper minutes: each one's own and helper minutes not yet settled, halved
 create or replace function tank.children_minutes(who text, parent text, kids text[]) returns numeric language sql stable set search_path = '' as $$
@@ -747,17 +742,14 @@ begin
   perform set_config('tank.auto_fed', jsonb_build_object('name', who, 'fed', fed)::text, true);
 end $$;
 
--- Unusual earning, checked when a task pays, hides a tank until someone looks at it (tank.look): the day cap reached on 5 of the
--- last 7 days, more than 40 paid tasks in a day, or more than 20 paid hours in a day. Only what came after the last look counts
+-- Unusual earning, checked when a task pays, hides a tank until someone looks at it (tank.look): more than 40 paid tasks in a day, or more than 20 paid hours in a day. Only what came after the last look counts
 create or replace function tank.watch(who text, d date) returns void language plpgsql set search_path = '' as $$
 declare p tank.players; since timestamptz; why text;
 begin
   select * into p from tank.players where name = who;
   if not found or p.hidden then return; end if;
   since := coalesce(p.looked_at, '-infinity');
-  if (select count(*) from (select 1 from tank.ledger where name = who and what = 'task' and at > since and day between d - 6 and d
-      group by day having sum(amount) >= tank.day_cap()) x) >= 5 then why := 'the day cap reached on 5 of the last 7 days';
-  elsif (select count(*) from tank.sessions where name = who and day = d and counted and paid > 0 and done_at > since) > 40 then why := 'more than 40 paid tasks in a day';
+  if (select count(*) from tank.sessions where name = who and day = d and counted and paid > 0 and done_at > since) > 40 then why := 'more than 40 paid tasks in a day';
   elsif (select coalesce(sum(minutes), 0) from tank.sessions where name = who and day = d and counted and done_at > since) > 20 * 60 then
     why := 'more than 20 paid hours in a day';
   end if;
@@ -802,7 +794,6 @@ begin
     'to_next', case when l < 100 then tank.xp_at(l + 1) - p.xp end,
     'earned_today', coalesce((select sum(amount) from tank.ledger where name = who and day = d and what = 'task'), 0),
     'tasks_today', (select count(*) from tank.sessions where name = who and day = d and counted),
-    'day_cap', tank.day_cap(),
     'owned', (select coalesce(jsonb_agg(o.item order by i.ord), '[]'::jsonb) from tank.owned o join tank.items i on i.id = o.item
       where o.name = who and i.kind in ('hat', 'glasses', 'neck', 'held', 'effect')),
     'wearing', jsonb_build_object('hat', p.hat, 'glasses', p.glasses, 'neck', p.neck, 'held', p.held, 'effect', p.effect),

@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.532 · 15 December 2026
+- The fish tank no longer has a daily pearl limit: every task marked done pays its pearls, however many you have earned that day.
+- Every task marked done pays in full, however many you finished before it that day (later tasks used to pay half, then a quarter).
+
 ## 0.2.531 · 15 December 2026
 - The leaderboard shows tokens and API cost again for people who share their stats, and a person's page shows every model's tokens and cost, each model in its own colour, the same as Stats in Codopus. A person who keeps their stats private shows only their times: their models, tokens and cost no longer leave the board.
 
