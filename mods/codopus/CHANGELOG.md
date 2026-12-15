@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.531 · 15 December 2026
+- The leaderboard shows tokens and API cost again for people who share their stats, and a person's page shows every model's tokens and cost, each model in its own colour, the same as Stats in Codopus. A person who keeps their stats private shows only their times: their models, tokens and cost no longer leave the board.
+
 ## 0.2.530 · 15 December 2026
 - Codopus in the fish tank now grows by the pearls your tasks and rewards earn, not by the pearls you spend: buying and selling fish no longer moves his level, and every tank keeps the level it had.
 - The first level takes a little longer: level 2 now needs 40 pearls, about one first task of the day, and the levels after are spaced for earning.

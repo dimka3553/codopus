@@ -6,10 +6,11 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
   const $ = s => document.querySelector(s)
   const q = new URLSearchParams(location.search)
   const RANGES = { today: 'Today', d7: '7 days', d30: '30 days', all: 'All time' }
-  const SORTS = { work: 'AI time', clock: 'Real time', efficiency: 'Efficiency', tank: 'Tank' }
+  const SORTS = { work: 'AI time', clock: 'Real time', efficiency: 'Efficiency', tokens: 'Tokens', cost: 'API cost', tank: 'Tank' }
   const AI_TIP = 'How long the AI worked: every task and helper on all their Macs added up, as if they ran one after another'
   const REAL_TIP = 'How long anything was working, with work done side by side counted once'
   const EFF_TIP = 'AI time divided by real time: 4× means four hours of AI work in every real hour'
+  const COST_TIP = 'What the same use would cost at each model\'s list prices. Shown only when they share their stats'
   const EVERY = 30000
   const BOARD_TITLE = 'Codopus leaderboard'
 
@@ -47,6 +48,33 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     const x = (Number(f && f.work) || 0) / (Number(f && f.clock) || 0)
     return isFinite(x) && x > 0 ? (x >= 10 ? Math.round(x) : x.toFixed(1)) + '×' : '–'
   }
+  // Tokens as 1.2k, 3.4M, 5.6B; a cost in dollars; a dash where nothing was sent (a private person, or an older Codopus)
+  const has = v => typeof v === 'number' && isFinite(v) && v > 0
+  const tokens = n => {
+    if (!has(n)) return '–'
+    for (const [v, u] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'k']]) if (n >= v) { const x = n / v; return (x < 100 ? +x.toFixed(1) : Math.round(x)) + u }
+    return String(Math.round(n))
+  }
+  const money = d => !has(d) ? '–' : d >= 100 ? '$' + Math.round(d).toLocaleString('en-US') : '$' + d.toFixed(2)
+  const pct = (a, b) => b > 0 ? Math.round(a / b * 100) + '%' : '–'
+  const MAKERS = { gemini: 'Gemini', grok: 'Grok', deepseek: 'DeepSeek', kimi: 'Kimi', glm: 'GLM', qwen: 'Qwen', composer: 'Composer', muse: 'Muse', minimax: 'MiniMax', mistral: 'Mistral', devstral: 'Devstral', codestral: 'Codestral' }
+  const worded = rest => rest.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+  const modelName = id => {
+    let low = String(id ?? '').trim().toLowerCase().split('/').pop() || ''
+    if (!low) return '–'
+    const turned = /^claude-(\d+)(?:[.-](\d{1,2}))?-(fable|mythos|opus|sonnet|haiku)(?![a-z])(.*)$/.exec(low)
+    if (turned) low = 'claude-' + turned[3] + '-' + turned[1] + (turned[2] ? '-' + turned[2] : '') + turned[4]
+    const gpt = /^gpt-(\d+(?:\.\d+)?[a-z]?)(?:-(.+))?$/.exec(low)
+    if (gpt) return 'GPT-' + gpt[1] + (gpt[2] ? ' ' + worded(gpt[2]) : '')
+    const other = /^([a-z]+)-(.+)$/.exec(low)
+    if (other && MAKERS[other[1]]) return MAKERS[other[1]] + ' ' + worded(other[2])
+    const m = /(fable|mythos|opus|sonnet|haiku)(?:-(\d+)(?:[-.](\d{1,2}))?(?!\d))?/.exec(low)
+    return m ? m[1][0].toUpperCase() + m[1].slice(1) + (m[2] ? ' ' + m[2] + (m[3] ? '.' + m[3] : '') : '') : String(id)
+  }
+  // One colour for each family of models, the same as Stats in Codopus (apps/web/src/codopus/pages/more/modelColors.ts there)
+  const COLORS = [[/opus/, '#8a63f0'], [/sonnet/, '#2fa39a'], [/haiku/, '#e0a43a'], [/fable|mythos/, '#d0479a'], [/gpt|codex|\bo[1-9]\b/, '#3e9e62'], [/gemini/, '#4c86e8'], [/grok/, '#e0663e']]
+  const colorOf = id => (COLORS.find(([re]) => re.test(String(id ?? '').toLowerCase())) || [0, '#9a9aa3'])[1]
+  const dot = id => `<i class="lb-dot" style="background:${colorOf(id)}"></i>`
   const ago = iso => {
     const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000))
     if (!isFinite(s)) return ''
@@ -55,17 +83,17 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
   const FISH = '<svg class="lb-fish" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12C4 7.8 7.6 6 11 6c3.2 0 5.6 1.9 7 4l3.6-3c.6-.5 1.4 0 1.4.7v8.6c0 .7-.8 1.2-1.4.7L18 14c-1.4 2.1-3.8 4-7 4-3.4 0-7-1.8-9.5-6z" fill="currentColor"/><circle cx="7" cy="11" r="1.4" fill="var(--ground)"/></svg>'
 
   // ---- the timeline: a row for each task and helper at work at once, quiet gaps over half an hour squeezed to a narrow break.
-  // It never names a task: the board is sent stretches only ----
+  // It never names a task: the board is sent stretches and their models only ----
   const MIN = 60000, BREAK = 30 * MIN
   const rangeFrom = (rg, now) => rg === 'today' ? new Date(new Date(now).setHours(0, 0, 0, 0)).getTime() : rg === 'd7' ? now - 7 * 864e5 : rg === 'd30' ? now - 30 * 864e5 : 0
   const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
   const timelineHtml = (line, rg) => {
     if (!line || !Array.isArray(line.pieces)) return ''
-    const base = Number(line.base) || 0, from = rangeFrom(rg, Date.now())
+    const base = Number(line.base) || 0, from = rangeFrom(rg, Date.now()), models = Array.isArray(line.models) ? line.models : []
     // Each task's stretches in this range, as times
     const pieces = line.pieces.map(bars => (Array.isArray(bars) ? bars : []).map(b => {
       const a = base + (Number(b[0]) || 0) * MIN
-      return { a: Math.max(a, from), z: a + Math.max(1, Number(b[1]) || 1) * MIN }
+      return { a: Math.max(a, from), z: a + Math.max(1, Number(b[1]) || 1) * MIN, m: String(models[Number(b[2])] ?? '') }
     }).filter(b => b.z > b.a)).filter(bars => bars.length)
     if (!pieces.length) return ''
     // Rows: each task or helper in the first row free by its start, so the rows count those at work at once
@@ -86,12 +114,13 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     const rows = ends.length, step = Math.min(11, 120 / rows), tall = step * 0.73, H = Math.ceil(rows * step) + 10
     const bars = pieces.flatMap((bs, i) => bs.map(b => {
       const bx = at(b.a), bw = Math.max(1.5, at(b.z) - bx)
-      return `<rect x="${bx.toFixed(1)}" y="${(lane[i] * step).toFixed(1)}" width="${bw.toFixed(1)}" height="${tall.toFixed(1)}"><title>${when(b.a)} to ${when(b.z)} · ${hours(b.z - b.a)}</title></rect>`
+      return `<rect x="${bx.toFixed(1)}" y="${(lane[i] * step).toFixed(1)}" width="${bw.toFixed(1)}" height="${tall.toFixed(1)}" fill="${colorOf(b.m)}"><title>${b.m ? esc(modelName(b.m)) + ' · ' : ''}${when(b.a)} to ${when(b.z)} · ${hours(b.z - b.a)}</title></rect>`
     })).join('')
+    const used = [...new Set(pieces.flat().map(b => b.m).filter(Boolean))]
     const ticks = gap >= 3 && parts.length <= 12 ? parts.slice(1).map(p => `<path d="M${(p.x - gap / 2).toFixed(1)} ${H - 7}v6" stroke="currentColor" stroke-dasharray="2 2"/>`).join('') : ''
     return `<section class="lb-block lb-line" title="Tasks at work, up to ${rows} at once">
 <svg class="lb-timeline" viewBox="0 0 ${W} ${H}" style="height:${H}px" preserveAspectRatio="none" role="img" aria-label="${pieces.length} tasks and helpers on a timeline">${bars}${ticks}</svg>
-<div class="lb-line-axis soft"><span>${when(parts[0].a)}</span><span>${when(parts[parts.length - 1].z)}</span></div></section>`
+<div class="lb-line-axis soft"><span>${when(parts[0].a)}</span><span>${when(parts[parts.length - 1].z)}</span></div>${used.length ? `<ul class="lb-line-legend">${used.map(m => `<li class="lb-model">${dot(m)}${esc(modelName(m))}</li>`).join('')}</ul>` : ''}</section>`
   }
 
   // ---- the data: Supabase, or a small fake set on this computer with ?mock=1 ----
@@ -248,10 +277,35 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
       const tank = t
         ? `<a class="lb-tank" href="${esc(withTank(r.name))}" data-tank="${esc(r.name)}" aria-label="Visit ${esc(shownOf(r))}'s tank${t.fish === null ? '' : ', ' + fishWord(t.fish)}" title="Visit tank">${thumb(t, ' is-row', 2.2, 1.6)}${t.fish === null ? '' : `<span class="lb-fishes">${FISH}${count(t.fish)}</span>`}</a>`
         : '<span class="lb-none">–</span>'
-      return `<tr><td class="lb-rank">${r.rank}</td><td class="lb-who"><span class="lb-who-in">${stage(t)}<span class="lb-name">${name}</span>${t ? `<span class="lb-lv" title="Codopus's level">Lv ${t.level}</span>` : ''}</span></td><td class="num${sort === 'work' ? ' is-on' : ''}">${cell(f.work)}</td><td class="num lb-c-clock${sort === 'clock' ? ' is-on' : ''}">${cell(f.clock)}</td><td class="num lb-c-eff${sort === 'efficiency' ? ' is-on' : ''}">${times(f)}</td><td class="num lb-tank-cell${sort === 'tank' ? ' is-on' : ''}">${tank}</td></tr>`
+      return `<tr><td class="lb-rank">${r.rank}</td><td class="lb-who"><span class="lb-who-in">${stage(t)}<span class="lb-name">${name}</span>${t ? `<span class="lb-lv" title="Codopus's level">Lv ${t.level}</span>` : ''}</span></td><td class="num${sort === 'work' ? ' is-on' : ''}">${cell(f.work)}</td><td class="num lb-c-clock${sort === 'clock' ? ' is-on' : ''}">${cell(f.clock)}</td><td class="num lb-c-eff${sort === 'efficiency' ? ' is-on' : ''}">${times(f)}</td><td class="num lb-c-use${sort === 'tokens' ? ' is-on' : ''}">${r.is_public ? tokens(f.tokens) : '–'}</td><td class="num lb-c-use${sort === 'cost' ? ' is-on' : ''}">${r.is_public ? money(f.cost) : '–'}</td><td class="num lb-tank-cell${sort === 'tank' ? ' is-on' : ''}">${tank}</td></tr>`
     }).join('')
-    return `<div class="lb-scroll"><table class="lb-table${sort === 'efficiency' ? ' by-efficiency' : ''}"><thead><tr><th class="lb-rank-h">#</th><th>Name</th>${th('work', 'AI time', AI_TIP)}${th('clock', 'Real time', REAL_TIP, ' lb-c-clock')}${th('efficiency', 'Efficiency', EFF_TIP, ' lb-c-eff')}${th('tank', 'Tank', 'Their fish. Press a tank to visit')}</tr></thead><tbody>${body}</tbody></table></div>
+    return `<div class="lb-scroll"><table class="lb-table${sort === 'efficiency' ? ' by-efficiency' : ''}"><thead><tr><th class="lb-rank-h">#</th><th>Name</th>${th('work', 'AI time', AI_TIP)}${th('clock', 'Real time', REAL_TIP, ' lb-c-clock')}${th('efficiency', 'Efficiency', EFF_TIP, ' lb-c-eff')}${th('tokens', 'Tokens', 'Every token their models read and wrote. Shown only when they share their stats', ' lb-c-use')}${th('cost', 'API cost', COST_TIP, ' lb-c-use')}${th('tank', 'Tank', 'Their fish. Press a tank to visit')}</tr></thead><tbody>${body}</tbody></table></div>
 <p class="lb-count note">${total === 1 ? '1 person' : count(total) + ' people'}</p>`
+  }
+
+  // Every model of a person, most tokens first
+  const modelList = list => (Array.isArray(list) ? list : []).filter(m => Array.isArray(m) && typeof m[0] === 'string').slice().sort((a, b) => (Number(b[1]) || 0) - (Number(a[1]) || 0))
+  // A person's tokens, models and work, only when they share their stats: the board sends none of it otherwise. Never a task's name
+  const usage = (p, s) => {
+    if (!p.is_public) return ''
+    const models = modelList(s.models)
+    const parts = [['read', 'Cache reads', s.read], ['write', 'Cache writes', s.write], ['input', 'Fresh input', s.input], ['output', 'Output', s.output]]
+    const all = has(s.tokens) ? s.tokens : parts.reduce((n, [, , v]) => n + (has(v) ? v : 0), 0)
+    if (!all && !models.length) return `<p class="lb-usage-none note">No tokens or models sent for ${RANGES[range].toLowerCase()}.</p>`
+    const bar = `<div class="lb-stack" role="img" aria-label="${parts.map(([, l, v]) => l + ' ' + pct(has(v) ? v : 0, all)).join(', ')}">${parts.map(([k, , v]) => all && has(v) ? `<i class="lb-${k}" style="width:${(v / all * 100).toFixed(2)}%"></i>` : '').join('')}</div>`
+    const legend = `<ul class="lb-legend">${parts.map(([k, l, v]) => `<li><i class="lb-${k}"></i><span>${l}</span><b>${pct(has(v) ? v : 0, all)}</b><span class="soft">${tokens(v)}</span></li>`).join('')}</ul>`
+    const modelRows = models.length
+      ? `<table class="lb-models"><thead><tr><th>Model</th><th class="num">Tokens</th><th class="num">API cost</th></tr></thead><tbody>${models.map(([id, t, c]) => `<tr><td><span class="lb-model">${dot(id)}${esc(modelName(id))}</span></td><td class="num">${tokens(Number(t))}</td><td class="num">${money(Number(c))}</td></tr>`).join('')}</tbody></table>`
+      : '<p class="soft">No models sent for this range.</p>'
+    const work = `<dl class="lb-work">${[
+      ['Tasks done', count(s.tasks)], ['Messages', count(s.messages)], ['To-dos done', count(s.todos)], ['Workflows', count(s.flows)],
+      ['Most at work at once', count(s.most)], ['Average time per task', s.tasks ? hours(s.per_task) : '–'],
+    ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`
+    return `<div class="lb-blocks">
+<section class="lb-block"><h2>Tokens <span class="lb-block-sum">${tokens(all)} · <span title="${COST_TIP}">${money(s.cost)}</span></span></h2>${bar}${legend}</section>
+<section class="lb-block"><h2>Models</h2>${modelRows}</section>
+<section class="lb-block"><h2>Work</h2>${work}</section>
+</div>`
   }
 
   const person = p => {
@@ -267,7 +321,7 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     const tankTile = t ? `<li class="lb-me-tank">${card(t)}<div><span class="lb-label">Tank</span><b><img src="${badge(t)}" alt="" width="30" height="30">Lv ${t.level}</b>${t.fish === null ? '' : `<span class="lb-fishes">${FISH}${fishWord(t.fish)}</span>`}</div></li>` : ''
     return `<p class="lb-rankline" title="By AI time">${r ? '#' + r + ' of ' + count(p.total) : 'Not ranked'} · ${RANGES[range]}</p>
 <ul class="lb-tiles${t ? ' has-tank' : ''}">${tile('AI time', hours(s.work), AI_TIP)}${tile('Real time', hours(s.clock), REAL_TIP)}${tile('Efficiency', times(s), EFF_TIP)}${tankTile}</ul>
-${timelineHtml(p.timeline, range)}<p class="lb-back"><a href="${esc(boardLink())}">← Leaderboard</a></p>`
+${usage(p, s)}${timelineHtml(p.timeline, range)}<p class="lb-back"><a href="${esc(boardLink())}">← Leaderboard</a></p>`
   }
 
   const load = async () => {
@@ -361,16 +415,22 @@ ${timelineHtml(p.timeline, range)}<p class="lb-back"><a href="${esc(boardLink())
     const scale = { today: 0.05, d7: 0.3, d30: 0.8, all: 1 }
     const stats = (p, rg) => {
       const x = scale[rg] * (p.name === 'mira_k' && rg === 'today' ? 1.6 : 1)
-      return { work: p.w * H * x, clock: p.e ? p.w * H * x / p.e : 0, tasks: Math.round(p.w * 5 * x), messages: Math.round(p.k * 12 * x) }
+      const s = { work: p.w * H * x, clock: p.e ? p.w * H * x / p.e : 0, talk: p.k * H * x }
+      if (!p.pub) return s // as the board sends a private person: their times alone
+      if (p.name === 'ada') return Object.assign(s, { tokens: 0, cost: 0, tasks: 3, messages: 11, models: [] }) // an older Codopus that sent no usage
+      const t = p.w * 2.1e6 * x
+      return Object.assign(s, { tokens: t, read: t * 0.91, write: t * 0.05, input: t * 0.01, output: t * 0.03, cost: t / 1e6 * 1.9, tasks: Math.round(p.w * 5 * x), messages: Math.round(p.k * 12 * x),
+        todos: Math.round(p.w * 15 * x), flows: Math.round(p.w * 0.4 * x), most: 9, per_task: H * 0.4,
+        models: [['claude-opus-5-5', t * 0.6, t / 1e6 * 1.33], ['gpt-5.5-codex', t * 0.18, t / 1e6 * 0.27], ['claude-sonnet-5-5', t * 0.12, t / 1e6 * 0.15], ['gemini-3-pro', t * 0.1, t / 1e6 * 0.15]] })
     }
     const fakeLine = () => {
       const base = Math.floor((now - 23 * 864e5) / 6e4) * 6e4, pieces = []
-      for (let i = 0; i < 260; i++) { const a = Math.floor(i / 260 * 23 * 1440) + (i % 7) * 9; pieces.push([[a, 5 + (i * 37) % 70, 0]].concat(i % 3 ? [] : [[a + 90, 10 + i % 30, 0]])) }
-      return { base, models: ['claude-opus-5-5'], pieces }
+      for (let i = 0; i < 260; i++) { const a = Math.floor(i / 260 * 23 * 1440) + (i % 7) * 9; pieces.push([[a, 5 + (i * 37) % 70, i % 5 ? 0 : i % 2 ? 1 : 2]].concat(i % 3 ? [] : [[a + 90, 10 + i % 30, 3]])) }
+      return { base, models: ['claude-opus-5-5', 'gpt-5.5-codex', 'claude-sonnet-5-5', 'gemini-3-pro'], pieces }
     }
-    const key = { work: (s) => s.work, clock: (s) => s.clock, efficiency: (s) => s.clock ? s.work / s.clock : 0, tank: (s, p) => tanks[p.name] ? tanks[p.name].level * 1e12 + s.work : s.work }
+    const key = { work: (s) => s.work, clock: (s) => s.clock, efficiency: (s) => s.clock ? s.work / s.clock : 0, tokens: s => s.tokens || 0, cost: s => s.cost || 0, tank: (s, p) => tanks[p.name] ? tanks[p.name].level * 1e12 + s.work : s.work }
     const ranked = (rg, by) => people.map(p => ({ p, s: stats(p, rg) })).sort((a, b) => (key[by] || key.work)(b.s, b.p) - (key[by] || key.work)(a.s, a.p))
-    if (fn === 'lb_board') return Promise.resolve(ranked(args.p_range, args.p_sort).slice(0, 10).map(({ p, s }, i) => ({ rank: i + 1, name: p.name, is_public: p.pub, updated_at: p.at, total: people.length, model: 'claude-opus-5-5', f: s, tank: tankRow(p.name) })))
+    if (fn === 'lb_board') return Promise.resolve(ranked(args.p_range, args.p_sort).slice(0, 10).map(({ p, s }, i) => ({ rank: i + 1, name: p.name, is_public: p.pub, updated_at: p.at, total: people.length, model: p.pub && s.models && s.models.length ? s.models[0][0] : null, f: s, tank: tankRow(p.name) })))
     const p = people.find(p => p.name === args.p_name)
     if (!p) return Promise.resolve(null)
     const ranks = {}, st = {}

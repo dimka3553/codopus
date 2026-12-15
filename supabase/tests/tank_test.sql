@@ -1203,6 +1203,29 @@ select t.eq('the Efficiency sort: work over clock first, its clock in its figure
 select t.eq('the person: clock in each range', public.lb_person('sideby')#>'{stats,all,clock}', '3600000'::jsonb);
 select t.eq('no clock: efficiency 0', leaderboard.score('{"work": 5}', 'efficiency'), 0::numeric);
 select public.lb_leave(t.k('sideby'));
+-- Tokens, cost and models: shown only for a person whose stats are public; a private one's row and page hold their times alone, rank
+-- as 0 by tokens or cost, and name no model. An older record that sent no usage reads as 0 and no models
+select t.join('opener', null), t.join('closer', null), t.join('oldie', null);
+update leaderboard.people set is_public = true, stats = '{"all": {"work": 3.6e11, "clock": 1.8e11, "tokens": 5000, "read": 4000, "output": 1000, "cost": 1.5, "tasks": 2, "messages": 9,
+  "models": [["gpt-5.5-codex", 1000, 0.3], ["claude-opus-5-5", 4000, 1.2], "not a model"]}}' where name = 'opener';
+update leaderboard.people set stats = '{"all": {"work": 7.2e11, "talk": 60000, "clock": 3.6e11, "tokens": 9e15, "cost": 9e9, "tasks": 4, "messages": 30,
+  "models": [["claude-fable-5-2", 9e15, 9e9]]}}' where name = 'closer';
+update leaderboard.people set is_public = true, stats = '{"all": {"work": 6e10}}' where name = 'oldie';
+select t.eq('public: the model, tokens and cost on the board', jsonb_build_array(t.row('all', 'work', 'opener')->>'model', t.row('all', 'work', 'opener')#>'{f,tokens}',
+  t.row('all', 'work', 'opener')#>'{f,cost}', t.row('all', 'work', 'opener')#>'{f,messages}'), '["claude-opus-5-5", 5000, 1.5, 9]'::jsonb);
+select t.eq('public: every model on the page, most tokens first, none in the board''s rows', jsonb_build_array(t.row('all', 'work', 'opener')#>'{f,models}', public.lb_person('opener')#>'{stats,all,models}'),
+  '[null, [["claude-opus-5-5", 4000, 1.2], ["gpt-5.5-codex", 1000, 0.3]]]'::jsonb);
+select t.eq('private: times alone on the board, no model', jsonb_build_array(t.row('all', 'work', 'closer')->'f', t.row('all', 'work', 'closer')->'model'),
+  '[{"work": 720000000000, "talk": 60000, "clock": 360000000000}, null]'::jsonb);
+select t.eq('private: times alone on the page, no model', jsonb_build_array(public.lb_person('closer')#>'{stats,all}', public.lb_person('closer')#>'{model,all}'),
+  '[{"work": 720000000000, "talk": 60000, "clock": 360000000000}, null]'::jsonb);
+select t.eq('private: nothing of their use anywhere in either answer', (public.lb_board('all', 'work')::text || public.lb_person('closer')::text) ~ '(fable|9000000000)', false);
+select t.eq('private: last by tokens and by cost, though they used the most', jsonb_build_array(
+  (select e->>'name' from jsonb_array_elements(public.lb_board('all', 'tokens')) e where (e->>'rank')::int = 1),
+  (select e->>'name' from jsonb_array_elements(public.lb_board('all', 'cost')) e where (e->>'rank')::int = 1)), '["opener", "opener"]'::jsonb);
+select t.eq('an older record with no usage: 0 and no models', jsonb_build_array(t.row('all', 'work', 'oldie')#>'{f,tokens}', t.row('all', 'work', 'oldie')->'model',
+  public.lb_person('oldie')#>'{stats,all,models}', public.lb_person('oldie')#>'{stats,all,cost}'), '[0, null, [], 0]'::jsonb);
+select public.lb_leave(t.k('opener')), public.lb_leave(t.k('closer')), public.lb_leave(t.k('oldie'));
 select t.task('dima', 'after', '2026-12-20 14:00+00', 3);
 select t.eq('only patterns after the look hide it again', (t.state('dima')#>>'{public,hidden}')::boolean, false);
 -- more than 40 paid tasks in a day (after the look)
