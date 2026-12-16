@@ -1,3 +1,3 @@
 - The home page now says what Codopus is: a group chat with your AI agents. Its example is drawn as the app draws it and plays one chat from your message to three results, with a question answered in one press.
-- Under it, the page sets each thing that got in the way with Claude Code alone beside what the group chat does about it, with figures from its maker's own chats.
+- Under it, the page sets each problem of working with AI agents beside what the group chat does about it, with figures from its maker's own chats.
 - The download button matches your computer, and you can choose any Mac, Windows or Linux installer.
