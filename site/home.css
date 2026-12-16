@@ -168,7 +168,7 @@ h2 { margin-inline: auto; max-width: 20ch; font: 700 clamp(32px, 4.4vw, 56px) / 
 
 .a-rows { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 14px 0 12px; font-size: 14px; line-height: 22px; letter-spacing: -0.009em; color: var(--text-1); }
 .a-rows > * { flex: none; }
-.day { align-self: center; padding-bottom: 10px; color: var(--text-3); font-size: 12px; line-height: 18px; font-weight: 500; }
+.day { align-self: center; padding: 6px 0 10px; color: var(--text-3); font-size: 12px; line-height: 18px; font-weight: 500; }
 .you { align-self: flex-end; max-width: 80%; margin-bottom: 16px; padding: 8px 14px; border-radius: 18px 18px 6px 18px; background: var(--mine); font-size: 14px; line-height: 22px; letter-spacing: -0.009em; }
 .ui time { float: right; display: inline-flex; align-items: center; margin: 8px 0 -2px 14px; color: var(--text-3); font-size: 11px; line-height: 14px; letter-spacing: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ticks { width: 16px; height: 10px; margin-left: 4px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -177,6 +177,8 @@ h2 { margin-inline: auto; max-width: 20ch; font: 700 clamp(32px, 4.4vw, 56px) / 
 .inv > svg:first-child { width: 20px; height: 20px; color: var(--text-1); }
 .inv b { font-weight: 600; color: var(--text-1); }
 .inv span { display: inline-flex; gap: 3px; }
+.inv .one { align-items: center; gap: 5px; color: color-mix(in srgb, var(--o) 78%, var(--text-1)); font-weight: 650; }
+.inv .one .tag { margin: 0; background: color-mix(in srgb, var(--o) 22%, transparent); font-weight: 650; color: inherit; }
 .inv img { width: 20px; height: 20px; }
 .inv .chev { width: 12px; height: 12px; color: var(--text-4); }
 
