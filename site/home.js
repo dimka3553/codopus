@@ -234,8 +234,7 @@
       if (!typed) then?.()
     }
     const script = [
-      [800, () => arrive(1)],
-      [1300, () => arrive(2, count)],
+      [1100, () => arrive(2, count)],
       [900, () => arrive(3, null, 900)],
       [1500, () => arrive(4, null, 900)],
       [1500, () => arrive(5, null, 900)],
@@ -246,11 +245,11 @@
       [3400, () => arrive(9, () => { card('signin', 'delivered'); times([['signin', 'delivered', '1m ago'], ['pricing', 'delivered', '6m ago'], ['invoices', 'working', '12m 40s']]) }, 1500)],
       [4800, () => arrive(10, () => { card('invoices', 'delivered'); sent.classList.add('is-read'); times([['invoices', 'delivered', '1m ago'], ['signin', 'delivered', '5m ago'], ['pricing', 'delivered', '11m ago']]) }, 1600)],
     ]
-    // The chat stands ready before it is seen, so nothing jumps as it comes into view, and between two plays it
-    // fades out, is set back, and fades in again
+    // The chat stands ready before it is seen, your message already sent, so nothing jumps as it comes into view, and
+    // between two plays it fades out, is set back, and fades in again
     const stage = [$('.a-rows', demo), $('.cards', demo)]
     const reset = () => {
-      for (const el of $$('[data-at]', demo)) { el.classList.add('is-out'); el.classList.remove('is-in', 'is-typing', 'is-said') }
+      for (const el of $$('[data-at]', demo)) { el.classList.toggle('is-out', el.dataset.at !== '1'); el.classList.remove('is-in', 'is-typing', 'is-said') }
       ask.classList.remove('is-answered', 'is-pressing')
       sent.classList.remove('is-read')
       for (const it of cards) { it.dataset.state = 'working'; const now = $('[data-now]', it); now.textContent = now.dataset.now; $('[data-t="working"]', it).textContent = '50s' }
@@ -272,7 +271,7 @@
       })
     }
     reset()
-    const watch = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { watch.disconnect(); play() } }, { threshold: 0.15 })
+    const watch = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { watch.disconnect(); play() } }, { threshold: 0.35 })
     watch.observe(demo)
   }
 

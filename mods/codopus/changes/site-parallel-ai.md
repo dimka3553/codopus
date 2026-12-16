@@ -1,3 +1,3 @@
 - The home page now says what Codopus is: a group chat with your AI agents. Its example is drawn as the app draws it and plays one chat from your message to three results, with a question answered in one press.
-- Under it, the page sets each problem of working with AI agents beside what the group chat does about it, with figures from its maker's own chats.
+- Under it, six pairs of pictures set what goes wrong with one agent in a terminal beside the same moment in the group chat.
 - The download button matches your computer, and you can choose any Mac, Windows or Linux installer.

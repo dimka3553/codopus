@@ -49,11 +49,11 @@ At the prompt of Claude Code in a terminal, the same in two lines:
 
 ## Figures from real use
 
-The home page sets the problems of working with AI agents beside what the group chat does about each, with four figures from the maker's own chats before and after Codopus. The share of AI running time with three or more agents working went from 14% to 40%, chats to keep up with each day from 6 to 1, words in a typical reply from 233 to 39, and the share of the maker's messages that were only a go-ahead from 6% to 1.6%. Chats and words are the middle value across days and replies. None of them measures work done or time saved.
+Four figures from the maker's own chats, before Codopus and with it: the share of AI running time with three or more agents working went from 14% to 40%, chats to keep up with each day from 6 to 1, words in a typical reply from 233 to 39, and the share of the maker's messages that were only a go-ahead from 6% to 1.6%. Chats and words are the middle value across days and replies. None of them measures work done or time saved.
 
 ## Pages
 
-- [Home](https://www.codopus.ai/): a group chat with your AI agents, what reaches you from it, and downloads for each platform
+- [Home](https://www.codopus.ai/): a group chat with your AI agents, what it fixes next to one agent in a terminal, and downloads for each platform
 - [Tour](https://www.codopus.ai/tour.html): a video of one chat running many tasks
 - [Changelog](https://www.codopus.ai/changelog.html): what changed in each version
 - [Privacy](https://www.codopus.ai/privacy.html): what the website collects about a visit
