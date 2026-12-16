@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64" width="192" height="128">
+<!-- Promise Betta, young. Soft rose tail fans and a short charcoal saddle. -->
+<defs>
+<filter id="hyb-promise-betta-y-vol-white-m" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feOffset in="SourceAlpha" dx="-3" dy="-4"/><feGaussianBlur stdDeviation="4"/><feComposite in="SourceAlpha" operator="out" result="sm"/><feFlood flood-color="#2B6E9E" flood-opacity="0.13"/><feComposite in2="sm" operator="in" result="sh"/><feBlend in="sh" in2="SourceGraphic" mode="multiply" result="b"/><feOffset in="SourceAlpha" dx="0" dy="-0.9"/><feGaussianBlur stdDeviation="0.15"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#F2FBFF" flood-opacity="0.9"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="b"/><feMergeNode in="ri"/></feMerge></filter>
+<filter id="hyb-promise-betta-y-vol-s" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="1.14" result="g0"/><feOffset in="SourceAlpha" dx="0" dy="-0.6"/><feGaussianBlur stdDeviation="0.12"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#E3F6FF" flood-opacity="0.38"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="g0"/><feMergeNode in="ri"/></feMerge></filter>
+<linearGradient id="hyb-promise-betta-y-form-white" x1=".3" y1="0" x2=".7" y2="1"><stop offset=".45" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E3EEF6"/></linearGradient>
+<filter id="hyb-promise-betta-y-blur-s" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.2"/></filter>
+<linearGradient id="hyb-promise-betta-y-fin" x1=".2" x2=".7" y2="1"><stop stop-color="#B9C6D6"/><stop offset="1" stop-color="#7A838D"/></linearGradient>
+<path id="hyb-promise-betta-y-body" d="M42 28C50 27 54 20.7 63.4 20.7C71.6 20.7 78 25.1 78 31.7C78 39 71.5 44.2 62.5 44.2C51.5 44.2 48.6 37.4 42 36.6C38.4 36.6 38.4 28 42 28Z"/>
+<clipPath id="hyb-promise-betta-y-skin"><use href="#hyb-promise-betta-y-body"/></clipPath>
+<path id="hyb-promise-betta-y-pec" d="M60.5 35.8C55.8 33.5 50.6 39.8 53.2 41.5Q58.5 43.2 60.5 35.8Z"/>
+<g id="hyb-promise-betta-y-rear"><path d="M45 29Q33 14 25 17.3C16 22 28 35 45 33Z" fill="#C658A0"/><path d="M45 28C33 25.8 13.4 24 16 34.5Q19 43.4 45 35.2Z" fill="#E483C1"/><path d="M44 33C39 34 24 42.5 28 47.4Q34 53 44 36Z" fill="#FABDE6"/><path d="M46 28C39 13.6 46.7 11.8 58.2 23Z" fill="#777888"/><path d="M60 42C52 54.1 44 55.1 48.6 38Z" fill="#777888"/></g>
+<mask id="hyb-promise-betta-y-tuck" maskUnits="userSpaceOnUse" x="0" y="0" width="96" height="64" style="mask-type:alpha"><use href="#hyb-promise-betta-y-rear"/></mask>
+</defs>
+<g transform="translate(48 32) scale(0.572) translate(-47 -32)">
+<g filter="url(#hyb-promise-betta-y-vol-s)" opacity=".92"><use href="#hyb-promise-betta-y-rear"/><g mask="url(#hyb-promise-betta-y-tuck)"><use href="#hyb-promise-betta-y-body" fill="#123B5C" transform="translate(1.1 1.5)" opacity=".29" filter="url(#hyb-promise-betta-y-blur-s)" style="mix-blend-mode:multiply"/></g></g>
+<g filter="url(#hyb-promise-betta-y-vol-white-m)">
+<use href="#hyb-promise-betta-y-body" fill="#FFFFFF"/>
+<g clip-path="url(#hyb-promise-betta-y-skin)"><path d="M33 35Q49 39 61 36.5Q69 35 80 36V59H29Z" fill="#DFE5F1" opacity="0.7"/><path d="M43 20Q54 24 61 35Q56 24 54 18Z" fill="#60616B"/><ellipse cx="65.33" cy="37.8" rx="2.81" ry="1.38" fill="#FFA49C" opacity=".74"/></g>
+<use href="#hyb-promise-betta-y-body" fill="url(#hyb-promise-betta-y-form-white)" style="mix-blend-mode:multiply"/>
+</g>
+<g clip-path="url(#hyb-promise-betta-y-skin)"><ellipse cx="58" cy="24.8" rx="6" ry="2.2" transform="rotate(-13 58 24.8)" fill="#FFFFFF" opacity=".45" filter="url(#hyb-promise-betta-y-blur-s)"/><use href="#hyb-promise-betta-y-pec" fill="#123B5C" transform="translate(1 1.5)" opacity=".26" filter="url(#hyb-promise-betta-y-blur-s)" style="mix-blend-mode:multiply"/></g>
+<g filter="url(#hyb-promise-betta-y-vol-s)"><use href="#hyb-promise-betta-y-pec" fill="url(#hyb-promise-betta-y-fin)"/></g>
+<circle cx="68.5" cy="30.9" r="5.2" fill="#111114"/><circle cx="66.94" cy="29.08" r="1.72" fill="#FFFFFF" opacity="0.95"/>
+</g>
+</svg>

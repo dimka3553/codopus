@@ -25,8 +25,8 @@
 
   let current = null, asking = 0, refresh = null
   const stop = () => { refresh = null; if (current) { current(); current = null } }
-  // A meal, growth or a loss changes the scene. The steady decline of fullness needn't restart the swim.
-  const fishOf = visit => JSON.stringify(visit?.world.fish.map(f => [f.species, f.golden, f.grown, f.hungry]))
+  // Show changed outfits and fish without restarting the swim on each tick of the hunger meter.
+  const appearanceOf = visit => JSON.stringify([visit?.world.codopus.wearing, visit?.world.fish.map(f => [f.species, f.golden, f.grown, f.hungry])])
 
   const top = (back, name, shown = name) => `<nav class="tv-top" aria-label="Tank">
 <a class="tv-back" href="${esc(back)}" data-tv-back>${BACK}<span>Leaderboard</span></a>
@@ -57,10 +57,13 @@
     if (!visit) { empty(el, back, name, 'This tank isn\'t shown', 'Only tanks their owners show from Codopus can be visited.'); return null }
     const f = view.factsOf(visit), size = visit.world.tank, shown = typeof answer.shown === 'string' && answer.shown ? answer.shown : visit.name
     const chip = (label, body, cls = '') => `<li class="tv-chip${cls}" title="${esc(label)}"><span class="tv-sr">${esc(label)}: </span>${body}</li>`
+    const fishIcon = fish => fish.bounds
+      ? `<svg class="tv-fish" aria-hidden="true" viewBox="${esc(fish.bounds)}"><image href="${esc(fish.art)}" width="${fish.file.w}" height="${fish.file.h}"/></svg>`
+      : `<img class="tv-fish" src="${esc(fish.art)}" alt="">`
     const chips = [
       chip('Tank', `${icon(f.art.tanks)}<span>${esc(TANK_NAMES[size] || size)}</span>`),
       chip(f.fish === 1 ? '1 fish' : f.fish + ' fish', `${icon(f.art.fish)}<b>${f.fish}</b>`),
-      f.rarest ? chip(`Rarest: ${f.rarest.name}, ${f.rarest.secret ? 'secret' : f.rarest.rarity}`, `<img class="tv-fish" src="${esc(f.rarest.art)}" alt=""><img class="tv-gem" src="${esc(f.art.rarity[f.rarest.secret ? 'secret' : f.rarest.rarity])}" alt=""><span class="tv-rarest">${esc(f.rarest.name)}</span>`, ' is-' + (f.rarest.secret ? 'secret' : f.rarest.rarity)) : '',
+      f.rarest ? chip(`Rarest: ${f.rarest.name}, ${f.rarest.secret ? 'secret' : f.rarest.rarity}`, `${fishIcon(f.rarest)}<img class="tv-gem" src="${esc(f.art.rarity[f.rarest.secret ? 'secret' : f.rarest.rarity])}" alt=""><span class="tv-rarest">${esc(f.rarest.name)}</span>`, ' is-' + (f.rarest.secret ? 'secret' : f.rarest.rarity)) : '',
       f.golden ? chip(f.golden === 1 ? '1 golden fish' : f.golden + ' golden fish', `${icon(f.art.golden, ' is-gold')}<b>${f.golden}</b>`, ' is-golden') : '',
       chip(f.decor === 1 ? '1 decoration' : f.decor + ' decorations', `${icon(f.art.decor)}<b>${f.decor}</b>`),
       f.eggs ? chip(f.eggs === 1 ? '1 egg in the cove' : f.eggs + ' eggs in the cove', `<img class="tv-egg" src="${esc(f.art.egg)}" alt=""><b>${f.eggs}</b>`) : '',
@@ -82,7 +85,7 @@
         const next = await rpc('tank_public', { p_name: name })
         if (token !== asking) return
         const changed = view.visitOf(next)
-        if (fishOf(changed) === fishOf(visit)) return
+        if (appearanceOf(changed) === appearanceOf(visit)) return
         stop()
         draw(el, name, rpc, back, token, view, next, changed)
       } catch { /* Keep the last view until the next board read. */ }

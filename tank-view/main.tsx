@@ -19,6 +19,7 @@ import {
   speciesInfo,
   uiAll,
 } from "@tank/art";
+import { fishBounds, lookOf } from "@tank/art/fishLooks";
 import { TANK_GEOMETRY } from "@tank/art/geometry";
 import { type StageNo, decorArtOf, stageOf } from "@tank/model";
 import { CodopusLayer } from "@tank/scene/CodopusLayer";
@@ -162,7 +163,9 @@ export function factsOf(visit: Visit) {
       name: speciesInfo[rarest.species].name,
       rarity: rarest.rarity,
       secret: rarest.secret,
-      art: fishArt[rarest.species].adult,
+      art: fishArt[rarest.species][lookOf(rarest)],
+      bounds: fishBounds(rarest.species, lookOf(rarest)).join(" "),
+      file: fishArt[rarest.species].file,
     },
     art: {
       badge: badges[visit.stage],

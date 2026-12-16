@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64" width="192" height="128">
+  <defs>
+    <filter id="fish-pt-h-volume" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="1.09" result="base"/><feOffset in="SourceAlpha" dx="0" dy="-.8"/><feGaussianBlur stdDeviation=".15"/><feComposite in="SourceAlpha" operator="out" result="edge"/><feFlood flood-color="#E3F6FF" flood-opacity=".4"/><feComposite in2="edge" operator="in" result="rim"/><feMerge><feMergeNode in="base"/><feMergeNode in="rim"/></feMerge></filter>
+    <filter id="fish-pt-h-light" x="-75%" y="-100%" width="250%" height="300%"><feGaussianBlur stdDeviation="0.84"/></filter>
+    <filter id="fish-pt-h-tuck" x="-75%" y="-100%" width="250%" height="300%"><feGaussianBlur stdDeviation="1.2"/></filter>
+    <linearGradient id="fish-pt-h-skin" x1=".31" y1="0" x2=".53" y2="1"><stop offset="0" stop-color="#2DC9F7"/><stop offset="0.5" stop-color="#1064D9"/><stop offset="1" stop-color="#242A8C"/></linearGradient>
+    <linearGradient id="fish-pt-h-fin" x1=".31" y1="0" x2=".53" y2="1"><stop offset="0" stop-color="#237ED1"/><stop offset="0.5" stop-color="#26328C"/><stop offset="1" stop-color="#203D93"/></linearGradient>
+    <path id="fish-pt-h-tail" d="M38 29Q27 24 24 20Q19 18 22 25Q25 32 22 39Q18 46 24 44Q31 40 38 35Z"/>
+    <clipPath id="fish-pt-h-tail-clip"><use href="#fish-pt-h-tail"/></clipPath>
+    <path id="fish-pt-h-back" d="M43 27Q46 9 52 18L59 26Z"/>
+    <clipPath id="fish-pt-h-back-clip"><use href="#fish-pt-h-back"/></clipPath>
+    <path id="fish-pt-h-belly" d="M41 36Q42 54 56 38Z"/>
+    <clipPath id="fish-pt-h-belly-clip"><use href="#fish-pt-h-belly"/></clipPath>
+    <path id="fish-pt-h-body" d="M75 31C75 24.8 67 23 58 23C45 23 41 29 34 29Q29 32 34 35C41 35 47 40.6 58 40.6C68 40.6 75 36.5 75 31Z"/>
+    <clipPath id="fish-pt-h-body-clip"><use href="#fish-pt-h-body"/></clipPath>
+    <clipPath id="fish-pt-h-lid"><path d="M-4.032 0.9L4.104 -1.512Q2.16 -5.4 -1.44 -3.708Q-4.14 -2.808 -4.032 0.9Z" fill="#2556BA"/></clipPath>
+  </defs>
+  <g transform="translate(48 32) rotate(8) scale(0.647 0.647) translate(-48 -32)">
+    <g opacity="0.96"><g filter="url(#fish-pt-h-volume)"><use href="#fish-pt-h-tail" fill="url(#fish-pt-h-fin)"/><g clip-path="url(#fish-pt-h-tail-clip)"><path d="M20 20H25V25H30V29H34V35H30V39H25V44H20Z" fill="#FF4F55"/><path d="M20 28H28V32H35V34H24V37H21Z" fill="#9BF7FF"/><use href="#fish-pt-h-body" fill="#123B5C" opacity="0.3" style="mix-blend-mode:multiply" transform="translate(0.8 1.25)" filter="url(#fish-pt-h-tuck)"/></g></g></g>
+    <g opacity="0.96" transform="rotate(-14 54 26)"><g filter="url(#fish-pt-h-volume)"><use href="#fish-pt-h-back" fill="url(#fish-pt-h-fin)"/><g clip-path="url(#fish-pt-h-back-clip)"><path d="M43 21H50V23H57V20L48 14Z" fill="#9BF7FF"/><use href="#fish-pt-h-body" fill="#123B5C" opacity="0.3" style="mix-blend-mode:multiply" transform="translate(0.8 1.25)" filter="url(#fish-pt-h-tuck)"/></g></g></g>
+    <g opacity="0.96" transform="rotate(-10 47 39)"><g filter="url(#fish-pt-h-volume)"><use href="#fish-pt-h-belly" fill="url(#fish-pt-h-fin)"/><g clip-path="url(#fish-pt-h-belly-clip)"><path d="M42 44H49V41H54V46H41Z" fill="#FF4F55"/><use href="#fish-pt-h-body" fill="#123B5C" opacity="0.3" style="mix-blend-mode:multiply" transform="translate(0.8 1.25)" filter="url(#fish-pt-h-tuck)"/></g></g></g>
+    <g filter="url(#fish-pt-h-volume)"><use href="#fish-pt-h-body" fill="url(#fish-pt-h-skin)"/><g clip-path="url(#fish-pt-h-body-clip)"><path d="M32 29H40V27H47V25H58V23H71V19H32Z" fill="#182577" opacity="0.82"/><path d="M31 32H40V33H48V35H56V37H70V44H31Z" fill="#FF4F55"/><path d="M31 29H40V31H48V33H56V35H61V38H54V36H46V34H39V32H31Z" fill="#9BF7FF"/><rect x="48.5" y="28" width="3.7" height="3.5" rx="0.75" fill="#9BF7FF"/><rect x="53" y="25.5" width="3.5" height="3.5" rx="0.75" fill="#9BF7FF"/><rect x="57.8" y="29.4" width="3" height="3" rx="0.7" fill="#9BF7FF"/><path d="M64 36Q70 35 75 32L74 39L64 41Z" fill="#9BF7FF" opacity="0.86"/></g></g><g clip-path="url(#fish-pt-h-body-clip)"><ellipse cx="58" cy="25.6" rx="6.2" ry="1.15" fill="#FFFFFF" opacity="0.44" transform="rotate(-4 58 25.6)" filter="url(#fish-pt-h-light)"/></g>
+    <g transform="translate(67 30) scale(1 1)"><circle cx="0" cy="0" r="4.5" fill="#8FE4FB" opacity="0.93"/><circle cx="0" cy="0" r="3.6" fill="#111114"/><circle cx="-1.08" cy="1.26" r="0.918" fill="#FFFFFF" opacity="0.95"/><g clip-path="url(#fish-pt-h-lid)"><circle cx="0" cy="0" r="4.068" fill="#2556BA"/></g></g>
+  </g>
+</svg>

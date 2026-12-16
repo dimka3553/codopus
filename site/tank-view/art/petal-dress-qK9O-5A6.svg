@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -40 128 136" width="256" height="272">
+<!-- petal dress (neck) on the shared 96-unit idle frame. -->
+<defs>
+<linearGradient id="wear-petal-dress-form" x1=".3" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".7"/><stop offset=".42" stop-color="#FFFFFF" stop-opacity="0"/><stop offset=".58" stop-color="#123B5C" stop-opacity="0"/><stop offset="1" stop-color="#123B5C" stop-opacity=".6"/></linearGradient>
+<filter id="wear-petal-dress-vol-s" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="1.14" result="g0"/><feOffset in="SourceAlpha" dx="0" dy="-0.6"/><feGaussianBlur stdDeviation="0.12"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#E3F6FF" flood-opacity="0.38"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="g0"/><feMergeNode in="ri"/></feMerge></filter>
+<filter id="wear-petal-dress-vol-m" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="1.14" result="g0"/><feOffset in="SourceAlpha" dx="0" dy="-0.9"/><feGaussianBlur stdDeviation="0.15"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#E3F6FF" flood-opacity="0.38"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="g0"/><feMergeNode in="ri"/></feMerge></filter>
+<filter id="wear-petal-dress-vol-l" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="1.14" result="g0"/><feOffset in="SourceAlpha" dx="0" dy="-1.2"/><feGaussianBlur stdDeviation="0.2"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#E3F6FF" flood-opacity="0.38"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="g0"/><feMergeNode in="ri"/></feMerge></filter>
+<filter id="wear-petal-dress-blur-xs" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".6"/></filter>
+<filter id="wear-petal-dress-blur-s" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.2"/></filter>
+<clipPath id="wear-petal-dress-head"><path d="M18 34C18 23 17.5 17 22 13.5C26.5 9.5 34.5 10 48 10S69.5 9.5 74 13.5C78.5 17 78 23 78 34C78 49 78 55 69 57Q64 58 48 58T27 57C18 55 18 49 18 34Z"/></clipPath>
+<linearGradient id="wear-petal-dress-gold" x1=".3" y1="0" x2=".7" y2="1"><stop stop-color="#FBE189"/><stop offset=".42" stop-color="#F5CF4A"/><stop offset=".72" stop-color="#E0AC00"/><stop offset="1" stop-color="#B88A00"/></linearGradient>
+<path id="wear-petal-dress-slip" d="M33 57C31 62 29 65 24.5 68.5Q22 71 25 72.5Q30.5 74.5 35 72C38 75.5 44 76 48 74C52 76 58 75.5 61 72Q65.5 74.5 71 72.5Q74 71 71.5 68.5C67 65 65 62 63 57Z"/>
+<path id="wear-petal-dress-skirt" d="M33 57C31 61 29 64 24.5 66.5Q22 69 25 70.5Q30.5 72.5 35 70C38 73.5 44 74 48 72C52 74 58 73.5 61 70Q65.5 72.5 71 70.5Q74 69 71.5 66.5C67 64 65 61 63 57Z"/>
+<path id="wear-petal-dress-bodice" d="M28 49Q48 54.5 68 49L64 60Q48 63 32 60Z"/>
+<path id="wear-petal-dress-sleeves" d="M33 50C27 46 20 46.5 18 52.5Q16 58 21 59Q26 60.5 31 57ZM63 50C69 46 76 46.5 78 52.5Q80 58 75 59Q70 60.5 65 57Z"/>
+<path id="wear-petal-dress-collar" d="M30 49Q48 52.5 66 49C63 56.5 54 59 48 53.5C42 59 33 56.5 30 49Z"/>
+<path id="wear-petal-dress-ribbon" d="M32 56Q48 59.5 64 56L64.5 60.5Q48 64 31.5 60.5Z"/>
+<path id="wear-petal-dress-blossom" d="M-4-6C-3.5-13.5 3.5-13.5 4-6C11-8 13 0 6 2C10.5 8 3.5 12.5 0 6.5C-3.5 12.5-10.5 8-6 2C-13 0-11-8-4-6Z"/>
+<clipPath id="wear-petal-dress-skirt-clip"><use href="#wear-petal-dress-skirt"/></clipPath><clipPath id="wear-petal-dress-bodice-clip"><use href="#wear-petal-dress-bodice"/></clipPath><clipPath id="wear-petal-dress-sleeves-clip"><use href="#wear-petal-dress-sleeves"/></clipPath>
+</defs>
+<g clip-path="url(#wear-petal-dress-head)"><g transform="translate(0.8 1.2)" opacity="0.16" fill="#123B5C" filter="url(#wear-petal-dress-blur-xs)" style="mix-blend-mode:multiply"><use href="#wear-petal-dress-sleeves"/><use href="#wear-petal-dress-bodice"/></g></g>
+<g filter="url(#wear-petal-dress-vol-l)"><use href="#wear-petal-dress-sleeves" fill="#F27D72"/><use href="#wear-petal-dress-sleeves" fill="url(#wear-petal-dress-form)" style="mix-blend-mode:soft-light"/></g>
+<g clip-path="url(#wear-petal-dress-sleeves-clip)"><ellipse cx="23" cy="51" rx="3" ry="1.7" transform="rotate(-30 23 51)" fill="#FFFFFF" opacity="0.33" filter="url(#wear-petal-dress-blur-s)"/></g>
+<use href="#wear-petal-dress-slip" fill="#FAF8F2"/>
+<g filter="url(#wear-petal-dress-vol-m)"><use href="#wear-petal-dress-skirt" fill="#F27D72"/><g clip-path="url(#wear-petal-dress-skirt-clip)"><path d="M31 58Q33 70 21 71L35 72Q36 64 40 58Q42 73 33 74L50 76Q45 69 48 58Q50 69 47 76L63 74Q54 73 56 58Q60 64 61 72L75 71Q63 70 65 58Z" fill="#E5484D"/></g><use href="#wear-petal-dress-skirt" fill="url(#wear-petal-dress-form)" style="mix-blend-mode:soft-light"/></g>
+<g filter="url(#wear-petal-dress-vol-m)"><use href="#wear-petal-dress-bodice" fill="#E5484D"/><use href="#wear-petal-dress-bodice" fill="url(#wear-petal-dress-form)" style="mix-blend-mode:soft-light"/></g>
+<g clip-path="url(#wear-petal-dress-bodice-clip)"><g transform="translate(0.6 1.2)" opacity="0.2" fill="#123B5C" filter="url(#wear-petal-dress-blur-xs)" style="mix-blend-mode:multiply"><use href="#wear-petal-dress-collar"/></g></g>
+<use href="#wear-petal-dress-collar" fill="#F5F2EA"/>
+<g clip-path="url(#wear-petal-dress-skirt-clip)"><g transform="translate(0.6 1.2)" opacity="0.25" fill="#123B5C" filter="url(#wear-petal-dress-blur-xs)" style="mix-blend-mode:multiply"><use href="#wear-petal-dress-ribbon"/></g></g>
+<g filter="url(#wear-petal-dress-vol-m)"><use href="#wear-petal-dress-ribbon" fill="#D6409F"/><use href="#wear-petal-dress-ribbon" fill="url(#wear-petal-dress-form)" style="mix-blend-mode:soft-light"/></g>
+<g transform="translate(48 60) rotate(0) scale(0.56)"><g filter="url(#wear-petal-dress-vol-s)"><use href="#wear-petal-dress-blossom" fill="#FAF8F2"/><use href="#wear-petal-dress-blossom" fill="url(#wear-petal-dress-form)" style="mix-blend-mode:soft-light"/></g><circle cy=".5" r="4.1" fill="url(#wear-petal-dress-gold)"/></g>
+</svg>

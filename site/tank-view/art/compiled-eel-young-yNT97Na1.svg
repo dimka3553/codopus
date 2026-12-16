@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64" width="192" height="128">
+<!-- Compiled Eel, young. Two creamy rings on its curled orange tail. -->
+<defs>
+<filter id="hyb-compiled-eel-y-vol-m" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="1.14" result="g0"/><feOffset in="SourceAlpha" dx="0" dy="-0.9"/><feGaussianBlur stdDeviation="0.15"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#E3F6FF" flood-opacity="0.38"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="g0"/><feMergeNode in="ri"/></feMerge></filter>
+<filter id="hyb-compiled-eel-y-vol-s" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="1.14" result="g0"/><feOffset in="SourceAlpha" dx="0" dy="-0.6"/><feGaussianBlur stdDeviation="0.12"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#E3F6FF" flood-opacity="0.38"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="g0"/><feMergeNode in="ri"/></feMerge></filter>
+<linearGradient id="hyb-compiled-eel-y-form" x1=".3" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".7"/><stop offset=".42" stop-color="#FFFFFF" stop-opacity="0"/><stop offset=".58" stop-color="#123B5C" stop-opacity="0"/><stop offset="1" stop-color="#123B5C" stop-opacity=".6"/></linearGradient>
+<filter id="hyb-compiled-eel-y-blur-s" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.2"/></filter>
+<linearGradient id="hyb-compiled-eel-y-fin" x1=".2" x2=".7" y2="1"><stop stop-color="#F8B179"/><stop offset="1" stop-color="#BC5524"/></linearGradient>
+<path id="hyb-compiled-eel-y-body" d="M11 34.2C24.6 43.4 29 15.8 48 24.1C61.8 30.1 64.9 20.3 75.5 24C81 25.9 84 30.4 84 34.5C84 40.8 78 45.1 70.6 45.1C54.4 45.1 53.3 35.6 41 32.5C31.4 30 26 47.8 11.5 38.2Q6.2 33.9 11 34.2Z"/>
+<clipPath id="hyb-compiled-eel-y-skin"><use href="#hyb-compiled-eel-y-body"/></clipPath>
+<path id="hyb-compiled-eel-y-pec" d="M65.7 38C61.7 36.7 55.2 40.2 56.9 43.1Q60.1 46.9 65.7 38Z"/>
+<g id="hyb-compiled-eel-y-rear"></g>
+<mask id="hyb-compiled-eel-y-tuck" maskUnits="userSpaceOnUse" x="0" y="0" width="96" height="64" style="mask-type:alpha"><use href="#hyb-compiled-eel-y-rear"/></mask>
+</defs>
+<g transform="translate(48 32) scale(0.567) translate(-46.7 -33.6)">
+<g filter="url(#hyb-compiled-eel-y-vol-s)" opacity=".92"><use href="#hyb-compiled-eel-y-rear"/><g mask="url(#hyb-compiled-eel-y-tuck)"><use href="#hyb-compiled-eel-y-body" fill="#123B5C" transform="translate(1.1 1.5)" opacity=".29" filter="url(#hyb-compiled-eel-y-blur-s)" style="mix-blend-mode:multiply"/></g></g>
+<g filter="url(#hyb-compiled-eel-y-vol-m)">
+<use href="#hyb-compiled-eel-y-body" fill="#F99046"/>
+<g clip-path="url(#hyb-compiled-eel-y-skin)"><path d="M6 34C26 44 29 23 44 29Q54 31 60 36C67 41 79 40 89 33V48H5Z" fill="#FFD5B7" opacity="0.69"/><path d="M37 19Q38 28 34 36M55 24Q52 30 50.6 37" fill="none" stroke="#FFFFFF" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="71.45" cy="39.2" rx="2.7" ry="1.38" fill="#FFA49C" opacity=".74"/></g>
+<use href="#hyb-compiled-eel-y-body" fill="url(#hyb-compiled-eel-y-form)" style="mix-blend-mode:soft-light"/>
+</g>
+<g clip-path="url(#hyb-compiled-eel-y-skin)"><ellipse cx="65" cy="27.7" rx="6.6" ry="2.2" transform="rotate(-16 65 27.7)" fill="#FFFFFF" opacity=".45" filter="url(#hyb-compiled-eel-y-blur-s)"/><use href="#hyb-compiled-eel-y-pec" fill="#123B5C" transform="translate(1 1.5)" opacity=".26" filter="url(#hyb-compiled-eel-y-blur-s)" style="mix-blend-mode:multiply"/></g>
+<g filter="url(#hyb-compiled-eel-y-vol-s)"><use href="#hyb-compiled-eel-y-pec" fill="url(#hyb-compiled-eel-y-fin)"/></g>
+<circle cx="74.5" cy="32.5" r="5" fill="#111114"/><circle cx="73" cy="30.75" r="1.65" fill="#FFFFFF" opacity="0.95"/>
+</g>
+</svg>
