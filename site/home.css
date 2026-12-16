@@ -120,6 +120,32 @@ a.btn-ink:active { background: var(--ink-pressed); }
 
 /* ---------- first screen: what it is, how to get it, then the chat itself ---------- */
 .hero { position: relative; padding: 56px 0 96px; text-align: center; overflow: clip; }
+.crew { display: flex; justify-content: center; align-items: flex-end; gap: clamp(8px, 2.2vw, 36px); position: relative; margin-bottom: 36px; }
+.crew::after { content: ""; position: absolute; left: 50%; bottom: 44px; width: min(100%, 1180px); height: 1px; transform: translateX(-50%); background: linear-gradient(90deg, transparent, var(--border-strong) 18%, var(--border-strong) 82%, transparent); }
+.mate { --k: 0.84; flex: none; width: max(calc(var(--s) * var(--k) * 1px), 132px); display: flex; flex-direction: column; align-items: center; }
+.mate .octo { width: calc(var(--s) * var(--k) * 1px); height: calc(var(--s) * var(--k) * 1px); margin-bottom: -4px; position: relative; z-index: 1; transition: transform 260ms var(--ease); }
+.crew:not(.is-up) .mate .octo { animation: rise 700ms var(--ease) both; animation-delay: calc(var(--i) * 70ms); }
+.cap em { display: none; }
+.mate:hover .octo { transform: translateY(-6px); }
+.mate.is-glad .octo { animation: hop 620ms var(--ease); }
+@keyframes rise { from { opacity: 0; transform: translateY(28%); } }
+@keyframes hop { 30% { transform: translateY(-14%); } 60% { transform: translateY(0); } 78% { transform: translateY(-4%); } }
+.cap { height: 48px; padding-top: 16px; display: flex; justify-content: center; align-items: flex-start; gap: 7px; font-size: 14px; line-height: 20px; letter-spacing: -0.009em; }
+.cap b { display: block; font-weight: 500; color: var(--text-2); white-space: nowrap; }
+.cap span { order: -1; flex: none; height: 20px; display: inline-flex; align-items: center; color: var(--text-3); font-size: 14px; }
+.mate[data-state="asking"] .cap span::before { content: "?"; font-weight: 700; }
+.mate[data-state="working"] .cap span { color: var(--working-text); }
+.mate[data-state="asking"] .cap span { color: var(--waiting-text); }
+.mate[data-state="done"] .cap span { color: var(--done-text); }
+.cap svg { width: 12px; height: 12px; display: none; }
+.mate[data-state="done"] .cap svg { display: block; }
+.cdots { display: none; gap: 3px; }
+.mate[data-state="working"] .cdots { display: inline-flex; }
+.cdots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: dot 1.4s var(--breath) infinite; }
+.cdots i:nth-child(2) { animation-delay: 0.16s; }
+.cdots i:nth-child(3) { animation-delay: 0.32s; }
+.cap b, .cap span { transition: opacity 200ms linear; }
+.mate.is-changing .cap b { opacity: 0; }
 h1 { margin: 0 auto; max-width: 19ch; font: 700 clamp(44px, min(7.2vw, 11vh), 96px) / 0.99 var(--font-display); letter-spacing: -0.041em; text-wrap: balance; }
 h1 span { display: block; }
 .lead { margin: 22px auto 0; max-width: 31em; color: var(--text-2); font-size: clamp(18px, 1.7vw, 22px); line-height: 1.4; letter-spacing: -0.02em; text-wrap: balance; }
@@ -208,11 +234,11 @@ h2 { margin-inline: auto; max-width: 20ch; font: 700 clamp(32px, 4.4vw, 56px) / 
 .b em { font-style: normal; font-weight: 600; color: light-dark(#7a5719, #edd5a3); }
 .pearl { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff, #f1e8d6 52%, #d8c8a6); box-shadow: inset 0 0 0 0.5px rgb(120 90 30 / 0.28); }
 .opts { display: grid; gap: 6px; margin-top: 11px; }
-.opt { position: relative; display: block; padding: 8px 12px 9px; border-radius: 8px; background: var(--control); box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--text-2); font-size: 13px; line-height: 19px; transition: background-color 120ms, color 120ms, transform 120ms; }
-.opt b { display: block; color: var(--text-1); line-height: 20px; font-weight: 500; }
-.opt.first { box-shadow: inset 0 0 0 1.5px var(--ink); }
-.opt.first b { font-weight: 600; }
-.opt kbd { position: absolute; right: 8px; top: 9px; padding: 0 5px; border-radius: 4px; background: var(--fill-2); color: var(--text-3); font: 11px/16px var(--font-sans); }
+.choice { position: relative; display: block; padding: 8px 12px 9px; border-radius: 8px; background: var(--control); box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--text-2); font-size: 13px; line-height: 19px; transition: background-color 120ms, color 120ms, transform 120ms; }
+.choice b { display: block; color: var(--text-1); line-height: 20px; font-weight: 500; }
+.choice.first { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.choice.first b { font-weight: 600; }
+.choice kbd { position: absolute; right: 8px; top: 9px; padding: 0 5px; border-radius: 4px; background: var(--fill-2); color: var(--text-3); font: 11px/16px var(--font-sans); }
 .foot-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; margin-top: 6px; }
 .foot-row span { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--border); color: var(--text-2); font-size: 13px; white-space: nowrap; }
 .foot-row span svg { width: 14px; height: 14px; }
@@ -221,8 +247,8 @@ h2 { margin-inline: auto; max-width: 20ch; font: 700 clamp(32px, 4.4vw, 56px) / 
 .ask .bub { min-width: min(100%, 372px); }
 .ask.is-answered .bub { min-width: 0; }
 .ask.is-answered .opts, .ask.is-answered .foot-row, .ask.is-answered .when-open, .ask:not(.is-answered) .t-done, .ask:not(.is-answered) .when-done { display: none; }
-.ask.is-pressing .opt.first { background: var(--ink); color: var(--on-ink); transform: scale(0.985); }
-.ask.is-pressing .opt.first b { color: var(--on-ink); }
+.ask.is-pressing .choice.first { background: var(--ink); color: var(--on-ink); transform: scale(0.985); }
+.ask.is-pressing .choice.first b { color: var(--on-ink); }
 .you.ans { padding: 6px 14px 8px 6px; }
 .ans .q { padding: 4px 10px 5px 9px; border-radius: 12px 12px 6px 6px; background: color-mix(in srgb, var(--o) 9%, var(--bg)); box-shadow: inset 2px 0 0 var(--o); color: var(--text-2); font-size: 13px; line-height: 19px; }
 .ans .hd { --ot: color-mix(in srgb, var(--o) 78%, var(--text-1)); display: flex; align-items: center; gap: 5px; }
@@ -313,29 +339,30 @@ h2 { margin-inline: auto; max-width: 20ch; font: 700 clamp(32px, 4.4vw, 56px) / 
 @keyframes gc-fade { from { opacity: 0; } }
 @keyframes gc-react { from { opacity: 0; scale: 0.3; } 55% { opacity: 1; scale: 1.1; } }
 
-/* ---------- the only three things the chat and its panel hold, each at reading size ---------- */
-.three { margin-top: 56px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto auto; gap: 0 32px; text-align: left; }
-.three li { grid-row: span 3; display: grid; grid-template-rows: subgrid; }
-.piece { display: grid; align-content: center; min-height: 250px; padding: 24px 16px; border-radius: 20px; background: var(--bg-panel); box-shadow: inset 0 0 0 1px var(--border); }
+
+
+
+/* ---------- what got in the way with Claude Code alone, and what the group chat does about each ---------- */
+#fixes h2 { max-width: 22ch; }
+.fixes { margin-top: 64px; text-align: left; }
+.fix { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px 72px; align-items: center; padding: 56px 0; box-shadow: 0 -1px 0 var(--border); }
+.was { color: var(--text-2); font-size: 20px; line-height: 28px; letter-spacing: -0.018em; text-wrap: pretty; }
+.was b, .now { display: block; margin-bottom: 4px; color: var(--text-4); font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: 0; }
+.now { margin: 26px 0 6px; color: var(--read); }
+.say h3 { font: 700 clamp(26px, 2.9vw, 36px) / 1.08 var(--font-display); letter-spacing: -0.034em; text-wrap: balance; }
+.say h3 + p { margin-top: 12px; color: var(--text-2); font-size: 18px; line-height: 27px; text-wrap: pretty; }
+.num { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 22px; color: var(--text-3); font-size: 15px; line-height: 22px; }
+.num span, .num b { font: 700 28px/1 var(--font-display); letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.num span { color: var(--text-4); }
+.num b { color: var(--text-1); }
+.num svg { align-self: center; width: 15px; height: 15px; color: var(--text-4); }
+.num em { font-style: normal; }
+.piece { display: grid; align-content: center; padding: 28px 20px; border-radius: 20px; background: var(--bg-panel); box-shadow: inset 0 0 0 1px var(--border); }
 .piece .bub { background: var(--surface); box-shadow: 0 0 0 1px var(--border); }
-.piece .row { padding-bottom: 0; }
-.three li > h3, .four h3 { margin-top: 20px; font: 700 22px/1.15 var(--font-display); letter-spacing: -0.026em; text-wrap: balance; }
-.three li > p, .four p { margin-top: 8px; color: var(--text-2); font-size: 17px; line-height: 25px; text-wrap: pretty; }
-
-/* ---------- what else an agent does for you ---------- */
-.four { margin-top: 56px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 32px; text-align: left; }
-.four .octo { width: 104px; height: 104px; margin-left: -6px; transition: transform 260ms var(--ease); }
-.four li:hover .octo { transform: translateY(-6px) rotate(-3deg); }
-.four h3 { margin-top: 14px; }
-
-/* ---------- the maker's own chats, before and since ---------- */
-.stats { margin-top: 56px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
-.stat { display: flex; align-items: center; justify-content: center; gap: 0.16em; font: 700 clamp(40px, 5vw, 68px) / 1 var(--font-display); letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
-.stat span { color: var(--text-4); }
-.stat svg { flex: none; width: 0.42em; height: 0.42em; color: var(--text-4); }
-.stat b { color: var(--text-1); }
-.stats h3 { margin: 14px auto 0; max-width: 16em; color: var(--text-2); font: 500 17px/24px var(--font-sans); letter-spacing: -0.014em; text-wrap: balance; }
-#numbers .facts { margin-top: 36px; }
+.piece .row:last-child, .piece .stack > :last-child { padding-bottom: 0; margin-bottom: 0; }
+.stack { display: flex; flex-direction: column; }
+.piece .you { background: var(--mine); }
+#fixes .facts { margin-top: 8px; padding-top: 28px; box-shadow: 0 -1px 0 var(--border); }
 
 /* ---------- the fish tank: the app's own tank scene (tank-view/), with Codopus in it ---------- */
 .tank-sec { position: relative; overflow: clip; text-align: center; }
@@ -415,14 +442,23 @@ body .cookies button:focus-visible { outline: none; box-shadow: var(--focus-ring
 @media (max-width: 640px) { body .cookies { left: 16px; right: 16px; bottom: 16px; max-width: none; } }
 
 /* ---------- narrower windows ---------- */
+@media (min-width: 1321px) {
+  .mate { --k: 1; }
+}
+@media (max-width: 1180px) {
+  .mate:nth-child(1), .mate:nth-child(7) { display: none; }
+}
+@media (min-width: 721px) and (max-width: 960px) {
+  .crew { gap: 1.45vw; }
+  .mate { --k: 0.73; width: max(calc(var(--s) * var(--k) * 1px), 120px); }
+  .cap { font-size: 13px; gap: 5px; }
+}
 @media (max-width: 1080px) {
-  .four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .three { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 40px; max-width: 520px; margin-inline: auto; }
-  .three li { grid-row: auto; grid-template-rows: none; }
-  .piece { min-height: 0; }
 }
 @media (max-width: 900px) {
   .app-body { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .fix { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 44px 0; }
+  .fix .piece { width: 100%; max-width: 620px; }
   .a-chat { height: 680px; }
   .a-panel { height: 700px; box-shadow: 0 -1px 0 var(--border); }
   .news { grid-template-columns: minmax(0, 1fr); gap: 36px; }
@@ -441,19 +477,22 @@ body .cookies button:focus-visible { outline: none; box-shadow: var(--focus-ring
   .cmd code { flex: 1; text-align: left; white-space: normal; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; padding-block: 12px; }
   .copy, .packages .btn, .terminal summary { min-height: 44px; }
   .sec { padding: 72px 0; }
-  .three, .four, .stats { margin-top: 36px; }
-  .four { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-  .four li { display: grid; grid-template-columns: 72px minmax(0, 1fr); column-gap: 16px; align-items: start; }
-  .four .octo { width: 72px; height: 72px; margin: -4px 0 0 -4px; grid-row: span 2; }
-  .four h3 { margin-top: 0; }
-  .stats { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-  .stat { font-size: 48px; }
   .a-chat { height: 620px; }
+  .mate { --k: 0.62; width: min(33%, 134px); }
+  .mate .octo { max-width: 100%; height: auto; aspect-ratio: 1; }
+  .mate:nth-child(2), .mate:nth-child(6) { display: none; }
+  .crew { gap: 4px; margin-bottom: 24px; }
+  .crew::after { bottom: 62px; }
+  .cap { height: 66px; padding-top: 12px; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; font-size: 13px; line-height: 18px; }
+  .cap span { height: 16px; }
+  .cap b { white-space: normal; text-align: center; text-wrap: balance; }
+  .fixes { margin-top: 40px; }
+  .fix { padding: 36px 0; }
+  .say h3 + p, .was { font-size: 17px; line-height: 25px; }
+  .piece { padding: 20px 12px; }
   .a-panel { height: 780px; }
   .mach, .c-ic, .tabs .end, .hp svg { display: none; }
   .app { margin-top: 40px; }
-  .stats { margin-top: 40px; grid-template-columns: minmax(0, 1fr); gap: 36px; }
-  .stat { font-size: 52px; }
   .begin { padding: 36px 0 80px; }
   .tank { margin-top: 40px; }
   .tank-glass { border-radius: 18px; }

@@ -136,6 +136,44 @@
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
+  // ---- The crew of the first screen: tasks finish and new ones start, so there is always work being done ----
+  const crew = $('#crew')
+  if (crew) {
+    // the octopuses come up once; after that a hop or a hover must not bring them up again
+    setTimeout(() => crew.classList.add('is-up'), 1600)
+    const next = ['Add dark mode', 'Fix a flaky test', 'Remove old flags', 'Check the release', 'Shrink the bundle', 'Add search', 'Add German', 'Test the checkout', 'Update the docs']
+    const mates = $$('.mate', crew).filter(mate => mate.dataset.state !== 'asking')
+    let at = 0
+    for (const mate of mates) mate.since = at++
+    const say = (mate, state, word) => {
+      mate.dataset.state = state
+      $('.octo', mate).dataset.pose = state === 'done' ? 'happy' : 'working'
+      $('em', mate).textContent = word
+      mate.since = at++
+    }
+    const oldest = state => mates.filter(mate => mate.dataset.state === state && mate.offsetParent).sort((a, b) => a.since - b.since)[0]
+    let turn = 0
+    if (!still) setInterval(() => {
+      if (document.hidden) return
+      if (turn++ % 2 === 0) {
+        const mate = oldest('working')
+        if (!mate) return
+        say(mate, 'done', 'Done')
+        mate.classList.add('is-glad')
+        setTimeout(() => mate.classList.remove('is-glad'), 700)
+      } else {
+        const mate = oldest('done')
+        if (!mate) return
+        mate.classList.add('is-changing')
+        setTimeout(() => {
+          $('b', mate).textContent = next[turn % next.length]
+          say(mate, 'working', 'Working')
+          mate.classList.remove('is-changing')
+        }, 220)
+      }
+    }, 2200)
+  }
+
   // ---- The group chat of the first screen: it plays as a day's work would, each message arriving in its turn, and
   // then again. Without motion the page shows it as it ends: three results, and the question answered ----
   const demo = $('#demo')
