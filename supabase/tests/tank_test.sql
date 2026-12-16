@@ -103,7 +103,7 @@ select t.eq('one secret cannot claim a second name', (select count(*) from leade
 select t.err('missing proof', $$select public.lb_join_once('again', null, '{}')$$, 'bad token');
 select t.err('short proof', $$select public.lb_join_once('again', 'abc', '{}')$$, 'bad token');
 select t.eq('joined, not hatched', (t.state('fresh')->>'hatched')::boolean, false);
-select t.eq('catalogue before hatching', jsonb_array_length(t.state('fresh')#>'{catalogue,wardrobe}'), 31);
+select t.eq('catalogue before hatching', jsonb_array_length(t.state('fresh')#>'{catalogue,wardrobe}'), 38);
 select t.err('a task before hatching', $$select public.tank_task_start(t.k('fresh'), 'x')$$, 'not hatched%');
 select t.err('a bad time zone', $$select public.tank_hatch(t.k('fresh'), 'Mars/Olympus')$$, 'bad time zone');
 -- Everyone starts with 100 welcome pearls, a head_start row of their own: enough for a first fish and its flakes
@@ -358,6 +358,23 @@ update tank.players set xp = tank.xp_at(45) where name = 'rich';
 select t.eq('earned at 45: free', public.tank_buy(t.k('rich'), 'captains_hat') @> '{"bought": true, "spent": 0, "pearls": 2600, "level": 45, "stage": "Senior"}', true);
 select t.eq('earned: no ledger row', (select count(*) from tank.ledger where name = 'rich'), 7::bigint);
 select t.eq('owned', t.state('rich')->'owned', '["beanie", "captains_hat", "round_glasses", "necktie", "coffee_mug", "bubble_trail"]'::jsonb);
+
+-- Wear the new pieces together, switch dresses and remove just the dress. Nothing else should be displaced.
+select t.hatch('outfit', 0);
+insert into tank.ledger(name, at, day, amount, what, ref) values ('outfit', tank.clock(), tank.today('UTC'), 12000, 'task', 'outfit');
+do $$
+declare piece record;
+begin
+  for piece in select * from (values
+    ('flower_crown', 'hat'), ('pearl_tiara', 'hat'), ('satin_bow', 'hat'), ('heart_glasses', 'glasses'),
+    ('pearl_collar', 'neck'), ('star_dress', 'neck'), ('petal_dress', 'neck')
+  ) as pieces(id, slot) loop
+    perform public.tank_buy(t.k('outfit'), piece.id);
+    perform t.eq('wear ' || piece.id, public.tank_wear(t.k('outfit'), piece.slot, piece.id)->'wearing'->>piece.slot, piece.id);
+  end loop;
+end $$;
+select t.has('outfit kept', t.state('outfit')->'wearing', '{"hat":"satin_bow","glasses":"heart_glasses","neck":"petal_dress"}');
+select t.has('take off dress', public.tank_wear(t.k('outfit'), 'neck', null)->'wearing', '{"hat":"satin_bow","glasses":"heart_glasses","neck":null}');
 
 -- ---- Bad input ----
 select t.err('a bad task id', $$select public.tank_task_start(t.k('rich'), '')$$, 'bad task id');

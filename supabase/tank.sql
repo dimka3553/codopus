@@ -49,6 +49,15 @@ insert into tank.items(id, kind, price, level, earned, ord) values
   ('coffee_mug', 'held', 650, 1, false, 50), ('rubber_duck', 'held', 1650, 1, false, 51), ('tiny_umbrella', 'held', 2350, 1, false, 52), ('trident', 'held', 150000, 1, false, 53),
   ('bubble_trail', 'effect', 5000, 1, false, 60), ('orbiting_pearls', 'effect', 50000, 1, false, 61), ('golden_halo', 'effect', 400000, 1, false, 62)
 on conflict (id) do update set kind = excluded.kind, price = excluded.price, level = excluded.level, earned = excluded.earned, ord = excluded.ord;
+insert into tank.items(id, kind, price, level, earned, ord) values
+  ('satin_bow', 'hat', 350, 1, false, 7),
+  ('flower_crown', 'hat', 1000, 1, false, 8),
+  ('pearl_tiara', 'hat', 5000, 1, false, 9),
+  ('heart_glasses', 'glasses', 650, 1, false, 29),
+  ('petal_dress', 'neck', 850, 1, false, 37),
+  ('star_dress', 'neck', 2650, 1, false, 38),
+  ('pearl_collar', 'neck', 1150, 1, false, 39)
+on conflict (id) do update set kind = excluded.kind, price = excluded.price, level = excluded.level, earned = excluded.earned, ord = excluded.ord;
 insert into tank.items(id, kind, price, level, ord, cap, slots) values
   ('bowl', 'tank', null, 1, 69, 4, 3), ('small', 'tank', 750, 1, 70, 8, 6), ('medium', 'tank', 2500, 1, 71, 12, 8), ('large', 'tank', 8000, 1, 72, 18, 10),
   ('reef', 'tank', 25000, 1, 73, 24, 12), ('lagoon', 'tank', 80000, 1, 74, 32, 14), ('trench', 'tank', 750000, 1, 75, 40, 16)

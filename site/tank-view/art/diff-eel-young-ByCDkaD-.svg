@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64" width="192" height="128">
+<!-- Diff Eel, young. A dot above the first orange waves. -->
+<defs>
+<filter id="hyb-diff-eel-y-vol-m" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="1.14" result="g0"/><feOffset in="SourceAlpha" dx="0" dy="-0.9"/><feGaussianBlur stdDeviation="0.15"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#E3F6FF" flood-opacity="0.38"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="g0"/><feMergeNode in="ri"/></feMerge></filter>
+<filter id="hyb-diff-eel-y-vol-s" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="1.14" result="g0"/><feOffset in="SourceAlpha" dx="0" dy="-0.6"/><feGaussianBlur stdDeviation="0.12"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#E3F6FF" flood-opacity="0.38"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="g0"/><feMergeNode in="ri"/></feMerge></filter>
+<linearGradient id="hyb-diff-eel-y-form" x1=".3" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".7"/><stop offset=".42" stop-color="#FFFFFF" stop-opacity="0"/><stop offset=".58" stop-color="#123B5C" stop-opacity="0"/><stop offset="1" stop-color="#123B5C" stop-opacity=".6"/></linearGradient>
+<filter id="hyb-diff-eel-y-blur-s" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.2"/></filter>
+<linearGradient id="hyb-diff-eel-y-fin" x1=".2" x2=".7" y2="1"><stop stop-color="#F39E6D"/><stop offset="1" stop-color="#EC6A1F"/></linearGradient>
+<path id="hyb-diff-eel-y-body" d="M11 34.2C24.6 43.4 29 15.8 48 24.1C61.8 30.1 64.9 20.3 75.5 24C81 25.9 84 30.4 84 34.5C84 40.8 78 45.1 70.6 45.1C54.4 45.1 53.3 35.6 41 32.5C31.4 30 26 47.8 11.5 38.2Q6.2 33.9 11 34.2Z"/>
+<clipPath id="hyb-diff-eel-y-skin"><use href="#hyb-diff-eel-y-body"/></clipPath>
+<path id="hyb-diff-eel-y-pec" d="M65.7 38C61.7 36.7 55.2 40.2 56.9 43.1Q60.1 46.9 65.7 38Z"/>
+<g id="hyb-diff-eel-y-rear"></g>
+<mask id="hyb-diff-eel-y-tuck" maskUnits="userSpaceOnUse" x="0" y="0" width="96" height="64" style="mask-type:alpha"><use href="#hyb-diff-eel-y-rear"/></mask>
+</defs>
+<g transform="translate(48 32) scale(0.567) translate(-46.7 -33.6)">
+<g filter="url(#hyb-diff-eel-y-vol-s)" opacity=".92"><use href="#hyb-diff-eel-y-rear"/><g mask="url(#hyb-diff-eel-y-tuck)"><use href="#hyb-diff-eel-y-body" fill="#123B5C" transform="translate(1.1 1.5)" opacity=".29" filter="url(#hyb-diff-eel-y-blur-s)" style="mix-blend-mode:multiply"/></g></g>
+<g filter="url(#hyb-diff-eel-y-vol-m)">
+<use href="#hyb-diff-eel-y-body" fill="#51BDD3"/>
+<g clip-path="url(#hyb-diff-eel-y-skin)"><path d="M6 35C28 44 34 14 51 29C62 37 70 35 88 34V50H6Z" fill="#F39E6D"/><circle cx="40.3" cy="26.7" r="2" fill="#FFFFFF"/><circle cx="54.7" cy="30.8" r="1.5" fill="#FFFFFF"/><ellipse cx="71.45" cy="39.2" rx="2.7" ry="1.38" fill="#FFA49C" opacity=".74"/></g>
+<use href="#hyb-diff-eel-y-body" fill="url(#hyb-diff-eel-y-form)" style="mix-blend-mode:soft-light"/>
+</g>
+<g clip-path="url(#hyb-diff-eel-y-skin)"><ellipse cx="65" cy="27.7" rx="6.6" ry="2.2" transform="rotate(-16 65 27.7)" fill="#FFFFFF" opacity=".45" filter="url(#hyb-diff-eel-y-blur-s)"/><use href="#hyb-diff-eel-y-pec" fill="#123B5C" transform="translate(1 1.5)" opacity=".26" filter="url(#hyb-diff-eel-y-blur-s)" style="mix-blend-mode:multiply"/></g>
+<g filter="url(#hyb-diff-eel-y-vol-s)"><use href="#hyb-diff-eel-y-pec" fill="url(#hyb-diff-eel-y-fin)"/></g>
+<circle cx="74.5" cy="32.5" r="5" fill="#111114"/><circle cx="73" cy="30.75" r="1.65" fill="#FFFFFF" opacity="0.95"/>
+</g>
+</svg>

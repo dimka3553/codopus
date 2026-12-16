@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64" width="192" height="128">
+<!-- Captcha Tetra, young. Only one of its orange steps has appeared. -->
+<defs>
+<filter id="hyb-captcha-tetra-y-vol-white-s" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feOffset in="SourceAlpha" dx="-1.5" dy="-2"/><feGaussianBlur stdDeviation="2"/><feComposite in="SourceAlpha" operator="out" result="sm"/><feFlood flood-color="#2B6E9E" flood-opacity="0.13"/><feComposite in2="sm" operator="in" result="sh"/><feBlend in="sh" in2="SourceGraphic" mode="multiply" result="b"/><feOffset in="SourceAlpha" dx="0" dy="-0.6"/><feGaussianBlur stdDeviation="0.12"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#F2FBFF" flood-opacity="0.9"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="b"/><feMergeNode in="ri"/></feMerge></filter>
+<filter id="hyb-captcha-tetra-y-vol-s" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="1.14" result="g0"/><feOffset in="SourceAlpha" dx="0" dy="-0.6"/><feGaussianBlur stdDeviation="0.12"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#E3F6FF" flood-opacity="0.38"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="g0"/><feMergeNode in="ri"/></feMerge></filter>
+<linearGradient id="hyb-captcha-tetra-y-form-white" x1=".3" y1="0" x2=".7" y2="1"><stop offset=".45" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E3EEF6"/></linearGradient>
+<filter id="hyb-captcha-tetra-y-blur-s" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.2"/></filter>
+<linearGradient id="hyb-captcha-tetra-y-fin" x1=".2" x2=".7" y2="1"><stop stop-color="#62BBF9"/><stop offset="1" stop-color="#0091FF"/></linearGradient>
+<path id="hyb-captcha-tetra-y-body" d="M30 31Q44 19 54 19C65 19 74 25 74 32C74 39 65 45 54 45Q44 45 30 34Z"/>
+<clipPath id="hyb-captcha-tetra-y-skin"><use href="#hyb-captcha-tetra-y-body"/></clipPath>
+<path id="hyb-captcha-tetra-y-pec" d="M56.2 36.2Q51 34.5 47 39Q45.9 43.5 51.5 41.6Q55 40.8 56.2 36.2Z"/>
+<g id="hyb-captcha-tetra-y-rear"><path d="M34 29C23 20 19.6 21.4 23.4 29Q24.8 32.3 23.2 36.2C20 43.4 24.5 44.5 34 35Z" fill="url(#hyb-captcha-tetra-y-fin)"/><path d="M43 25Q41 16.7 44 15Q47 12 55 21Z" fill="url(#hyb-captcha-tetra-y-fin)"/></g>
+<mask id="hyb-captcha-tetra-y-tuck" maskUnits="userSpaceOnUse" x="0" y="0" width="96" height="64" style="mask-type:alpha"><use href="#hyb-captcha-tetra-y-rear"/></mask>
+</defs>
+<g transform="translate(48 32) scale(0.411) translate(-48 -32)">
+<g filter="url(#hyb-captcha-tetra-y-vol-s)" opacity=".92"><use href="#hyb-captcha-tetra-y-rear"/><g mask="url(#hyb-captcha-tetra-y-tuck)"><use href="#hyb-captcha-tetra-y-body" fill="#123B5C" transform="translate(1.1 1.5)" opacity=".29" filter="url(#hyb-captcha-tetra-y-blur-s)" style="mix-blend-mode:multiply"/></g></g>
+<g filter="url(#hyb-captcha-tetra-y-vol-white-s)">
+<use href="#hyb-captcha-tetra-y-body" fill="#E8EBF1"/>
+<g clip-path="url(#hyb-captcha-tetra-y-skin)"><path d="M33 35Q49 39 61 36.5Q69 35 80 36V59H29Z" fill="#B9C6D6" opacity="0.7"/><path d="M26 28H42V33H49V39H25Z" fill="#EC6A1F"/><ellipse cx="59.8" cy="37.75" rx="2.83" ry="1.38" fill="#FFA49C" opacity=".74"/></g>
+<use href="#hyb-captcha-tetra-y-body" fill="url(#hyb-captcha-tetra-y-form-white)" style="mix-blend-mode:multiply"/>
+</g>
+<g clip-path="url(#hyb-captcha-tetra-y-skin)"><ellipse cx="50" cy="23" rx="6" ry="2.6" transform="rotate(-13 50 23)" fill="#FFFFFF" opacity=".45" filter="url(#hyb-captcha-tetra-y-blur-s)"/><use href="#hyb-captcha-tetra-y-pec" fill="#123B5C" transform="translate(1 1.5)" opacity=".26" filter="url(#hyb-captcha-tetra-y-blur-s)" style="mix-blend-mode:multiply"/></g>
+<g filter="url(#hyb-captcha-tetra-y-vol-s)"><use href="#hyb-captcha-tetra-y-pec" fill="url(#hyb-captcha-tetra-y-fin)"/></g>
+<circle cx="63" cy="30.8" r="5.25" fill="#111114"/><circle cx="61.42" cy="28.96" r="1.73" fill="#FFFFFF" opacity="0.95"/>
+</g>
+</svg>

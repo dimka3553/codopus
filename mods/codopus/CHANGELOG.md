@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.536 · 16 December 2026
+- Dress your octopus in two new dresses, a bow, a flower crown, a tiara, heart glasses or a pearl collar. In shared tanks, baby fish have their own markings and adults grow more detailed fins and scales.
+
 ## 0.2.535 · 16 December 2026
 - Your shared fish tank stays on the leaderboard however many tasks you finish or hours you work. Private tanks stay private.
 

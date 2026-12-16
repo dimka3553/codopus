@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64" width="192" height="128">
+<!-- Bitmap Minnow, young. The first pair of coral pixels is forming. -->
+<defs>
+<filter id="hyb-bitmap-minnow-y-vol-s" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="1.14" result="g0"/><feOffset in="SourceAlpha" dx="0" dy="-0.6"/><feGaussianBlur stdDeviation="0.12"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#E3F6FF" flood-opacity="0.38"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="g0"/><feMergeNode in="ri"/></feMerge></filter>
+<linearGradient id="hyb-bitmap-minnow-y-form" x1=".3" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".7"/><stop offset=".42" stop-color="#FFFFFF" stop-opacity="0"/><stop offset=".58" stop-color="#123B5C" stop-opacity="0"/><stop offset="1" stop-color="#123B5C" stop-opacity=".6"/></linearGradient>
+<filter id="hyb-bitmap-minnow-y-blur-s" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.2"/></filter>
+<linearGradient id="hyb-bitmap-minnow-y-fin" x1=".2" x2=".7" y2="1"><stop stop-color="#65BBFD"/><stop offset="1" stop-color="#0091FF"/></linearGradient>
+<path id="hyb-bitmap-minnow-y-body" d="M33 29C40 29 42 21.2 55.5 21.2C64.4 21.2 72 26 72 32C72 38.8 65.4 43 55.4 43C43.5 43 39 35.2 33 35.2C29.2 35.2 29 29 33 29Z"/>
+<clipPath id="hyb-bitmap-minnow-y-skin"><use href="#hyb-bitmap-minnow-y-body"/></clipPath>
+<path id="hyb-bitmap-minnow-y-pec" d="M55 35.1Q50 33.8 46.5 37Q44.9 40.7 49.6 40.3Q54 39.5 55 35.1Z"/>
+<g id="hyb-bitmap-minnow-y-rear"><path d="M34 29C25 19 21 23 23.4 29Q24.4 32 23.4 35C21 41 25 45 34 35Z" fill="url(#hyb-bitmap-minnow-y-fin)"/><path d="M42 27Q42 16.6 48 18.7Q53 20 54 23.5Z" fill="url(#hyb-bitmap-minnow-y-fin)"/></g>
+<mask id="hyb-bitmap-minnow-y-tuck" maskUnits="userSpaceOnUse" x="0" y="0" width="96" height="64" style="mask-type:alpha"><use href="#hyb-bitmap-minnow-y-rear"/></mask>
+</defs>
+<g transform="translate(48 32) scale(0.388) translate(-48 -32)">
+<g filter="url(#hyb-bitmap-minnow-y-vol-s)" opacity=".92"><use href="#hyb-bitmap-minnow-y-rear"/><g mask="url(#hyb-bitmap-minnow-y-tuck)"><use href="#hyb-bitmap-minnow-y-body" fill="#123B5C" transform="translate(1.1 1.5)" opacity=".29" filter="url(#hyb-bitmap-minnow-y-blur-s)" style="mix-blend-mode:multiply"/></g></g>
+<g filter="url(#hyb-bitmap-minnow-y-vol-s)">
+<use href="#hyb-bitmap-minnow-y-body" fill="#4CC5DF"/>
+<g clip-path="url(#hyb-bitmap-minnow-y-skin)"><path d="M33 35Q49 39 61 36.5Q69 35 80 36V59H29Z" fill="#A4EAF2" opacity="0.7"/><rect x="41" y="27.5" width="5.1" height="5.1" rx="0.55" fill="#E5484D"/><rect x="46.1" y="29.5" width="5.1" height="5.1" rx="0.55" fill="#E5484D"/><ellipse cx="59.03" cy="37.6" rx="2.81" ry="1.38" fill="#FFA49C" opacity=".74"/></g>
+<use href="#hyb-bitmap-minnow-y-body" fill="url(#hyb-bitmap-minnow-y-form)" style="mix-blend-mode:soft-light"/>
+</g>
+<g clip-path="url(#hyb-bitmap-minnow-y-skin)"><ellipse cx="50" cy="24.8" rx="6.2" ry="2.2" transform="rotate(-13 50 24.8)" fill="#FFFFFF" opacity=".45" filter="url(#hyb-bitmap-minnow-y-blur-s)"/><use href="#hyb-bitmap-minnow-y-pec" fill="#123B5C" transform="translate(1 1.5)" opacity=".26" filter="url(#hyb-bitmap-minnow-y-blur-s)" style="mix-blend-mode:multiply"/></g>
+<g filter="url(#hyb-bitmap-minnow-y-vol-s)"><use href="#hyb-bitmap-minnow-y-pec" fill="url(#hyb-bitmap-minnow-y-fin)"/></g>
+<circle cx="62.2" cy="30.7" r="5.2" fill="#111114"/><circle cx="60.64" cy="28.88" r="1.72" fill="#FFFFFF" opacity="0.95"/>
+</g>
+</svg>
