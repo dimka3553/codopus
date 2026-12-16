@@ -177,6 +177,9 @@ h2 { margin-inline: auto; max-width: 20ch; font: 700 clamp(32px, 4.4vw, 56px) / 
 
 /* ---------- the app's window: every size and colour here is measured from the app itself ---------- */
 .ui { text-align: left; font-size: 13px; line-height: 20px; letter-spacing: -0.006em; }
+/* Messages arriving must never move the page: the browser would otherwise hold on to a message as it glides up and
+   scroll the page after it */
+.app, .app * { overflow-anchor: none; }
 .app { margin-top: 56px; border-radius: 14px; background: var(--bg); box-shadow: 0 0 0 1px var(--border-strong), 0 48px 96px -40px light-dark(rgb(10 10 18 / 0.28), rgb(0 0 0 / 0.9)), 0 12px 32px -12px light-dark(rgb(10 10 18 / 0.1), rgb(0 0 0 / 0.5)); overflow: hidden; }
 .app-body { display: grid; grid-template-columns: minmax(0, 664fr) minmax(0, 616fr); height: 860px; }
 .a-chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -343,19 +346,12 @@ h2 { margin-inline: auto; max-width: 20ch; font: 700 clamp(32px, 4.4vw, 56px) / 
 
 
 /* ---------- what got in the way with Claude Code alone, and what the group chat does about each ---------- */
-#fixes h2 { max-width: 22ch; }
+#fixes h2 { max-width: 24ch; }
 .fixes { margin-top: 64px; text-align: left; }
 .fix { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px 72px; align-items: center; padding: 56px 0; box-shadow: 0 -1px 0 var(--border); }
-.was { color: var(--text-2); font-size: 20px; line-height: 28px; letter-spacing: -0.018em; text-wrap: pretty; }
-.was b { display: block; margin-bottom: 4px; color: var(--text-4); font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: 0; }
-.say h3 { margin-top: 18px; font: 700 clamp(26px, 2.9vw, 36px) / 1.08 var(--font-display); letter-spacing: -0.034em; text-wrap: balance; }
+.say h3 { font: 700 clamp(26px, 2.9vw, 36px) / 1.08 var(--font-display); letter-spacing: -0.034em; text-wrap: balance; }
 .say h3 + p { margin-top: 12px; color: var(--text-2); font-size: 18px; line-height: 27px; text-wrap: pretty; }
-.num { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 22px; color: var(--text-3); font-size: 15px; line-height: 22px; }
-.num span, .num b { font: 700 28px/1 var(--font-display); letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
-.num span { color: var(--text-4); }
-.num b { color: var(--text-1); }
-.num svg { align-self: center; width: 15px; height: 15px; color: var(--text-4); }
-.num em { font-style: normal; }
+.num { margin-top: 14px; color: var(--text-3); font-size: 15px; line-height: 22px; text-wrap: pretty; }
 .piece { display: grid; align-content: center; padding: 28px 20px; border-radius: 20px; background: var(--bg-panel); box-shadow: inset 0 0 0 1px var(--border); }
 .piece .bub { background: var(--surface); box-shadow: 0 0 0 1px var(--border); }
 .piece .row:last-child, .piece .stack > :last-child { padding-bottom: 0; margin-bottom: 0; }
@@ -487,7 +483,7 @@ body .cookies button:focus-visible { outline: none; box-shadow: var(--focus-ring
   .cap b { white-space: normal; text-align: center; text-wrap: balance; }
   .fixes { margin-top: 40px; }
   .fix { padding: 36px 0; }
-  .say h3 + p, .was { font-size: 17px; line-height: 25px; }
+  .say h3 + p { font-size: 17px; line-height: 25px; }
   .piece { padding: 20px 12px; }
   .a-panel { height: 780px; }
   .mach, .c-ic, .tabs .end, .hp svg { display: none; }

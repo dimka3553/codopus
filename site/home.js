@@ -246,17 +246,32 @@
       [3400, () => arrive(9, () => { card('signin', 'delivered'); times([['signin', 'delivered', '1m ago'], ['pricing', 'delivered', '6m ago'], ['invoices', 'working', '12m 40s']]) }, 1500)],
       [4800, () => arrive(10, () => { card('invoices', 'delivered'); sent.classList.add('is-read'); times([['invoices', 'delivered', '1m ago'], ['signin', 'delivered', '5m ago'], ['pricing', 'delivered', '11m ago']]) }, 1600)],
     ]
-    const play = () => {
-      timers = []
+    // The chat stands ready before it is seen, so nothing jumps as it comes into view, and between two plays it
+    // fades out, is set back, and fades in again
+    const stage = [$('.a-rows', demo), $('.cards', demo)]
+    const reset = () => {
       for (const el of $$('[data-at]', demo)) { el.classList.add('is-out'); el.classList.remove('is-in', 'is-typing', 'is-said') }
       ask.classList.remove('is-answered', 'is-pressing')
       sent.classList.remove('is-read')
       for (const it of cards) { it.dataset.state = 'working'; const now = $('[data-now]', it); now.textContent = now.dataset.now; $('[data-t="working"]', it).textContent = '50s' }
       count()
+    }
+    const play = () => {
+      timers = []
       let at = 0
       for (const [wait, act] of script) later(at += wait, act)
-      later(at + 9000, () => { if (document.hidden) later(2000, play); else play() })
+      later(at + 9000, again)
     }
+    const again = () => {
+      if (document.hidden) return later(2000, again)
+      for (const el of stage) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: 'forwards' })
+      later(340, () => {
+        reset()
+        for (const el of stage) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, fill: 'forwards' })
+        play()
+      })
+    }
+    reset()
     const watch = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { watch.disconnect(); play() } }, { threshold: 0.15 })
     watch.observe(demo)
   }
