@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.535 · 16 December 2026
+- Your shared fish tank stays on the leaderboard however many tasks you finish or hours you work. Private tanks stay private.
+
 ## 0.2.534 · 15 December 2026
 - Fish die after more than seven days without a meal, even while you’re away. Grown fish eat too, including from the auto feeder.
 
