@@ -158,7 +158,7 @@ create table if not exists tank.ledger (
 );
 -- Phase 2's kinds: fish food, and what the trader pays for a fish (fish, tanks, decorations and coves are items); and head_start,
 -- the one row of pearls for past work that hatching pays. Only task rows count toward the trader's half of the day's
--- task pearls, earned_today and the unusual-earning checks. And bonus: a one-time reward (tank_bonus), its ref the reward's key
+-- task pearls and earned_today. And bonus: a one-time reward (tank_bonus), its ref the reward's key
 alter table tank.ledger drop constraint if exists ledger_what_check;
 alter table tank.ledger add constraint ledger_what_check check (what in ('task', 'food', 'item', 'fishfood', 'trade', 'head_start', 'bonus'));
 create index if not exists ledger_name_day on tank.ledger(name, day);
@@ -246,8 +246,8 @@ alter table tank.settings enable row level security;
 revoke all on tank.settings from public, anon, authenticated;
 insert into tank.settings(one) values (true) on conflict do nothing;
 
--- A player's own: when he last levelled up (the treasure chest stands open a day), and whether his tank is shown on the board,
--- hidden after unusual earning (why and when) until someone looked at it
+-- When the player last levelled up (the treasure chest stands open a day), the owner's choice to share the tank (shown),
+-- and any separate restriction (hidden) with its history.
 alter table tank.players add column if not exists level_up_at timestamptz, add column if not exists shown boolean not null default false,
   add column if not exists hidden boolean not null default false, add column if not exists hidden_reason text,
   add column if not exists hidden_at timestamptz, add column if not exists looked_at timestamptz;
@@ -802,20 +802,6 @@ begin
   perform set_config('tank.auto_fed', jsonb_build_object('name', who, 'fed', fed)::text, true);
 end $$;
 
--- Unusual earning, checked when a task pays, hides a tank until someone looks at it (tank.look): more than 40 paid tasks in a day, or more than 20 paid hours in a day. Only what came after the last look counts
-create or replace function tank.watch(who text, d date) returns void language plpgsql set search_path = '' as $$
-declare p tank.players; since timestamptz; why text;
-begin
-  select * into p from tank.players where name = who;
-  if not found or p.hidden then return; end if;
-  since := coalesce(p.looked_at, '-infinity');
-  if (select count(*) from tank.sessions where name = who and day = d and counted and paid > 0 and done_at > since) > 40 then why := 'more than 40 paid tasks in a day';
-  elsif (select coalesce(sum(minutes), 0) from tank.sessions where name = who and day = d and counted and done_at > since) > 20 * 60 then
-    why := 'more than 20 paid hours in a day';
-  end if;
-  if why is not null then update tank.players set hidden = true, hidden_reason = why, hidden_at = tank.clock() where name = who; end if;
-end $$;
-
 -- No foods (kept empty for older apps); the wardrobe, with its prices, the level each comes from, and whether it is earned rather than bought; the fish
 -- (with what the trader pays for each), fish food, tanks, decorations (on sale now by UTC here; by the player's own day in his
 -- state) and coves
@@ -1037,16 +1023,27 @@ begin
     if r.tiny then
       insert into tank.tiny_paid as x (name, day, n) values (p.name, d, 1) on conflict (name, day) do update set n = x.n + 1;
     end if;
-    perform tank.watch(p.name, d);
   end if;
   return tank.state_of(p.name) || jsonb_build_object('task', t, 'paid', r.pay, 'minutes', s.minutes - s.done_minutes,
     'helper_minutes', s.helper_minutes - s.done_helper_minutes, 'helpers_paid', r.helpers_paid, 'already', false, 'tier', r.tier, 'task_no', r.n,
     'capped', r.capped, 'reason', r.reason);
 end $$;
 
+-- Retire automatic holds once, along with the rule that set them. Leave sharing choices and unrelated restrictions alone.
+-- A review cleared the hold but kept its reason and date, so those old details need not describe a later restriction.
+do $$ begin
+  if to_regprocedure('tank.watch(text,date)') is not null then
+    update tank.players set hidden = false
+    where hidden and hidden_at is not null and (looked_at is null or hidden_at > looked_at)
+      and hidden_reason in ('more than 40 paid tasks in a day', 'more than 20 paid hours in a day',
+        'the day cap reached on 5 of the last 7 days');
+    drop function tank.watch(text, date);
+  end if;
+end $$;
+
 -- A one-time reward for a first step in the app (`p_key`: tank.bonus_pay holds each and what it pays): one bonus row in the ledger,
 -- on his day, which its index lets in once, so it is safe to send again after a lost answer. Not a task's: it counts toward no
--- day's limits and no unusual earning, and is spent like any pearl. Again: paid 0 and already true
+-- day's limits and is spent like any pearl. Again: paid 0 and already true
 create or replace function public.tank_bonus(p_token text, p_key text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare pay int := tank.bonus_pay(p_key); p tank.players; n int;
@@ -1518,8 +1515,7 @@ language sql stable security definer set search_path = '' as $$
     order by xp desc, name), '[]'::jsonb)
   from tank.players where shown and not hidden and tank.may_show(name)
 $$;
--- Someone looked at a hidden tank (the database's own admin only, never the API's keys): it shows again, and only patterns after
--- this look hide it again
+-- The database admin can lift a restriction. The owner's sharing choice still applies.
 create or replace function tank.look(p_name text) returns jsonb language plpgsql set search_path = '' as $$
 begin
   update tank.players set hidden = false, looked_at = tank.clock() where name = p_name;
