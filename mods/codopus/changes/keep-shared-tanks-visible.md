@@ -1,0 +1,1 @@
+- Your shared fish tank stays on the leaderboard however many tasks you finish or hours you work. Private tanks stay private.

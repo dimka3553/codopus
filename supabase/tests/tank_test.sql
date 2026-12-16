@@ -150,7 +150,7 @@ select t.has('veteran: a task on his first day pays as on any day', t.task('vete
 select t.at('2026-12-01 08:00+00');
 select t.has('huge: capped at 10,000', t.hatch('huge', 2000), '{"head_start_hours": 2000.0, "head_start_pearls": 10100, "pearls": 10100, "xp": 2700, "level": 10}'::jsonb);
 select t.eq('huge: one past work row of 10,000', (select array_agg(amount::bigint order by id) from tank.ledger where name = 'huge'), array[10000, 100]::bigint[]);
--- Nor do head start rows count as unusual earning: four big days of them, were they tasks
+-- Four big days of head start rows leave the tank visible.
 insert into tank.ledger(name, at, day, amount, what, ref) select 'huge', d + interval '12 hours', d, 1200, 'head_start', 'test' from generate_series('2026-11-27'::date, '2026-11-30', '1 day') d;
 select t.has('huge: a task pays in full', t.task('huge', 'h1', '2026-12-01 09:00+00', 30), '{"paid": 105, "earned_today": 105}'::jsonb);
 select t.eq('huge: not hidden', (select hidden from tank.players where name = 'huge'), false);
@@ -1182,7 +1182,7 @@ select t.at('2026-12-25 09:00+00');
 select public.tank_task_start(t.k('again'), 'blip42', 'work');
 select t.has('the next day a tiny press pays 1 again, and not the day''s 50', public.tank_done(t.k('again'), 'blip42'), '{"paid": 1}');
 
--- ---- Public tanks: private until shown, only allowed names while the game is not open ----
+-- ---- Public tanks: the owner can make a tank private, and only allowed names can share while the game is not open ----
 select t.at('2026-12-20 12:00+00');
 select t.hatch('dima', 0);
 select t.hatch('eve', 0);
@@ -1228,7 +1228,7 @@ select public.tank_show(t.k('eve'), false);
 select public.tank_show(t.k('dima'), false);
 select t.eq('off takes it off', jsonb_build_array(public.tank_public('dima'), public.tank_public_list()), '[null, []]'::jsonb);
 select public.tank_show(t.k('dima'), true);
--- Many big days no longer count as unusual earning (there was a day cap of 1,200 on 5 of the last 7 days)
+-- A tank stays visible even after reaching the former day cap of 1,200 on 5 of the last 7 days.
 insert into tank.ledger(name, at, day, amount, what, ref) select 'dima', d + interval '12 hours', d, 1200, 'task', 'test' from generate_series('2026-12-16'::date, '2026-12-19', '1 day') d;
 select t.task('dima', 'cap4', '2026-12-20 13:00+00', 3);
 select t.eq('4 big days of the last 7: still shown', jsonb_array_length(public.tank_public_list()), 1);
@@ -1238,8 +1238,6 @@ select t.eq('a big day 7 days ago: still shown', jsonb_array_length(public.tank_
 insert into tank.ledger(name, at, day, amount, what, ref) values ('dima', '2026-12-15 12:00+00', '2026-12-15', 1200, 'task', 'test');
 select t.task('dima', 'cap5', '2026-12-20 13:20+00', 3);
 select t.eq('5 big days of the last 7: still shown', jsonb_build_array(public.tank_public('dima')->>'name', t.state('dima')#>'{public,hidden}'), '["dima", false]'::jsonb);
-select t.eq('tank.look shows it again', tank.look('dima') @> '{"hidden": false}', true);
-select t.eq('looked: public again', public.tank_public('dima')->>'name', 'dima');
 -- The board: a tank shows only as tank_public_list shows it, ranks the Tank sort by its XP (others as none, ties by work), and
 -- every row keeps what older apps read
 create function t.row(rg text, by text, who text) returns jsonb language sql as $$
@@ -1273,7 +1271,8 @@ select public.lb_leave(t.k('Big_Coon'));
 select t.eq('the person: the same tank', public.lb_person('dima')->'tank', t.row('all', 'tank', 'dima')->'tank');
 update tank.players set hidden = true where name = 'dima';
 select t.eq('hidden: no tank, and no place by it', jsonb_build_array(public.lb_person('dima')->'tank', leaderboard.tank_xp('dima'), t.row('all', 'work', 'dima')->'tank'), '[null, 0, null]'::jsonb);
-update tank.players set hidden = false where name = 'dima';
+select t.eq('tank.look shows it again', tank.look('dima') @> '{"hidden": false}', true);
+select t.eq('looked: public again', public.tank_public('dima')->>'name', 'dima');
 update tank.settings set allowed = '{}';
 select t.eq('not allowed to show: no tank', jsonb_build_array(public.lb_person('dima')->'tank', leaderboard.tank_xp('dima')), '[null, 0]'::jsonb);
 update tank.settings set allowed = '{dima}';
@@ -1318,19 +1317,25 @@ select t.eq('private: last by tokens and by cost, though they used the most', js
 select t.eq('an older record with no usage: 0 and no models', jsonb_build_array(t.row('all', 'work', 'oldie')#>'{f,tokens}', t.row('all', 'work', 'oldie')->'model',
   public.lb_person('oldie')#>'{stats,all,models}', public.lb_person('oldie')#>'{stats,all,cost}'), '[0, null, [], 0]'::jsonb);
 select public.lb_leave(t.k('opener')), public.lb_leave(t.k('closer')), public.lb_leave(t.k('oldie'));
-select t.task('dima', 'after', '2026-12-20 14:00+00', 3);
-select t.eq('only patterns after the look hide it again', (t.state('dima')#>>'{public,hidden}')::boolean, false);
--- more than 40 paid tasks in a day (after the look)
-do $$ begin for i in 1..39 loop perform t.task('dima', 'small' || i, '2026-12-20 15:00+00'::timestamptz + make_interval(mins => i * 4), 3); end loop; end $$;
-select t.eq('40 paid tasks after the look: shown', (t.state('dima')#>>'{public,hidden}')::boolean, false);
-select t.task('dima', 'small40', '2026-12-20 18:00+00', 3);
-select t.eq('more than 40 paid tasks in a day hides it', (select hidden::text || ' ' || hidden_reason from tank.players where name = 'dima'), 'true more than 40 paid tasks in a day');
--- more than 20 paid hours in a day (checked when a task pays: its first 24 tasks short, then 8 of 150
--- minutes in full, 175 each: 48 + 1,200 minutes)
+-- Crossing either former activity threshold keeps the tank on the board and open to visitors.
+do $$ begin for i in 1..40 loop perform t.task('dima', 'small' || i, '2026-12-21 15:00+00'::timestamptz + make_interval(mins => i * 4), 3); end loop; end $$;
+select t.eq('40 paid tasks today: still shown', jsonb_build_array(t.state('dima')->'tasks_today', public.tank_public('dima')->>'name'), '[40, "dima"]'::jsonb);
+select t.has('the 41st task pays and stays public', t.task('dima', 'small41', '2026-12-21 18:00+00', 3),
+  '{"paid": 28, "tasks_today": 41, "public": {"shown": true, "hidden": false, "may_show": true}}');
+select t.eq('41 paid tasks: board, profile, visit and list', jsonb_build_array(t.row('all', 'tank', 'dima')#>>'{tank,size}',
+  public.lb_person('dima')#>>'{tank,size}', public.tank_public('dima')->>'name', public.tank_public_list() @> '[{"name":"dima"}]'),
+  '["medium", "medium", "dima", true]'::jsonb);
+-- Over 20 paid hours, in fewer than 40 tasks: 24 short tasks and 8 of 150 minutes.
+update tank.settings set allowed = '{dima,eve}';
+select public.tank_show(t.k('eve'), true);
 select t.many('eve', 'a', 8, '2026-12-20 12:10+00', 2), t.many('eve', 'b', 4, '2026-12-20 12:20+00', 2), t.many('eve', 'c', 8, '2026-12-20 12:30+00', 2),
   t.many('eve', 'd', 4, '2026-12-20 12:40+00', 2);
 select t.eq('eve: tasks 25-32 in full, all paid', t.many('eve', 'h', 8, '2026-12-20 13:00+00', 150), '[175, 175, 175, 175, 175, 175, 175, 175]'::jsonb);
-select t.eq('more than 20 paid hours in a day hides it', (select hidden::text || ' ' || hidden_reason from tank.players where name = 'eve'), 'true more than 20 paid hours in a day');
+select t.eq('over 20 paid hours: still public', jsonb_build_array(
+  (select sum(minutes) from tank.sessions where name = 'eve' and counted and day = '2026-12-20'),
+  public.tank_public('eve')->>'name', public.lb_person('eve')#>>'{tank,size}', t.state('eve')#>'{public,hidden}'), '[1248, "eve", "small", false]'::jsonb);
+select public.tank_show(t.k('eve'), false);
+update tank.settings set allowed = '{dima}';
 
 -- ---- A visitor can look but change nothing ----
 create table t.counts(h text);
@@ -1378,12 +1383,12 @@ select t.has('already paid from his other Mac', public.tank_bonus(t.k('newcomer-
 select t.has('a reward counts toward no day''s limits', t.state('newcomer'), '{"earned_today": 0, "tasks_today": 0, "head_start_pearls": 100, "xp": 100, "level": 2}');
 -- Spent like any pearl: shrimp cubes at 150 are more than the 100 welcome pearls alone buy
 select t.has('a reward is spent like any pearl', public.tank_food_buy(t.k('newcomer'), 'shrimp_cube', 1), '{"food": "shrimp_cube", "spent": 150, "pearls": 50, "xp": 100}');
--- Nor are rewards unusual earning or today's task pearls: 1,200 a day on the four days before, and 1,190 task pearls today, still
+-- Rewards do not count towards today's task pearls: 1,200 a day on the four days before, and 1,190 task pearls today, still
 -- leave the next task paid in full
 insert into tank.ledger(name, at, day, amount, what, ref) select 'newcomer', d + interval '12 hours', d, 1200, 'bonus', 'test ' || d from generate_series('2027-03-06'::date, '2027-03-09', '1 day') d;
 insert into tank.ledger(name, at, day, amount, what, ref) values ('newcomer', tank.clock(), '2027-03-10', 1190, 'task', 'test');
 select t.has('a reward is no task pearl', t.task('newcomer', 'nb1', '2027-03-10 10:00+00', 30), '{"paid": 105, "capped": false, "earned_today": 1295, "tasks_today": 1}');
-select t.eq('rewards are no unusual earning: not hidden', (select hidden from tank.players where name = 'newcomer'), false);
+select t.eq('rewards leave the tank visible', (select hidden from tank.players where name = 'newcomer'), false);
 
 -- ---- tank.sql loaded again over a tank set before sizes: what is too big for the tank he is in is put away, to come back, and
 -- his cove waits ----
@@ -1396,7 +1401,25 @@ alter table tank.fish alter column fed_at drop not null;
 insert into tank.fish(name, species, born_at, day, fed_at, eaten) values
   ('older', 'byte_minnow', now() - interval '50 days', current_date - 50, null, 10),
   ('older', 'pixel_tetra', now() - interval '2 days', current_date - 2, null, 0);
+-- Simulate an older installation with three kinds of automatic hold, an unrelated restriction and a reviewed hold
+-- whose reason was left behind. Eve opted out of sharing. Only the first three holds should be lifted.
+create function tank.watch(who text, d date) returns void language plpgsql as $$ begin return; end $$;
+update tank.players p set hidden = true, hidden_reason = v.reason, hidden_at = now(),
+  looked_at = case when v.name = 'welcomed' then now() end
+from (values ('dima', 'more than 40 paid tasks in a day'), ('eve', 'more than 20 paid hours in a day'),
+  ('older', 'the day cap reached on 5 of the last 7 days'), ('rich', 'manual'), ('welcomed', 'more than 40 paid tasks in a day')
+) v(name, reason) where p.name = v.name;
 \ir ../tank.sql
+select t.eq('upgrade retires the activity rule', to_regprocedure('tank.watch(text,date)') is null, true);
+select t.eq('upgrade lifts only automatic holds and keeps sharing choices',
+  (select jsonb_object_agg(name, jsonb_build_array(shown, hidden)) from tank.players where name in ('dima','eve','older','rich','welcomed')),
+  '{"dima":[true,false], "eve":[false,false], "older":[true,false], "rich":[true,true], "welcomed":[true,true]}'::jsonb);
+update tank.settings set allowed = '{dima,eve,rich,welcomed}';
+select t.eq('after upgrade only the shared, eligible, unrestricted tank opens',
+  jsonb_build_array(public.tank_public('dima')->>'name', public.tank_public('eve'), public.tank_public('older'),
+    public.tank_public('rich'), public.tank_public('welcomed'), jsonb_array_length(public.tank_public_list())),
+  '["dima", null, null, null, null, 1]'::jsonb);
+update tank.settings set allowed = '{dima}';
 select t.eq('a missing last meal is not proof of starvation', (select tank.starves_at(f) from tank.fish_now('older') f
   where f.species = 'byte_minnow' and f.died_at is null), now() + interval '168 hours');
 select t.eq('a fish known never to have eaten keeps its acquisition time', (select tank.starves_at(f) from tank.fish_now('older') f
@@ -1412,7 +1435,6 @@ select t.eq('a large tank brings them back', t.pick(public.tank_buy(t.k('older')
   '{"brought_back": ["shipwreck"], "cove": true}'::jsonb);
 
 -- ---- The API's roles reach only the functions ----
-select tank.look('dima');
 grant usage on schema t to anon;
 grant select, update on t.passed to anon;
 grant select on t.tok to anon;
