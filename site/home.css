@@ -264,15 +264,30 @@ h2 { max-width: 16ch; font: 700 clamp(34px, 5.2vw, 68px) / 1 var(--font-display)
 .words span:last-child { flex: none; color: var(--text-3); }
 .words b { color: var(--text-1); font-weight: 500; margin-right: 6px; }
 .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.win.is-pressed .before-press, .win:not(.is-pressed) .after-press { display: none; }
+.win.is-pressed .pick.is-first { background: var(--ink); box-shadow: none; color: var(--on-ink); }
+.win.is-pressed .pick.is-first b { color: var(--on-ink); }
 .win.is-playing [data-step] { opacity: 0; transform: translateY(6px); }
 .win.is-playing [data-step].is-in { opacity: 1; transform: none; transition: opacity 240ms ease-out, transform 240ms var(--ease); }
 
-/* ---------- what changes, for someone who knows one agent in a terminal ---------- */
-.four { margin-top: 72px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 48px 40px; }
-.four .octo { width: 132px; height: 132px; margin-left: -8px; transition: transform 260ms var(--ease); }
-.four li:hover .octo { transform: translateY(-6px) rotate(-3deg); }
-.four h3 { margin-top: 20px; font: 700 26px/1.1 var(--font-display); letter-spacing: -0.03em; text-wrap: balance; }
-.four p { margin-top: 12px; color: var(--text-2); font-size: 17px; line-height: 25px; text-wrap: pretty; }
+/* ---------- what you still do with agents side by side, against what Codopus does ---------- */
+.versus { margin-top: 64px; width: 100%; border-collapse: collapse; text-align: left; font-size: clamp(17px, 1.6vw, 21px); line-height: 1.35; letter-spacing: -0.019em; }
+.versus th { padding: 0 24px 14px 0; color: var(--text-3); font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.006em; }
+.versus td { width: 50%; padding: 20px 24px 20px 0; border-top: 1px solid var(--border); vertical-align: top; text-wrap: pretty; }
+.versus td:first-child { color: var(--text-3); }
+.versus td:last-child { position: relative; padding-left: 34px; color: var(--text-1); font-weight: 600; }
+.versus td svg { position: absolute; left: 0; top: calc(20px + 0.675em - 10px); width: 20px; height: 20px; color: var(--done-text); }
+.versus tr:last-child td { border-bottom: 1px solid var(--border); }
+
+/* ---------- the maker's own chats, before and since ---------- */
+.stats { margin-top: 64px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+.stat { display: flex; align-items: center; gap: 0.16em; font: 700 clamp(44px, 6vw, 84px) / 1 var(--font-display); letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--text-4); }
+.stat svg { flex: none; width: 0.42em; height: 0.42em; color: var(--text-4); }
+.stat b { color: var(--text-1); }
+.stats h3 { margin-top: 20px; font: 700 22px/1.15 var(--font-display); letter-spacing: -0.026em; text-wrap: balance; }
+.stats li > p:last-child { margin-top: 8px; color: var(--text-2); font-size: 17px; line-height: 25px; text-wrap: pretty; }
+#numbers .facts { margin-top: 40px; }
 
 /* ---------- the fish tank: the app's own tank scene (tank-view/), with Codopus in it ---------- */
 .tank-sec { position: relative; overflow: clip; text-align: center; }
@@ -368,7 +383,6 @@ body .cookies button:focus-visible { outline: none; box-shadow: var(--focus-ring
 }
 @media (max-width: 1180px) {
   .mate:nth-child(1), .mate:nth-child(7) { display: none; }
-  .four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 721px) and (max-width: 960px) {
   .crew { gap: 1.45vw; }
@@ -407,10 +421,18 @@ body .cookies button:focus-visible { outline: none; box-shadow: var(--focus-ring
   .sec { padding: 80px 0; }
   .win { margin-top: 40px; }
   .bar .ptab:not(.is-on), .lead-pill:not(.is-waiting) { display: none; }
-  .four { grid-template-columns: minmax(0, 1fr); gap: 40px; margin-top: 48px; }
-  .four li { display: grid; grid-template-columns: 84px minmax(0, 1fr); column-gap: 16px; }
-  .four .octo { width: 84px; height: 84px; margin: -6px 0 0 -6px; grid-row: span 2; }
-  .four h3 { margin-top: 0; font-size: 22px; }
+  .versus { margin-top: 40px; }
+  .versus thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .versus tr { display: block; padding: 16px 0; border-top: 1px solid var(--border); }
+  .versus tr:last-child { border-bottom: 1px solid var(--border); }
+  .versus td, .versus tr:last-child td { display: block; width: auto; padding: 0; border: 0; }
+  .versus td:first-child { font-size: 15px; line-height: 22px; text-decoration: line-through; text-decoration-color: var(--text-4); }
+  .versus td:last-child, .versus tr:last-child td:last-child { margin-top: 4px; padding-left: 28px; }
+  .versus td svg { top: 0.675em; margin-top: -9px; width: 18px; height: 18px; }
+  .stats { margin-top: 40px; grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .stat { font-size: 52px; }
+  .stats h3 { margin-top: 12px; }
+  #numbers .facts { margin-top: 28px; }
   .begin { padding: 36px 0 80px; }
   .tank { margin-top: 40px; }
   .tank-glass { border-radius: 18px; }

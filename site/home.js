@@ -200,12 +200,20 @@
   if (demo && 'IntersectionObserver' in window && !still) {
     const steps = [...new Set($$('[data-step]', demo).map(el => +el.dataset.step))].sort((a, b) => a - b)
     demo.classList.add('is-playing')
+    // the question waits until its press comes; without motion the page shows it already answered
+    const asked = $$('[data-before]', demo)
+    const press = on => {
+      demo.classList.toggle('is-pressed', on)
+      for (const card of asked) { card.dataset.state = on ? 'delivered' : card.dataset.before; $('.octo', card).dataset.pose = on ? 'happy' : 'asking' }
+    }
+    press(false)
     const watch = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return
       watch.disconnect()
       steps.forEach((step, at) => setTimeout(() => {
+        if (step === 6) press(true)
         for (const el of $$(`[data-step="${step}"]`, demo)) el.classList.add('is-in')
-      }, 500 + at * 850))
+      }, 500 + at * 850 + (step >= 6 ? 1500 : 0)))
     }, { threshold: 0.2 })
     watch.observe(demo)
   }
