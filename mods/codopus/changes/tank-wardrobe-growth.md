@@ -1,0 +1,1 @@
+- Dress your octopus in two new dresses, a bow, a flower crown, a tiara, heart glasses or a pearl collar. In shared tanks, baby fish have their own markings and adults grow more detailed fins and scales.

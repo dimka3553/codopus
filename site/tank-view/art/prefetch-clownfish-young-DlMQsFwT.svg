@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64" width="192" height="128">
+<!-- Prefetch Clownfish, young. Its double silk tail trails one pearly band. -->
+<defs>
+<filter id="hyb-prefetch-clownfish-y-vol-m" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="1.14" result="g0"/><feOffset in="SourceAlpha" dx="0" dy="-0.9"/><feGaussianBlur stdDeviation="0.15"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#E3F6FF" flood-opacity="0.38"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="g0"/><feMergeNode in="ri"/></feMerge></filter>
+<filter id="hyb-prefetch-clownfish-y-vol-s" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="1.14" result="g0"/><feOffset in="SourceAlpha" dx="0" dy="-0.6"/><feGaussianBlur stdDeviation="0.12"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#E3F6FF" flood-opacity="0.38"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="g0"/><feMergeNode in="ri"/></feMerge></filter>
+<linearGradient id="hyb-prefetch-clownfish-y-form" x1=".3" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".7"/><stop offset=".42" stop-color="#FFFFFF" stop-opacity="0"/><stop offset=".58" stop-color="#123B5C" stop-opacity="0"/><stop offset="1" stop-color="#123B5C" stop-opacity=".6"/></linearGradient>
+<filter id="hyb-prefetch-clownfish-y-blur-s" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.2"/></filter>
+<linearGradient id="hyb-prefetch-clownfish-y-fin" x1=".2" x2=".7" y2="1"><stop stop-color="#E483C1"/><stop offset="1" stop-color="#D6409F"/></linearGradient>
+<path id="hyb-prefetch-clownfish-y-body" d="M34.5 28.5C40.5 28.5 43 17.5 58 17.5C69 17.5 76 24 76 32C76 39.2 69 46.5 58.8 46.5C44.5 46.5 40 36 34.5 36C31.5 36 31.5 28.5 34.5 28.5Z"/>
+<clipPath id="hyb-prefetch-clownfish-y-skin"><use href="#hyb-prefetch-clownfish-y-body"/></clipPath>
+<path id="hyb-prefetch-clownfish-y-pec" d="M57 35.3C50.3 33.9 45.6 40.7 49 42.4Q54.7 44.1 57 35.3Z"/>
+<g id="hyb-prefetch-clownfish-y-rear"><path d="M39 27C38 18 43 15 48 17C52 13 59 13.6 62 19Z" fill="url(#hyb-prefetch-clownfish-y-fin)"/><path d="M38 30C16 13 9 24.3 16.3 30.5Q27 37 38 33Z" fill="url(#hyb-prefetch-clownfish-y-fin)"/><path d="M37 31C11 28 7 42 18.6 44Q29 44 37 35Z" fill="#E483C1"/><path d="M43 39Q39 50 51 44Z" fill="#E483C1"/></g>
+<mask id="hyb-prefetch-clownfish-y-tuck" maskUnits="userSpaceOnUse" x="0" y="0" width="96" height="64" style="mask-type:alpha"><use href="#hyb-prefetch-clownfish-y-rear"/></mask>
+</defs>
+<g transform="translate(48 32) scale(0.542) translate(-44.1 -32)">
+<g filter="url(#hyb-prefetch-clownfish-y-vol-s)" opacity=".92"><use href="#hyb-prefetch-clownfish-y-rear"/><g mask="url(#hyb-prefetch-clownfish-y-tuck)"><use href="#hyb-prefetch-clownfish-y-body" fill="#123B5C" transform="translate(1.1 1.5)" opacity=".29" filter="url(#hyb-prefetch-clownfish-y-blur-s)" style="mix-blend-mode:multiply"/></g></g>
+<g filter="url(#hyb-prefetch-clownfish-y-vol-m)">
+<use href="#hyb-prefetch-clownfish-y-body" fill="#F88C44"/>
+<g clip-path="url(#hyb-prefetch-clownfish-y-skin)"><path d="M33 35Q49 39 61 36.5Q69 35 80 36V59H29Z" fill="#FDC093" opacity="0.7"/><path d="M42 15Q54 32 42 47H51Q63 31 51 15Z" fill="#FFFFFF"/><ellipse cx="62.32" cy="37.6" rx="3.08" ry="1.38" fill="#FFA49C" opacity=".74"/></g>
+<use href="#hyb-prefetch-clownfish-y-body" fill="url(#hyb-prefetch-clownfish-y-form)" style="mix-blend-mode:soft-light"/>
+</g>
+<g clip-path="url(#hyb-prefetch-clownfish-y-skin)"><ellipse cx="52" cy="22.6" rx="7" ry="2.4" transform="rotate(-13 52 22.6)" fill="#FFFFFF" opacity=".45" filter="url(#hyb-prefetch-clownfish-y-blur-s)"/><use href="#hyb-prefetch-clownfish-y-pec" fill="#123B5C" transform="translate(1 1.5)" opacity=".26" filter="url(#hyb-prefetch-clownfish-y-blur-s)" style="mix-blend-mode:multiply"/></g>
+<g filter="url(#hyb-prefetch-clownfish-y-vol-s)"><use href="#hyb-prefetch-clownfish-y-pec" fill="url(#hyb-prefetch-clownfish-y-fin)"/></g>
+<circle cx="65.8" cy="30.2" r="5.7" fill="#111114"/><circle cx="64.09" cy="28.2" r="1.88" fill="#FFFFFF" opacity="0.95"/>
+</g>
+</svg>

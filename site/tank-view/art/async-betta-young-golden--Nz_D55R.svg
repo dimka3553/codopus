@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64" width="192" height="128">
+  <defs>
+    <filter id="fish-ab-y-g-volume" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="1.09" result="base"/><feOffset in="SourceAlpha" dx="0" dy="-.8"/><feGaussianBlur stdDeviation=".15"/><feComposite in="SourceAlpha" operator="out" result="edge"/><feFlood flood-color="#E3F6FF" flood-opacity=".4"/><feComposite in2="edge" operator="in" result="rim"/><feMerge><feMergeNode in="base"/><feMergeNode in="rim"/></feMerge></filter>
+    <filter id="fish-ab-y-g-light" x="-75%" y="-100%" width="250%" height="300%"><feGaussianBlur stdDeviation="0.84"/></filter>
+    <filter id="fish-ab-y-g-tuck" x="-75%" y="-100%" width="250%" height="300%"><feGaussianBlur stdDeviation="1.2"/></filter>
+    <linearGradient id="fish-ab-y-g-skin" x1=".31" y1="0" x2=".53" y2="1"><stop offset="0" stop-color="#FFF894"/><stop offset="0.333" stop-color="#FFDA3F"/><stop offset="0.667" stop-color="#F9A612"/><stop offset="1" stop-color="#BE5A0F"/></linearGradient>
+    <linearGradient id="fish-ab-y-g-plum" x1=".31" y1="0" x2=".53" y2="1"><stop offset="0" stop-color="#FFD548"/><stop offset="0.333" stop-color="#F49916"/><stop offset="0.667" stop-color="#CD6418"/><stop offset="1" stop-color="#A54A10"/></linearGradient>
+    <linearGradient id="fish-ab-y-g-fan-color" x1="0" y1=".35" x2="1" y2=".6"><stop offset="0" stop-color="#FFD548"/><stop offset="0.333" stop-color="#F49916"/><stop offset="0.667" stop-color="#CD6418"/><stop offset="1" stop-color="#A54A10"/></linearGradient>
+    <path id="fish-ab-y-g-top" d="M55 27Q35 12 24 18Q18 23 28 28Q40 33 55 32Z"/>
+    <clipPath id="fish-ab-y-g-top-clip"><use href="#fish-ab-y-g-top"/></clipPath>
+    <path id="fish-ab-y-g-tail" d="M53 30C40 29 26 28 19 34C14 39 23 43 31 41Q45 39 52 33Z"/>
+    <clipPath id="fish-ab-y-g-tail-clip"><use href="#fish-ab-y-g-tail"/></clipPath>
+    <path id="fish-ab-y-g-back" d="M69 23Q56 9 46 11Q40 13 45 19L55 27Z"/>
+    <clipPath id="fish-ab-y-g-back-clip"><use href="#fish-ab-y-g-back"/></clipPath>
+    <path id="fish-ab-y-g-silk" d="M70 34Q61 52 48 52Q40 51 46 42Q50 36 57 32Z"/>
+    <clipPath id="fish-ab-y-g-silk-clip"><use href="#fish-ab-y-g-silk"/></clipPath>
+    <path id="fish-ab-y-g-body" d="M81 29.5Q79 18 64 19Q53 20 48 25Q40 29 47 35Q58 40 67 40Q81 40 81 29.5Z"/>
+    <clipPath id="fish-ab-y-g-body-clip"><use href="#fish-ab-y-g-body"/></clipPath>
+    <path id="fish-ab-y-g-pec-shape" d="M64 33Q58 32 54 38Q59 41 65 35Z"/>
+    <g id="fish-ab-y-g-pec"><path d="M64 33Q58 32 54 38Q59 41 65 35Z" fill="url(#fish-ab-y-g-fan-color)"/></g>
+  </defs>
+  <g transform="translate(48 32) scale(0.449 0.487) translate(-49 -31)">
+    <g opacity="1"><g filter="url(#fish-ab-y-g-volume)"><use href="#fish-ab-y-g-top" fill="url(#fish-ab-y-g-plum)"/><g clip-path="url(#fish-ab-y-g-top-clip)"><path d="M19 17Q23 26 37 29Q22 31 19 26Z" fill="#FFF8B6"/><use href="#fish-ab-y-g-body" fill="#123B5C" opacity="0.3" style="mix-blend-mode:multiply" transform="translate(0.8 1.25)" filter="url(#fish-ab-y-g-tuck)"/></g></g></g>
+    <g opacity="1"><g filter="url(#fish-ab-y-g-volume)"><use href="#fish-ab-y-g-tail" fill="url(#fish-ab-y-g-fan-color)"/><g clip-path="url(#fish-ab-y-g-tail-clip)"><path d="M17 29Q19 39 31 41Q19 45 14 38Z" fill="#FFF8B6"/><use href="#fish-ab-y-g-body" fill="#123B5C" opacity="0.3" style="mix-blend-mode:multiply" transform="translate(0.8 1.25)" filter="url(#fish-ab-y-g-tuck)"/></g></g></g>
+    <g opacity="1"><g filter="url(#fish-ab-y-g-volume)"><use href="#fish-ab-y-g-back" fill="url(#fish-ab-y-g-fan-color)"/><g clip-path="url(#fish-ab-y-g-back-clip)"><use href="#fish-ab-y-g-body" fill="#123B5C" opacity="0.3" style="mix-blend-mode:multiply" transform="translate(0.8 1.25)" filter="url(#fish-ab-y-g-tuck)"/></g></g></g>
+    <g opacity="1"><g filter="url(#fish-ab-y-g-volume)"><use href="#fish-ab-y-g-silk" fill="url(#fish-ab-y-g-plum)"/><g clip-path="url(#fish-ab-y-g-silk-clip)"><path d="M49 52Q59 47 64 43Q56 53 46 54Z" fill="#FFF8B6"/><use href="#fish-ab-y-g-body" fill="#123B5C" opacity="0.3" style="mix-blend-mode:multiply" transform="translate(0.8 1.25)" filter="url(#fish-ab-y-g-tuck)"/></g></g></g>
+    <g filter="url(#fish-ab-y-g-volume)"><use href="#fish-ab-y-g-body" fill="url(#fish-ab-y-g-skin)"/><g clip-path="url(#fish-ab-y-g-body-clip)"><path d="M46 34Q66 39 81 32V42H48Z" fill="#FFF8B6" opacity="0.74"/><circle cx="55.5" cy="28" r="2.15" fill="#FFF3B0"/><circle cx="59.3" cy="24.8" r="1.15" fill="#FFF3B0"/><ellipse cx="63.5" cy="33" rx="2.8" ry="1.5" fill="#F7A541"/></g></g><g clip-path="url(#fish-ab-y-g-body-clip)"><ellipse cx="61" cy="22.2" rx="4.8" ry="1.5" fill="#FFFFFF" opacity="0.44" transform="rotate(-10 61 22.2)" filter="url(#fish-ab-y-g-light)"/></g>
+    <g clip-path="url(#fish-ab-y-g-body-clip)"><use href="#fish-ab-y-g-pec-shape" fill="#123B5C" opacity="0.32" style="mix-blend-mode:multiply" transform="translate(0.9 1.25)" filter="url(#fish-ab-y-g-tuck)"/></g>
+    <g filter="url(#fish-ab-y-g-volume)"><use href="#fish-ab-y-g-pec"/></g>
+    <g transform="translate(71 28.3) scale(1 0.922)"><circle cx="0" cy="0" r="5.92" fill="#111114"/><circle cx="-1.776" cy="-2.072" r="1.954" fill="#FFFFFF" opacity="0.95"/></g>
+  </g>
+</svg>

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -40 128 136" width="256" height="272">
+<!-- pearl collar (neck) on the shared 96-unit idle frame. -->
+<defs>
+<linearGradient id="wear-pearl-collar-form" x1=".3" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".7"/><stop offset=".42" stop-color="#FFFFFF" stop-opacity="0"/><stop offset=".58" stop-color="#123B5C" stop-opacity="0"/><stop offset="1" stop-color="#123B5C" stop-opacity=".6"/></linearGradient>
+<filter id="wear-pearl-collar-vol-s" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="1.14" result="g0"/><feOffset in="SourceAlpha" dx="0" dy="-0.6"/><feGaussianBlur stdDeviation="0.12"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#E3F6FF" flood-opacity="0.38"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="g0"/><feMergeNode in="ri"/></feMerge></filter>
+<filter id="wear-pearl-collar-vol-l" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="1.14" result="g0"/><feOffset in="SourceAlpha" dx="0" dy="-1.2"/><feGaussianBlur stdDeviation="0.2"/><feComposite in="SourceAlpha" operator="out" result="rm"/><feFlood flood-color="#E3F6FF" flood-opacity="0.38"/><feComposite in2="rm" operator="in" result="ri"/><feMerge><feMergeNode in="g0"/><feMergeNode in="ri"/></feMerge></filter>
+<filter id="wear-pearl-collar-blur-xs" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".6"/></filter>
+<filter id="wear-pearl-collar-blur-s" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.2"/></filter>
+<radialGradient id="wear-pearl-collar-pearl" cx=".5" cy=".5" r=".5" fx=".36" fy=".3"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".32" stop-color="#FAF8F2"/><stop offset=".74" stop-color="#EAE4D6"/><stop offset="1" stop-color="#D3CBB9"/></radialGradient>
+<radialGradient id="wear-pearl-collar-pearl-iris" cx=".5" cy=".5" r=".5" fx=".36" fy=".3"><stop offset=".6" stop-color="#F1CEDB" stop-opacity="0"/><stop offset=".86" stop-color="#F1CEDB" stop-opacity=".38"/><stop offset="1" stop-color="#BFE3F2" stop-opacity=".6"/></radialGradient>
+<filter id="wear-pearl-collar-pearl-drop" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB"><feDropShadow dx=".6" dy="1" stdDeviation=".9" flood-color="#123B5C" flood-opacity=".3"/></filter>
+<clipPath id="wear-pearl-collar-head"><path d="M18 34C18 23 17.5 17 22 13.5C26.5 9.5 34.5 10 48 10S69.5 9.5 74 13.5C78.5 17 78 23 78 34C78 49 78 55 69 57Q64 58 48 58T27 57C18 55 18 49 18 34Z"/></clipPath>
+<linearGradient id="wear-pearl-collar-gold" x1=".3" y1="0" x2=".7" y2="1"><stop stop-color="#FBE189"/><stop offset=".42" stop-color="#F5CF4A"/><stop offset=".72" stop-color="#E0AC00"/><stop offset="1" stop-color="#B88A00"/></linearGradient>
+<path id="wear-pearl-collar-velvet" d="M20 52Q18 47 23 48Q48 56 73 48Q78 47 76 52Q74 57 68 59C56 64 40 64 28 59Q22 57 20 52Z"/>
+<path id="wear-pearl-collar-pendant" d="M45.5 58Q48 55 50.5 58C54 62 56 65 56 68.5C56 78.5 40 78.5 40 68.5C40 65 42 62 45.5 58Z"/>
+<path id="wear-pearl-collar-stone" d="M46 61Q48 58 50 61C52 64 53.3 66.5 53.3 68.5C53.3 75 42.7 75 42.7 68.5C42.7 66.5 44 64 46 61Z"/>
+<clipPath id="wear-pearl-collar-stone-clip"><use href="#wear-pearl-collar-stone"/></clipPath>
+</defs>
+<g clip-path="url(#wear-pearl-collar-head)"><g transform="translate(0.8 1.2)" opacity="0.16" fill="#123B5C" filter="url(#wear-pearl-collar-blur-xs)" style="mix-blend-mode:multiply"><use href="#wear-pearl-collar-velvet"/></g></g>
+<g filter="url(#wear-pearl-collar-vol-l)"><use href="#wear-pearl-collar-velvet" fill="#0E9F8E"/><use href="#wear-pearl-collar-velvet" fill="url(#wear-pearl-collar-form)" style="mix-blend-mode:soft-light"/></g>
+<use href="#wear-pearl-collar-pendant" fill="url(#wear-pearl-collar-gold)"/>
+<g filter="url(#wear-pearl-collar-vol-s)"><use href="#wear-pearl-collar-stone" fill="#0797B9"/><use href="#wear-pearl-collar-stone" fill="url(#wear-pearl-collar-form)" style="mix-blend-mode:soft-light"/></g><g clip-path="url(#wear-pearl-collar-stone-clip)"><ellipse cx="46" cy="66" rx="2.6" ry="1.4" transform="rotate(-48 46 66)" fill="#FFFFFF" opacity="0.65" filter="url(#wear-pearl-collar-blur-s)"/></g>
+<g filter="url(#wear-pearl-collar-pearl-drop)">
+<g transform="translate(24 52)"><circle r="3.2" fill="url(#wear-pearl-collar-pearl)"/><circle r="3.2" fill="url(#wear-pearl-collar-pearl-iris)"/></g>
+<g transform="translate(31 54.5)"><circle r="3.5" fill="url(#wear-pearl-collar-pearl)"/><circle r="3.5" fill="url(#wear-pearl-collar-pearl-iris)"/></g>
+<g transform="translate(39 56.5)"><circle r="3.9" fill="url(#wear-pearl-collar-pearl)"/><circle r="3.9" fill="url(#wear-pearl-collar-pearl-iris)"/></g>
+<g transform="translate(48 57)"><circle r="4.4" fill="url(#wear-pearl-collar-pearl)"/><circle r="4.4" fill="url(#wear-pearl-collar-pearl-iris)"/></g>
+<g transform="translate(57 56.5)"><circle r="3.9" fill="url(#wear-pearl-collar-pearl)"/><circle r="3.9" fill="url(#wear-pearl-collar-pearl-iris)"/></g>
+<g transform="translate(65 54.5)"><circle r="3.5" fill="url(#wear-pearl-collar-pearl)"/><circle r="3.5" fill="url(#wear-pearl-collar-pearl-iris)"/></g>
+<g transform="translate(72 52)"><circle r="3.2" fill="url(#wear-pearl-collar-pearl)"/><circle r="3.2" fill="url(#wear-pearl-collar-pearl-iris)"/></g>
+</g>
+</svg>
