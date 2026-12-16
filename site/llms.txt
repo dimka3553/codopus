@@ -1,6 +1,6 @@
 # Codopus
 
-> Codopus runs multiple tasks in parallel from one chat with Claude or Codex. Every question and result comes back to that chat. Each task has a browser of its own and can use what earlier tasks learned. Download the desktop app at https://www.codopus.ai/#install for Mac with Apple silicon, Windows x64 or Linux x64 and arm64. Codopus is an unofficial app based on the T3 Code source, not affiliated with T3 Tools, Inc. or Anthropic.
+> Codopus runs multiple tasks in parallel from one chat with Claude or Codex. Every question and result comes back to that chat. Each task has a screen of its own and can use what earlier tasks learned. Download the desktop app at https://www.codopus.ai/#install for Mac with Apple silicon, Windows x64 or Linux x64 and arm64. Codopus is an unofficial app based on the T3 Code source, not affiliated with T3 Tools, Inc. or Anthropic.
 
 Codopus also comes as a free, open-source (MIT) plugin for Claude Code, Anthropic's coding agent, for macOS, Windows and Linux, described at https://www.codopus.ai/plugin and in the rest of this page. Each message you send in a chat becomes a task that Claude runs in the background, so the chat is free for your next message straight away. A panel beside the chat shows every task as a card, questions that need you come to the top of it, and what each finished task found is kept in a Results list. Codopus is not made by Anthropic.
 

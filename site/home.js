@@ -141,54 +141,60 @@
   const demo = $('#demo')
   if (demo && 'IntersectionObserver' in window && !still) {
     const parts = at => $$(`[data-at="${at}"]`, demo)
-    const cards = $$('.card', demo), ask = $('.msg[data-task="signin"]', demo)
+    const cards = $$('.card', demo), ask = $('.ask', demo), sent = $('.you .ticks', demo)
     const pose = { working: 'working', waiting: 'asking', delivered: 'happy' }
+    const shown = state => cards.filter(card => !card.classList.contains('is-out') && card.dataset.state === state)
     const count = () => {
       for (const pill of $$('[data-count]', demo)) {
-        const n = cards.filter(card => !card.classList.contains('is-out') && card.dataset.state === pill.dataset.count).length
-        pill.hidden = !n
-        $('span', pill).textContent = `${n} ${pill.dataset.count}`
+        const state = pill.dataset.count, here = shown(state)
+        pill.hidden = !here.length
+        $('b', pill).textContent = `${here.length} ${state}`
+        $('.f', pill).innerHTML = here.slice(0, 2).map(card => `<img src="/octos/${card.dataset.who}-${pose[state]}.svg" alt="" width="20" height="20">`).join('')
       }
-      $('.ptab .w', demo).hidden = !cards.some(card => card.dataset.state === 'waiting')
+      for (const n of $$('[data-n]', demo)) n.textContent = shown(n.dataset.n).length || ''
+      $('.p-tab .w', demo).hidden = !shown('waiting').length
     }
+    // a card's state, the line it shows while working, and how long ago each state began
     const card = (task, state, now) => {
       const it = cards.find(card => card.dataset.task === task)
       it.dataset.state = state
-      $('.octo', it).dataset.pose = pose[state]
       if (now) $('[data-now]', it).textContent = now
       count()
     }
-    // a message from a task is three dots in its place first, as in the app, then the message itself
+    const times = all => { for (const [task, state, text] of all) $(`[data-t="${state}"]`, cards.find(card => card.dataset.task === task)).textContent = text }
+    let timers = []
+    const later = (ms, act) => timers.push(setTimeout(act, ms))
+    // a message from an agent is three dots in its place first, as in the app, then the message itself
     const arrive = (at, then) => {
       let typing = false
       for (const el of parts(at)) {
         el.classList.remove('is-out'); el.classList.add('is-in')
-        if (!el.matches('.msg')) continue
+        if (!el.matches('.row')) continue
         typing = true
         el.classList.add('is-typing')
         later(900, () => { el.classList.remove('is-typing'); then?.() })
       }
       if (!typing) then?.()
     }
-    const sent = $('.mine .ticks', demo)
-    let timers = []
-    const later = (ms, act) => timers.push(setTimeout(act, ms))
     const script = [
       [600, () => arrive(1)],
       [900, () => arrive(2, count)],
-      [1900, () => arrive(3, () => { card('pricing', 'delivered'); sent.classList.add('is-read') })],
-      [2600, () => arrive(4, () => card('signin', 'waiting'))],
-      [3200, () => ask.classList.add('is-pressing')],
-      [420, () => { ask.classList.remove('is-pressing'); ask.classList.add('is-answered'); card('signin', 'working', 'Pushing to main') }],
-      [1500, () => arrive(6, () => card('signin', 'delivered'))],
-      [2200, () => arrive(7, () => card('invoices', 'delivered'))],
+      [500, () => arrive(3)],
+      [700, () => arrive(4)],
+      [700, () => arrive(5)],
+      [2600, () => arrive(6, () => { card('pricing', 'delivered'); times([['pricing', 'delivered', '1m ago'], ['signin', 'working', '6m 10s'], ['invoices', 'working', '6m 10s']]) })],
+      [3000, () => arrive(7, () => { card('signin', 'waiting'); times([['pricing', 'delivered', '3m ago'], ['invoices', 'working', '9m 23s']]) })],
+      [3400, () => ask.classList.add('is-pressing')],
+      [420, () => { ask.classList.remove('is-pressing'); ask.classList.add('is-answered'); arrive(8); card('signin', 'working', 'Pushing the fix to main.'); times([['signin', 'working', '10m 5s'], ['invoices', 'working', '10m 5s']]) }],
+      [2200, () => arrive(9, () => { card('signin', 'delivered'); times([['signin', 'delivered', '1m ago'], ['pricing', 'delivered', '6m ago'], ['invoices', 'working', '12m 40s']]) })],
+      [2800, () => arrive(10, () => { card('invoices', 'delivered'); sent.classList.add('is-read'); times([['invoices', 'delivered', '1m ago'], ['signin', 'delivered', '5m ago'], ['pricing', 'delivered', '11m ago']]) })],
     ]
     const play = () => {
       timers = []
       for (const el of $$('[data-at]', demo)) { el.classList.add('is-out'); el.classList.remove('is-in', 'is-typing') }
       ask.classList.remove('is-answered', 'is-pressing')
       sent.classList.remove('is-read')
-      for (const it of cards) { it.dataset.state = 'working'; $('.octo', it).dataset.pose = 'working'; const now = $('[data-now]', it); now.textContent = now.dataset.now }
+      for (const it of cards) { it.dataset.state = 'working'; const now = $('[data-now]', it); now.textContent = now.dataset.now; $('[data-t="working"]', it).textContent = '50s' }
       count()
       let at = 0
       for (const [wait, act] of script) later(at += wait, act)
