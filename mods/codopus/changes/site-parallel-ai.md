@@ -1,3 +1,4 @@
 - The home page now says what Codopus is: a group chat with your AI agents. Its example is drawn as the app draws it and plays one chat from your message to three results, with a question answered in one press.
-- Under it, six pairs of pictures set what goes wrong with one agent in a terminal beside the same moment in the group chat.
+- Under it, three pairs of pictures set what goes wrong with one agent in a terminal beside the same moment in the group chat.
+- The page then follows the same three tasks from start to end, a chapter each: what Codopus remembers, each agent's own screen, the short result with its report, and the stats. The fish tank is introduced as what it is, a game where finished tasks earn pearls.
 - The download button matches your computer, and you can choose any Mac, Windows or Linux installer.

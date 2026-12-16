@@ -61,9 +61,8 @@
     $('use', hero).setAttribute('href', file ? $('svg use', row).getAttribute('href') : '#download-icon')
     $('.all-platforms').hidden = !file
     file?.classList.add('btn-ink')
-    $('[data-newest]').textContent = file
-      ? [detail, key.startsWith('linux') && file.textContent, $('[data-version]', row).textContent].filter(Boolean).join(' · ')
-      : 'Choose an available desktop installer'
+    // which build the button fetches is said to a pointer that rests on it and to a screen reader, not under it
+    if (file) { hero.title = detail; hero.setAttribute('aria-label', `${label}, ${detail}`) }
   }
   chooseDownload()
 
