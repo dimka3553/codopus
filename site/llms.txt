@@ -49,11 +49,11 @@ At the prompt of Claude Code in a terminal, the same in two lines:
 
 ## Figures from real use
 
-The home page uses the all-time totals for the people shown on the public leaderboard. AI hours add up the time each task and helper runs. Active hours count overlapping time once per person. Dividing total AI hours by total active hours measures concurrency. It does not measure human output or time saved.
+The home page shows three figures measured in the maker's own chats: seven weeks with Claude Code alone, then four weeks with Codopus. Chats to keep up with each day went from 6 to 1, words in each reply to read from 233 to 39, and the share of AI running time with three or more agents working from 14% to 40%. The first two are the middle value across days and replies. The third is a share of AI running time. None of them measures work done or time saved.
 
 ## Pages
 
-- [Home](https://www.codopus.ai/): running tasks in parallel from one chat, AI hours per active hour, and downloads for each platform
+- [Home](https://www.codopus.ai/): a group chat with your AI agents, what reaches you from it, and downloads for each platform
 - [Tour](https://www.codopus.ai/tour.html): a video of one chat running many tasks
 - [Changelog](https://www.codopus.ai/changelog.html): what changed in each version
 - [Privacy](https://www.codopus.ai/privacy.html): what the website collects about a visit

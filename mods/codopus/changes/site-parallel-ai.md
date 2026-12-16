@@ -1,2 +1,2 @@
-- The home page shows how much AI runs in parallel from one chat. The download button matches your computer, and you can choose any Mac, Windows or Linux installer.
-- The home page sets what you still do with agents side by side against what Codopus does for you, shows what changed in its maker's own chats, and its example now goes on to a question answered with one press.
+- The home page now says what Codopus is: a group chat with your AI agents. Its example plays one chat from your message to three results, with a question answered in one press.
+- The download button matches your computer, and you can choose any Mac, Windows or Linux installer.

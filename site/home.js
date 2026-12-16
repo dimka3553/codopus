@@ -1,4 +1,4 @@
-// codopus.ai's homepage: downloads, release notes, leaderboard figures and the chat in the product view.
+// codopus.ai's homepage: downloads, release notes, the group chat of the first screen and the fish tank.
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]
   const said = $('#said')
@@ -136,85 +136,65 @@
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
-  // Use the same all-time totals as the leaderboard. Overlap counts once per person
-  // for active time, and once for each task and helper for AI time. Never project a pace.
-  const proof = $('#proof')
-  const updateProof = async () => {
-    try {
-      const answer = await fetch('/api/work')
-      if (!answer.ok) return
-      const { work, clock, shown, people } = await answer.json()
-      if (![work, clock, shown].every(n => Number.isFinite(n) && n > 0) || work < clock) return
-      const hours = ms => (ms / 3600000).toLocaleString('en-US', { maximumFractionDigits: 1 })
-      const group = shown < people ? `the top ${shown}` : shown === 1 ? 'one person' : `${shown} people`
-      $('[data-ratio] strong', proof).textContent = `${(work / clock).toFixed(1)} AI hours`
-      $('[data-example]', proof).hidden = true
-      $('[data-ratio]', proof).hidden = false
-      $('[data-totals]', proof).textContent = `${hours(work)} AI hours across ${hours(clock)} active hours for ${group}`
-      $('[data-sample]', proof).hidden = false
-    } catch {}
-  }
-  updateProof()
-  setInterval(() => { if (!document.hidden) updateProof() }, 30000)
-
-  // ---- The crew of the first screen: tasks finish and new ones start, so there is always work being done ----
-  const crew = $('#crew')
-  if (crew) {
-    // the octopuses come up once; after that a hop or a hover must not bring them up again
-    setTimeout(() => crew.classList.add('is-up'), 1600)
-    const next = ['Add dark mode', 'Fix a flaky test', 'Remove old flags', 'Check the release', 'Shrink the bundle', 'Add search', 'Add German', 'Test the checkout', 'Update the docs']
-    const mates = $$('.mate', crew).filter(mate => mate.dataset.state !== 'asking')
-    let at = 0
-    for (const mate of mates) mate.since = at++
-    const say = (mate, state, word) => {
-      mate.dataset.state = state
-      $('.octo', mate).dataset.pose = state === 'done' ? 'happy' : 'working'
-      $('em', mate).textContent = word
-      mate.since = at++
-    }
-    const oldest = state => mates.filter(mate => mate.dataset.state === state && mate.offsetParent).sort((a, b) => a.since - b.since)[0]
-    let turn = 0
-    if (!still) setInterval(() => {
-      if (document.hidden) return
-      if (turn++ % 2 === 0) {
-        const mate = oldest('working')
-        if (!mate) return
-        say(mate, 'done', 'Done')
-        mate.classList.add('is-glad')
-        setTimeout(() => mate.classList.remove('is-glad'), 700)
-      } else {
-        const mate = oldest('done')
-        if (!mate) return
-        mate.classList.add('is-changing')
-        setTimeout(() => {
-          $('b', mate).textContent = next[turn % next.length]
-          say(mate, 'working', 'Working')
-          mate.classList.remove('is-changing')
-        }, 220)
-      }
-    }, 2200)
-  }
-
-  // ---- The product view: its chat plays once when it comes into view, each line arriving in turn ----
+  // ---- The group chat of the first screen: it plays as a day's work would, each message arriving in its turn, and
+  // then again. Without motion the page shows it as it ends: three results, and the question answered ----
   const demo = $('#demo')
   if (demo && 'IntersectionObserver' in window && !still) {
-    const steps = [...new Set($$('[data-step]', demo).map(el => +el.dataset.step))].sort((a, b) => a - b)
-    demo.classList.add('is-playing')
-    // the question waits until its press comes; without motion the page shows it already answered
-    const asked = $$('[data-before]', demo)
-    const press = on => {
-      demo.classList.toggle('is-pressed', on)
-      for (const card of asked) { card.dataset.state = on ? 'delivered' : card.dataset.before; $('.octo', card).dataset.pose = on ? 'happy' : 'asking' }
+    const parts = at => $$(`[data-at="${at}"]`, demo)
+    const cards = $$('.card', demo), ask = $('.msg[data-task="signin"]', demo)
+    const pose = { working: 'working', waiting: 'asking', delivered: 'happy' }
+    const count = () => {
+      for (const pill of $$('[data-count]', demo)) {
+        const n = cards.filter(card => !card.classList.contains('is-out') && card.dataset.state === pill.dataset.count).length
+        pill.hidden = !n
+        $('span', pill).textContent = `${n} ${pill.dataset.count}`
+      }
+      $('.ptab .w', demo).hidden = !cards.some(card => card.dataset.state === 'waiting')
     }
-    press(false)
-    const watch = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return
-      watch.disconnect()
-      steps.forEach((step, at) => setTimeout(() => {
-        if (step === 6) press(true)
-        for (const el of $$(`[data-step="${step}"]`, demo)) el.classList.add('is-in')
-      }, 500 + at * 850 + (step >= 6 ? 1500 : 0)))
-    }, { threshold: 0.2 })
+    const card = (task, state, now) => {
+      const it = cards.find(card => card.dataset.task === task)
+      it.dataset.state = state
+      $('.octo', it).dataset.pose = pose[state]
+      if (now) $('[data-now]', it).textContent = now
+      count()
+    }
+    // a message from a task is three dots in its place first, as in the app, then the message itself
+    const arrive = (at, then) => {
+      let typing = false
+      for (const el of parts(at)) {
+        el.classList.remove('is-out'); el.classList.add('is-in')
+        if (!el.matches('.msg')) continue
+        typing = true
+        el.classList.add('is-typing')
+        later(900, () => { el.classList.remove('is-typing'); then?.() })
+      }
+      if (!typing) then?.()
+    }
+    const sent = $('.mine .ticks', demo)
+    let timers = []
+    const later = (ms, act) => timers.push(setTimeout(act, ms))
+    const script = [
+      [600, () => arrive(1)],
+      [900, () => arrive(2, count)],
+      [1900, () => arrive(3, () => { card('pricing', 'delivered'); sent.classList.add('is-read') })],
+      [2600, () => arrive(4, () => card('signin', 'waiting'))],
+      [3200, () => ask.classList.add('is-pressing')],
+      [420, () => { ask.classList.remove('is-pressing'); ask.classList.add('is-answered'); card('signin', 'working', 'Pushing to main') }],
+      [1500, () => arrive(6, () => card('signin', 'delivered'))],
+      [2200, () => arrive(7, () => card('invoices', 'delivered'))],
+    ]
+    const play = () => {
+      timers = []
+      for (const el of $$('[data-at]', demo)) { el.classList.add('is-out'); el.classList.remove('is-in', 'is-typing') }
+      ask.classList.remove('is-answered', 'is-pressing')
+      sent.classList.remove('is-read')
+      for (const it of cards) { it.dataset.state = 'working'; $('.octo', it).dataset.pose = 'working'; const now = $('[data-now]', it); now.textContent = now.dataset.now }
+      count()
+      let at = 0
+      for (const [wait, act] of script) later(at += wait, act)
+      later(at + 9000, () => { if (document.hidden) later(2000, play); else play() })
+    }
+    const watch = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { watch.disconnect(); play() } }, { threshold: 0.15 })
     watch.observe(demo)
   }
 
