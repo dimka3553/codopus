@@ -154,44 +154,63 @@
       for (const n of $$('[data-n]', demo)) n.textContent = shown(n.dataset.n).length || ''
       $('.p-tab .w', demo).hidden = !shown('waiting').length
     }
-    // a card's state, the line it shows while working, and how long ago each state began
+    // What is above glides to make room, as in the app: whatever comes in or changes shape opens to its new height
+    // over a quarter of a second, and nothing jumps
+    const SETTLE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+    const glide = (el, from, to) => {
+      el.style.overflow = 'clip'
+      const move = el.animate([from, to], { duration: 260, easing: SETTLE })
+      move.onfinish = move.oncancel = () => { el.style.overflow = '' }
+    }
+    const open = el => {
+      const to = getComputedStyle(el)
+      glide(el, { height: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }, { height: `${el.offsetHeight}px`, marginBottom: to.marginBottom, paddingTop: to.paddingTop, paddingBottom: to.paddingBottom })
+    }
+    const morph = (el, change) => {
+      const from = el.offsetHeight
+      change()
+      const to = el.offsetHeight
+      if (from !== to) glide(el, { height: `${from}px` }, { height: `${to}px` })
+    }
+    // a card's state, and the line it shows while working
     const card = (task, state, now) => {
       const it = cards.find(card => card.dataset.task === task)
-      it.dataset.state = state
-      if (now) $('[data-now]', it).textContent = now
+      morph(it, () => { it.dataset.state = state; if (now) $('[data-now]', it).textContent = now })
       count()
     }
     const times = all => { for (const [task, state, text] of all) $(`[data-t="${state}"]`, cards.find(card => card.dataset.task === task)).textContent = text }
     let timers = []
     const later = (ms, act) => timers.push(setTimeout(act, ms))
-    // a message from an agent is three dots in its place first, as in the app, then the message itself
-    const arrive = (at, then) => {
-      let typing = false
+    // a message from an agent is three dots in its place first, as in the app, and the words open out of the dots
+    const arrive = (at, then, typing = 1400) => {
+      let typed = false
       for (const el of parts(at)) {
         el.classList.remove('is-out'); el.classList.add('is-in')
-        if (!el.matches('.row')) continue
-        typing = true
-        el.classList.add('is-typing')
-        later(900, () => { el.classList.remove('is-typing'); then?.() })
+        if (el.matches('.row')) {
+          typed = true
+          el.classList.add('is-typing')
+          later(typing, () => { morph(el, () => { el.classList.remove('is-typing'); el.classList.add('is-said') }); then?.() })
+        }
+        open(el)
       }
-      if (!typing) then?.()
+      if (!typed) then?.()
     }
     const script = [
-      [600, () => arrive(1)],
-      [900, () => arrive(2, count)],
-      [500, () => arrive(3)],
-      [700, () => arrive(4)],
-      [700, () => arrive(5)],
-      [2600, () => arrive(6, () => { card('pricing', 'delivered'); times([['pricing', 'delivered', '1m ago'], ['signin', 'working', '6m 10s'], ['invoices', 'working', '6m 10s']]) })],
-      [3000, () => arrive(7, () => { card('signin', 'waiting'); times([['pricing', 'delivered', '3m ago'], ['invoices', 'working', '9m 23s']]) })],
-      [3400, () => ask.classList.add('is-pressing')],
-      [420, () => { ask.classList.remove('is-pressing'); ask.classList.add('is-answered'); arrive(8); card('signin', 'working', 'Pushing the fix to main.'); times([['signin', 'working', '10m 5s'], ['invoices', 'working', '10m 5s']]) }],
-      [2200, () => arrive(9, () => { card('signin', 'delivered'); times([['signin', 'delivered', '1m ago'], ['pricing', 'delivered', '6m ago'], ['invoices', 'working', '12m 40s']]) })],
-      [2800, () => arrive(10, () => { card('invoices', 'delivered'); sent.classList.add('is-read'); times([['invoices', 'delivered', '1m ago'], ['signin', 'delivered', '5m ago'], ['pricing', 'delivered', '11m ago']]) })],
+      [800, () => arrive(1)],
+      [1300, () => arrive(2, count)],
+      [900, () => arrive(3, null, 900)],
+      [1500, () => arrive(4, null, 900)],
+      [1500, () => arrive(5, null, 900)],
+      [3400, () => arrive(6, () => { card('pricing', 'delivered'); times([['pricing', 'delivered', '1m ago'], ['signin', 'working', '6m 10s'], ['invoices', 'working', '6m 10s']]) }, 1600)],
+      [4800, () => arrive(7, () => { card('signin', 'waiting'); times([['pricing', 'delivered', '3m ago'], ['invoices', 'working', '9m 23s']]) })],
+      [4800, () => ask.classList.add('is-pressing')],
+      [520, () => { ask.classList.remove('is-pressing'); morph(ask, () => ask.classList.add('is-answered')); arrive(8); card('signin', 'working', 'Pushing the fix to main.'); times([['signin', 'working', '10m 5s'], ['invoices', 'working', '10m 5s']]) }],
+      [3400, () => arrive(9, () => { card('signin', 'delivered'); times([['signin', 'delivered', '1m ago'], ['pricing', 'delivered', '6m ago'], ['invoices', 'working', '12m 40s']]) }, 1500)],
+      [4800, () => arrive(10, () => { card('invoices', 'delivered'); sent.classList.add('is-read'); times([['invoices', 'delivered', '1m ago'], ['signin', 'delivered', '5m ago'], ['pricing', 'delivered', '11m ago']]) }, 1600)],
     ]
     const play = () => {
       timers = []
-      for (const el of $$('[data-at]', demo)) { el.classList.add('is-out'); el.classList.remove('is-in', 'is-typing') }
+      for (const el of $$('[data-at]', demo)) { el.classList.add('is-out'); el.classList.remove('is-in', 'is-typing', 'is-said') }
       ask.classList.remove('is-answered', 'is-pressing')
       sent.classList.remove('is-read')
       for (const it of cards) { it.dataset.state = 'working'; const now = $('[data-now]', it); now.textContent = now.dataset.now; $('[data-t="working"]', it).textContent = '50s' }
