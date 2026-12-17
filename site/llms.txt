@@ -53,7 +53,7 @@ Four figures from the maker's own chats, before Codopus and with it: the share o
 
 ## Pages
 
-- [Home](https://www.codopus.ai/): a group chat with your AI agents, what it fixes next to one agent in a terminal, then what happens to a task from start to end (what Codopus remembers, each agent's own screen, the short result with its report, the stats), the fish tank game, and downloads for each platform
+- [Home](https://www.codopus.ai/): a group chat with your AI agents, why a group chat next to one agent in a terminal, then what each agent has (a screen of its own, everything Codopus remembers, a short result with its full report, the stats), the pet octopus in his aquarium, and downloads for each platform
 - [Tour](https://www.codopus.ai/tour.html): a video of one chat running many tasks
 - [Changelog](https://www.codopus.ai/changelog.html): what changed in each version
 - [Privacy](https://www.codopus.ai/privacy.html): what the website collects about a visit

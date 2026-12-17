@@ -274,6 +274,19 @@
     watch.observe(demo)
   }
 
+  // ---- A picture comes in as it is reached: its pieces rise a little and the timeline's bars draw. Where motion is
+  // turned down, or the browser can't tell what is in view, everything is simply there ----
+  const pictures = $$('[data-seen]')
+  if (pictures.length && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.documentElement.classList.add('rv')
+    const reached = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (!entry.isIntersecting) return
+      entry.target.classList.add('is-seen')
+      reached.unobserve(entry.target)
+    }), { threshold: 0.2 })
+    pictures.forEach(picture => reached.observe(picture))
+  }
+
   // ---- The fish tank: the app's own tank scene, loaded as it comes near, with Codopus in a tank of his own. By day, or by
   // night when the page is dark; still pictures stay where the scene can't load ----
   const tank = $('#tank-demo .tank-glass')
