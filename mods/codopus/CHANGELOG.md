@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.545 · 17 December 2026
+- The Codopus website's pages are no longer kept in this repository. Installing and updating work as before.
+
 ## 0.2.544 · 17 December 2026
 - The leaderboard's and the fish tank's server files moved out of this repository into a private one of their own. Nothing changes in Codopus itself.
 

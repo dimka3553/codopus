@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 22" width="24" height="22">
-<!-- Codopus tank: a little heart that rises from a breeding pair, in the pair sign's own red. -->
-<defs><linearGradient id="ch-fill" x1=".3" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#FF7C88"/><stop offset="1" stop-color="#E23A4C"/></linearGradient></defs>
-<path d="M12 20.6C5.1 15.8 1.6 12.1 1.6 7.5C1.6 4.3 4 1.9 7.1 1.9C9.2 1.9 11 3 12 4.8C13 3 14.8 1.9 16.9 1.9C20 1.9 22.4 4.3 22.4 7.5C22.4 12.1 18.9 15.8 12 20.6Z" fill="url(#ch-fill)"/>
-<ellipse cx="7.2" cy="6.4" rx="2.7" ry="1.5" transform="rotate(-32 7.2 6.4)" fill="#FFFFFF" opacity=".6"/>
-</svg>

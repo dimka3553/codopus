@@ -1,14 +1,14 @@
 #!/bin/bash
-# Tests codopus.ai's one-line installer (site/install.sh) in made-up home folders, piped into sh as `curl ... | sh` does, with
+# Tests codopus.ai's one-line installer (install/install.sh) in made-up home folders, piped into sh as `curl ... | sh` does, with
 # this repo as its marketplace so nothing is fetched. ENGINE: the Claude Code to install with (the desktop app's by default);
 # with none it says so and passes, as on GitHub's runners. Nothing in the real home folder is read or changed.
 #   bash mods/codopus/bin/install.test.sh
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../../.." && pwd)
-script=$repo/site/install.sh
+script=$repo/install/install.sh
 ENGINE=${ENGINE:-${CLAUDE_CODE_EXECPATH:-$(command -v claude 2>/dev/null)}}
-# (Windows installs with its PowerShell line, site/install.ps1, which install.test.ps1 tests)
+# (Windows installs with its PowerShell line, install/install.ps1, which install.test.ps1 tests)
 case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) echo "ok   skipped: Windows installs with install.ps1, which install.test.ps1 tests"; exit 0 ;; esac
 [ -n "$ENGINE" ] && [ -x "$ENGINE" ] || { echo "ok   skipped: no Claude Code here to install with"; exit 0; }
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/codopus-install-test.XXXXXX") || exit 1

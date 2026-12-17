@@ -1,7 +1,7 @@
 // The Codopus octopus in 3D, built from the same cells as the flat mark: a head of small cubes and eight arms that move.
 // createOcto(canvas) returns { draw({ t, yaw, pitch, zoom, color, look, arms, mouth, swell, work, wave }), tips } or null where
 // the browser has no WebGL 2. draw() is a pure function of what it is given, so a page can drive it from a clock or a fixed time.
-// The site (codopus.ai) and the meeting room's tile use this one file: build.mjs copies it to site/octo3d.js. What the room adds
+// The site (codopus.ai) keeps a copy of this file for its own pages. What the room adds
 // is off unless asked for, so the site looks as it did: mouth (0 to 1, how open), swell (how much bigger the head is, 0.06 is
 // a breath), work (0 to 1, the arms busy as in art/working.svg) and wave (0 to 1, the front arm raised and waving).
 (function () {

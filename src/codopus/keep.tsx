@@ -667,7 +667,7 @@ const SAFE_CHAT = /^[A-Za-z0-9-]{1,80}$/
 
 // With Claude Code's 5 minutes, a task or helper that waits longer on a command or a helper pays to read its whole context again (a
 // person's tasks woken after a wait rewrote theirs 82 times, a fifth of what Codopus cost them). So each chat's start sets
-// subagentPromptCacheTtl to "1h" in the person's own settings.json, every other key as it was, as site/install.sh does for an install
+// subagentPromptCacheTtl to "1h" in the person's own settings.json, every other key as it was, as install/install.sh does for an install
 // from codopus.ai, here for one made from the marketplace. A value already there, whatever it is, is the person's and stays; so
 // does a file that cannot be read, is not a JSON object, or holds a number of more than 15 digits, which would come back changed
 const TASK_CACHE = 'subagentPromptCacheTtl'

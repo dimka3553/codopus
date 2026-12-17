@@ -172,7 +172,7 @@ const joined = (dir, parts, out, listed = parts) => {
 
 // ---- The changelog ----
 // mods/codopus/CHANGELOG.md holds what changed for the person in each version; the mod's About opens it, its update screen shows
-// the versions a person did not have, and the site's changelog page is made from it here. Work never writes a version's heading:
+// the versions a person did not have, and codopus.ai's changelog page reads it from main. Work never writes a version's heading:
 // it says what it changed in a file of its own in mods/codopus/changes/ (a "- " line each), and the build that finds the version
 // newer than the changelog's newest, as in release's own checkout once it numbered the version, makes it that version's entry and
 // removes the files. A newer version with no such file fails the build, so no release goes out without its entry
@@ -258,16 +258,6 @@ if (process.argv.includes('--notes')) {
   )
   process.exit(0)
 }
-const escaped = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-// The site's page: the site's own look, each version a section
-const changelogPage = () => {
-  const page = read(join(here, 'changelog-page.html'))
-  const body = versionsIn(changelog)
-    .map(v => `<section id="v${v.version}"><h2>v${v.version}</h2><p class="note">${escaped(v.date)}</p><ul>${v.changes.map(one => `<li>${escaped(one)}</li>`).join('')}</ul></section>`)
-    .join('\n')
-  return page.replace('<!-- versions -->', body)
-}
-
 // The version page every install reads: the version, and what a download of it must be to be installed. `tree` is git's own
 // fingerprint of the mod's folder as this build leaves it, the very tree the release commits (the release adds every file the build
 // made and refuses files it does not track), so a copy downloaded from GitHub or installed by Claude Code is checked against it
@@ -357,22 +347,20 @@ const files = [
   // (made once every area above has said how long its files take)
   [join(TESTS_OUT, 'pieces/seconds.json'), () => `${JSON.stringify(fileSeconds, null, 1)}\n`],
   [join(here, 'tests/globals.d.ts'), globalsOf(importsOf(join(here, 'tests/imports.tsx')), m => (m.startsWith('./') ? `../../../mods/codopus/hooks/${m.slice(2)}` : m))],
-  // The page codopus.ai serves with the current version, which every install reads to know when to update: made from plugin.json,
-  // so it moves with each release pushed to main
-  [join(here, '../../site/changelog.html'), changelogPage()],
-  // The 3D octopus of the site's front page and tour is the one the meeting room's tile uses, kept in the mod, which ships alone
-  [join(here, '../../site/octo3d.js'), `// Made by src/codopus/build.mjs from mods/codopus/meet/octo3d.js: change it there and build again, never this file.\n${read(join(hooks, '../meet/octo3d.js'))}`],
   ...bridgeFiles,
-  // Last, and made only when its turn comes, once every file of the mod above is written: Codopus's page, and the page copies of
-  // Claudopus still read, naming the add-on that moves them to Codopus
-  [join(here, '../../site/latest.json'), () => versionPage('mods/codopus')],
-  [join(here, '../../site/version.json'), () => versionPage('mods/claudopus')],
+  // Last, and made only when its turn comes, once every file of the mod above is written: the pages codopus.ai serves with the
+  // current version, which every install reads to know when to update. The site passes on install/ as it is on main, so they
+  // move with each release pushed to main: Codopus's page, and the page copies of Claudopus still read, naming the add-on that
+  // moves them to Codopus
+  [join(here, '../../install/latest.json'), () => versionPage('mods/codopus')],
+  [join(here, '../../install/version.json'), () => versionPage('mods/claudopus')],
 ]
 
 const isCheck = process.argv.includes('--check')
 const stale = []
-// The one joined test file of before, and an area's file whose part is gone, are stale: the build removes them
-const leftover = [join(hooks, 'register.test.tsx'), ...(existsSync(TESTS_OUT) ? readdirSync(TESTS_OUT, { recursive: true }).filter(name => /\.(tsx|json)$/.test(name) && !files.some(([path]) => path === join(TESTS_OUT, name))).map(name => join(TESTS_OUT, name)) : [])].filter(path => existsSync(path))
+// The one joined test file of before, and an area's file whose part is gone, are stale: the build removes them. So are the pages
+// it made in site/ while codopus.ai was built from this repository
+const leftover = [join(hooks, 'register.test.tsx'), ...['changelog.html', 'octo3d.js', 'latest.json', 'version.json'].map(name => join(here, '../../site', name)), ...(existsSync(TESTS_OUT) ? readdirSync(TESTS_OUT, { recursive: true }).filter(name => /\.(tsx|json)$/.test(name) && !files.some(([path]) => path === join(TESTS_OUT, name))).map(name => join(TESTS_OUT, name)) : [])].filter(path => existsSync(path))
 for (const path of leftover) {
   stale.push(path)
   if (!isCheck) rmSync(path)

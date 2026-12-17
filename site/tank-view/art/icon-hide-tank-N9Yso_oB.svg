@@ -1,4 +1,0 @@
-<!-- Hide my tank icon. 24 grid, stroke 2, round caps and joins, currentColor, lucide-compatible. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-<path d="M10.7 5.1A10 10 0 0 1 12 5c4.2 0 7.8 2.6 10 7a13 13 0 0 1-1.7 2.6"/><path d="M14.1 14.2a3 3 0 0 1-4.2-4.3"/><path d="M17.5 17.5A10 10 0 0 1 12 19c-4.2 0-7.8-2.6-10-7a13 13 0 0 1 4.5-5"/><path d="m2 2 20 20"/>
-</svg>

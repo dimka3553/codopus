@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="95 69 15 11" width="30" height="22">
-<!-- A bay's lamp at its brightest, laid over the rack. -->
-<defs><filter id="cwserve-blur-s" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.2"/></filter><rect id="cwserve-bay2" x="96" y="70" width="13" height="9" rx="2"/><clipPath id="cwserve-bay2-c"><use href="#cwserve-bay2"/></clipPath></defs>
-<g clip-path="url(#cwserve-bay2-c)"><circle cx="105" cy="74.5" r="6" fill="#3E9B4F" opacity=".5" filter="url(#cwserve-blur-s)"/></g>
-<circle cx="105" cy="74.5" r="2.1" fill="#C9F7D2" opacity=".85"/><circle cx="104.3" cy="73.7" r=".75" fill="#FFFFFF"/>
-</svg>

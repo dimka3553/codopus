@@ -1,7 +1,8 @@
 # How Codopus's release (mods/codopus/bin/release) puts work on main here: the only way to main
 NAME=Codopus
 VERSION_FILE=mods/codopus/.claude-plugin/plugin.json
-DERIVED="mods/codopus/hooks/register.tsx mods/codopus/hooks/tests/*.test.tsx mods/codopus/hooks/tests/*.tests.tsx mods/codopus/hooks/tests/pieces/* src/codopus/globals.d.ts src/codopus/tests/globals.d.ts site/version.json site/latest.json mods/claudopus/.claude-plugin/plugin.json mods/claudopus/hooks/hooks.json mods/claudopus/bin/* site/changelog.html site/octo3d.js"
+# (the four names in site/ are of before codopus.ai's pages left this repository: a branch from then that changed them merges with no clash)
+DERIVED="mods/codopus/hooks/register.tsx mods/codopus/hooks/tests/*.test.tsx mods/codopus/hooks/tests/*.tests.tsx mods/codopus/hooks/tests/pieces/* src/codopus/globals.d.ts src/codopus/tests/globals.d.ts install/version.json install/latest.json mods/claudopus/.claude-plugin/plugin.json mods/claudopus/hooks/hooks.json mods/claudopus/bin/* site/version.json site/latest.json site/changelog.html site/octo3d.js"
 BUILD="node src/codopus/build.mjs"
 ENGINE=${CLAUDE_CODE_EXECPATH:-claude}
 # A release goes out seconds after the person's press: it waits for no full test run, here or on GitHub. Before it pushes it

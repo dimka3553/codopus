@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="192" height="192">
-<!-- v2 Pearl, one, resting on sand. 96 grid, ground y 76. Ids prefixed "pearl-". -->
-<defs><filter id="pearl-blur-s" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.2"/></filter><filter id="pearl-blur-m" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.5"/></filter><radialGradient id="pearl-pearl" cx=".5" cy=".5" r=".5" fx=".36" fy=".3"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".32" stop-color="#FAF8F2"/><stop offset=".74" stop-color="#EAE4D6"/><stop offset="1" stop-color="#D3CBB9"/></radialGradient><radialGradient id="pearl-pearl-iris" cx=".5" cy=".5" r=".5" fx=".36" fy=".3"><stop offset=".6" stop-color="#F1CEDB" stop-opacity="0"/><stop offset=".86" stop-color="#F1CEDB" stop-opacity=".38"/><stop offset="1" stop-color="#BFE3F2" stop-opacity=".6"/></radialGradient></defs>
-<g filter="url(#pearl-blur-m)" style="mix-blend-mode:multiply"><ellipse cx="49" cy="74.5" rx="18.36" ry="2.89" fill="#0B2740" fill-opacity=".26"/><ellipse cx="49" cy="74.5" rx="11.4" ry="1.6" fill="#0B2740" fill-opacity=".38"/></g><ellipse cx="49" cy="73.7775" rx="15.6" ry="0.87" fill="#0B2740" fill-opacity=".3" filter="url(#pearl-blur-s)" style="mix-blend-mode:multiply"/>
-<circle cx="48" cy="52" r="22" fill="url(#pearl-pearl)"/>
-<circle cx="48" cy="52" r="22" fill="url(#pearl-pearl-iris)"/>
-<ellipse cx="40" cy="42.5" rx="7.5" ry="5" transform="rotate(-35 40 42.5)" fill="#FFFFFF" opacity=".95" filter="url(#pearl-blur-s)"/>
-</svg>

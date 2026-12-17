@@ -1,4 +1,4 @@
-# Tests codopus.ai's one-line installer for Windows (site/install.ps1) in made-up home folders, read into iex as
+# Tests codopus.ai's one-line installer for Windows (install/install.ps1) in made-up home folders, read into iex as
 # `irm ... | iex` does, in Windows PowerShell (the one every Windows has) and in PowerShell 7 when it is there, with this repo as
 # its marketplace so nothing is fetched. ENGINE: the Claude Code to install with (claude on the PATH by default); with none it
 # says so and passes. Nothing in the real home folder is read or changed. Elsewhere than Windows it is skipped.
@@ -6,7 +6,7 @@
 $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT') { Write-Host 'install.test.ps1: skipped, it tests the Windows installer'; exit 0 }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
-$script = Join-Path $repo 'site\install.ps1'
+$script = Join-Path $repo 'install\install.ps1'
 $engine = if ($env:ENGINE) { $env:ENGINE } else { (Get-Command claude -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
 if (-not $engine -or -not (Test-Path -LiteralPath $engine)) { Write-Host 'ok   skipped: no Claude Code here to install with'; exit 0 }
 # The app's copy is one program; a claude.cmd that npm makes cannot stand in for it, so that case runs with a real claude.exe only

@@ -127,8 +127,10 @@ const kitOf = (label, from) => {
   tidy.push(dir)
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
-  if (from) execFileSync('sh', ['-c', `git -C "$1" archive "$2" src mods site ':(exclude)site/*.mp4' | tar -x -C "$3"`, 'sh', repo, from, dir])
-  else for (const part of ['src', 'mods', 'site']) cpSync(join(repo, part), join(dir, part), { recursive: true, filter: p => !/\/node_modules(\/|$)|\.mp4$/.test(p) })
+  // (a commit from before codopus.ai's pages left this repository still has them in site/, which its build writes into)
+  const hasSite = from ? execFileSync('git', ['-C', repo, 'ls-tree', '--name-only', from, 'site'], { encoding: 'utf8' }).trim() !== '' : false
+  if (from) execFileSync('sh', ['-c', `git -C "$1" archive "$2" src mods ${hasSite ? "site ':(exclude)site/*.mp4'" : ''} | tar -x -C "$3"`, 'sh', repo, from, dir])
+  else for (const part of ['src', 'mods']) cpSync(join(repo, part), join(dir, part), { recursive: true, filter: p => !/\/node_modules(\/|$)|\.mp4$/.test(p) })
   // A git folder of its own, as the build hashes the mod's files with git for the version page
   execFileSync('git', ['init', '-q'], { cwd: dir })
   const build = join(dir, 'src/codopus/build.mjs')
