@@ -1,7 +1,8 @@
 /* codopus.ai's homepage (/ and /app). It is drawn the way the Codopus app draws itself: Graphite's greys,
    system type, and all the colour in the task octopuses. The page follows three tasks from top to bottom:
-   the chat they are asked in, why a group chat, then one part for each thing an agent has (a screen of its
-   own, what Codopus remembers, the short message that comes back, the stats), the pet octopus, and how to begin. */
+   the chat they are asked in, why a group chat (four pairs, a normal agent beside the group chat), then one part
+   for each thing an agent has (a screen of its own on a Mac, Windows or Linux, what Codopus remembers, the stats
+   as a picture of the real window), the pet octopus, and how to begin. */
 
 :root {
   color-scheme: light dark;
@@ -371,6 +372,15 @@ p + .t-opt.on { margin-top: 6px; }
 .t-opt.on { color: #fff; }
 .t-opt.on::before { content: "\276F"; float: left; margin-left: -2ch; color: #7aa7ff; }
 .t-wait { margin-top: 18px; color: var(--amber); }
+/* the whole account an agent on its own ends with: it fills the window and runs on below it */
+.v-long { position: relative; }
+.v-long .v-body { padding-bottom: 0; }
+.v-long::after { content: ""; position: absolute; top: 43px; right: 5px; width: 4px; height: 30px; border-radius: 2px; background: rgb(255 255 255 / 0.22); }
+.t-wall { position: relative; flex: 1; min-height: 204px; margin-top: 8px; overflow: hidden; color: rgb(255 255 255 / 0.7); font-size: 11.5px; line-height: 17px; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.t-wall > div { position: absolute; inset: 0 0 auto; }
+.t-wall p + p { margin-top: 6px; }
+.t-wall .t-h { color: #fff; }
+.t-wall .t-h::before { content: "## "; color: var(--t2); }
 @keyframes t-pulse { 50% { opacity: 0.35; } }
 /* several of them, one over the other */
 .v-desk { position: relative; background: light-dark(#34343b, #17171a); box-shadow: inset 0 0 0 1px light-dark(transparent, rgb(255 255 255 / 0.07)); }
@@ -416,31 +426,26 @@ p + .t-opt.on { margin-top: 6px; }
 /* on a stage a window needs no outline, only its shadow */
 .stage .v-pane, .stage .v-win, .tl-card { box-shadow: 0 0 0 1px rgb(10 10 30 / 0.05), 0 34px 64px -30px light-dark(rgb(10 10 50 / 0.55), rgb(0 0 0 / 0.9)); }
 
-/* what is remembered: three moments on one line */
-.tl ol { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 28px; }
-.tl ol::before { content: ""; position: absolute; inset: 17px calc(33.333% - 30px) auto 0; border-top: 2px dashed light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.28)); }
-.tl-at { position: relative; display: inline-flex; align-items: center; height: 36px; padding: 0 15px; border-radius: 999px; background: var(--bg); box-shadow: 0 8px 18px -8px light-dark(rgb(10 10 50 / 0.5), rgb(0 0 0 / 0.9)); color: var(--text-1); font: 650 15px/1 var(--font-sans); letter-spacing: -0.012em; }
+/* what is remembered: what you said three weeks ago, and what a new agent does today. Each card wears its day, an
+   arrow leads from the one to the other, and the words that were kept are marked in both, as with a marker pen */
+.tl ol { display: grid; grid-template-columns: minmax(0, 5fr) auto minmax(0, 7fr); align-items: center; gap: 22px; }
+.tl li { position: relative; }
+.tl-at { position: absolute; z-index: 1; left: 18px; top: -18px; display: inline-flex; align-items: center; height: 36px; padding: 0 15px; border-radius: 999px; background: var(--bg); box-shadow: 0 0 0 1px rgb(10 10 30 / 0.06), 0 8px 18px -8px light-dark(rgb(10 10 50 / 0.5), rgb(0 0 0 / 0.9)); color: var(--text-1); font: 650 15px/1 var(--font-sans); letter-spacing: -0.012em; }
 .is-now .tl-at { background: var(--ink); color: var(--on-ink); }
-.tl-card { display: flex; flex-direction: column; margin-top: 22px; padding: 16px 14px 16px 12px; border-radius: 18px; background: var(--bg); }
+.tl-go .v-go { display: grid; }
+.tl-card { display: flex; flex-direction: column; padding: 34px 16px 18px 14px; border-radius: 18px; background: var(--bg); }
 .tl-card > * { flex: none; }
-.tl-card .you, .tl-card .row { font-size: 15px; line-height: 23px; }
-.tl-card .you { max-width: 92%; }
+.tl-card .you, .tl-card .row { font-size: 16px; line-height: 25px; }
+.tl-card .you { max-width: 94%; }
+.tl li:first-child .you { max-width: min(94%, 18.75em); }
 .tl-card .you:last-child { margin-bottom: 0; }
 .tl-card .row:last-child { padding-bottom: 0; }
+.tl-card .hd { font-size: 14px; line-height: 20px; }
+.tl-card .choice { font-size: 14px; line-height: 20px; }
+.tl-card .choice b { font-size: 15px; line-height: 22px; }
+.tl mark { --hl: light-dark(#ffe45c, rgb(255 212 38 / 0.36)); margin: 0 -3px; padding: 2px 3px; border-radius: 5px; background: linear-gradient(var(--hl), var(--hl)) 0 0 / 100% 100% no-repeat; color: inherit; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+@media (max-width: 520px) { .tl-card br { display: none; } }
 
-/* two windows side by side, the left one leading to the right */
-.duo-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
-.duo-in > .v-pane:first-child { grid-area: 1 / 1; }
-.duo-in > .v-pane:last-child { grid-area: 1 / 2; }
-.duo-in > .v-go { grid-row: 1; }
-.duo-in .v-pane { min-height: 320px; }
-/* the report behind a result */
-.v-doc > .v-bar > i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: color-mix(in srgb, var(--o) 22%, transparent); color: color-mix(in srgb, var(--o) 70%, var(--text-1)); }
-.v-doc > .v-bar svg { width: 13px; height: 13px; }
-.v-doc > .v-bar > span { margin-left: auto; color: color-mix(in srgb, var(--o) 78%, var(--text-1)); font-weight: 650; }
-.v-doc .v-body { display: flex; flex-direction: column; justify-content: center; padding: 20px 24px 22px; color: var(--text-2); font-size: 14px; line-height: 22px; letter-spacing: -0.009em; }
-.doc-h { color: var(--text-1); font-weight: 650; }
-.doc-h:not(:first-child) { margin-top: 12px; }
 
 /* each agent's screen: the one you are watching, and the other two */
 .scr { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -463,44 +468,18 @@ p + .t-opt.on { margin-top: 6px; }
 .scr-mini .scr-cur b { margin-top: 12px; font-size: 10px; line-height: 15px; }
 @keyframes scr-roam { to { left: var(--tx); top: var(--ty); } }
 
-/* the Stats window: its three figures and its timeline */
-.st-win > .v-bar { height: 44px; gap: 12px; font-size: 14px; }
-.seg { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--fill-2); }
-.seg i { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 7px; color: var(--text-2); font-style: normal; font-size: 12px; font-weight: 500; white-space: nowrap; }
-.seg .on { background: var(--control); box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 0.08); color: var(--text-1); }
-.st-body { display: grid; gap: 8px; padding: 16px; background: var(--bg-panel); }
-.st-ctl { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 8px; }
-.st-card { min-width: 0; padding: 16px 18px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--border); }
-.st-tiles { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-.st-tiles .st-card { display: grid; align-content: space-between; gap: 14px; padding: 14px 18px 16px; }
-.st-tiles span { color: var(--text-3); font-size: 13px; line-height: 18px; }
-.st-tiles b { align-self: end; padding-bottom: 3px; font: 700 32px/1 var(--font-display); letter-spacing: -0.035em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.st-tiles .st-lead b { padding-bottom: 0; font-size: 46px; letter-spacing: -0.045em; }
-.st-tiles small { margin: 0 6px 0 1px; color: var(--text-3); font-size: 0.6em; font-weight: 500; letter-spacing: 0; }
-.st-tiles small:last-child { margin-right: 0; }
-.st-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; font-size: 13px; line-height: 20px; }
-.st-h b { font-weight: 600; }
-.st-h span { color: var(--text-2); font-weight: 500; }
-.st-gantt { position: relative; height: 152px; border-bottom: 1px solid var(--border); overflow: hidden; }
-.st-gantt i { position: absolute; height: 12px; border-radius: 4px; background: var(--m); }
-.st-gantt .live { animation: t-pulse 1.4s var(--breath) infinite; }
-.mo { --m: #8a63f0; }
-.ms { --m: #2fa39a; }
-.mf { --m: #d0479a; }
-.mh { --m: #e0a43a; }
-.st-axis { position: relative; height: 22px; color: var(--text-3); font-size: 11px; line-height: 14px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
-.st-axis span { position: absolute; bottom: 0; white-space: nowrap; }
-.st-axis .at-now { color: var(--text-1); font-weight: 500; }
-.st-keys { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; color: var(--text-3); font-size: 12px; line-height: 18px; }
-.st-keys span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.st-keys i { flex: none; width: 6px; height: 6px; border-radius: 2px; background: var(--m); }
+/* the Stats window: a picture of the running app after a real week. It runs off the stage's lower edge */
+.st { padding-bottom: 0; }
+.st-shot { display: block; aspect-ratio: 1120 / 740; overflow: hidden; border-radius: 1.25% 1.25% 0 0 / 1.9% 1.9% 0 0; box-shadow: 0 0 0 1px rgb(10 10 30 / 0.05), 0 34px 64px -30px light-dark(rgb(10 10 50 / 0.55), rgb(0 0 0 / 0.9)); }
+.st-shot img { display: block; width: 100%; height: auto; }
 
-/* a picture comes in as it is reached: its pieces rise a little, one after the other, and the timeline's bars draw
-   from the left. Without the script, or where motion is turned down, everything is simply there */
+/* a picture comes in as it is reached: its pieces rise a little, one after the other, and the marker is drawn
+   across what was remembered. Without the script, or where motion is turned down, everything is simply there */
 .rv [data-seen] [data-rise], .rv [data-seen][data-rise] { opacity: 0; translate: 0 22px; }
 .rv .is-seen [data-rise], .rv .is-seen[data-rise] { opacity: 1; translate: none; transition: opacity 0.8s var(--ease) calc(var(--i, 0) * 120ms), translate 0.8s var(--ease) calc(var(--i, 0) * 120ms); }
-.rv [data-seen] .st-gantt i { scale: 0 1; transform-origin: 0 50%; }
-.rv .is-seen .st-gantt i { scale: 1; transition: scale 0.7s var(--ease) calc(var(--d) * 1ms + 350ms); }
+.rv .tl[data-seen] mark { background-size: 0 100%; }
+.rv .tl.is-seen mark { background-size: 100% 100%; transition: background-size 0.7s var(--ease) 0.75s; }
+.rv .tl.is-seen .is-now mark { transition-delay: 1.35s; }
 
 /* ---------- the fish tank: the app's own tank scene (tank-view/), with Codopus in it ---------- */
 .tank-sec { position: relative; overflow: clip; text-align: center; }
@@ -612,9 +591,9 @@ body .cookies button:focus-visible { outline: none; box-shadow: var(--focus-ring
 @media (max-width: 900px) {
   .scr { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .scr-side { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-  .tl ol { grid-template-columns: minmax(0, 1fr); gap: 22px; max-width: 540px; margin-inline: auto; }
-  .tl ol::before { display: none; }
-  .tl-card { margin-top: 12px; }
+  .tl ol { grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 540px; margin-inline: auto; padding-top: 18px; }
+  .tl-go { justify-self: center; rotate: 90deg; }
+  .tl .is-now { margin-top: 18px; }
   .news { grid-template-columns: minmax(0, 1fr); gap: 36px; }
   .mate { --k: 0.82; }
 }
@@ -624,22 +603,19 @@ body .cookies button:focus-visible { outline: none; box-shadow: var(--focus-ring
   .a-panel { display: none; }
 }
 @media (max-width: 760px) {
+  .st { padding-bottom: 22px; }
+  .st-shot { aspect-ratio: 715 / 307; border-radius: 10px; }
   .vs { margin-top: 48px; gap: 64px; }
   .vs li { grid-template-columns: minmax(0, 1fr); grid-template-areas: "was" "old" "now" "new"; gap: 14px; }
   .now { margin-top: 14px; }
   .v-go { display: none; }
   .chap figure { margin-top: 40px; }
   .stage { padding: 20px 14px 22px; border-radius: 18px; }
-  .st-gantt { height: 132px; }
   .shop { flex-direction: column; align-items: center; gap: 14px; width: auto; max-width: none; margin: 12px 0 0; padding: 16px 12px 16px; }
   .shop small { text-align: center; }
   .shop-earn { grid-template-rows: auto auto; }
   .shop-buy ul { flex-wrap: wrap; justify-content: center; row-gap: 12px; }
   .shop-buy li { width: 84px; }
-  .duo-in { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .duo-in > .v-pane:first-child, .duo-in > .v-pane:last-child { grid-area: auto; }
-  .duo-in .v-pane { min-height: 0; }
-  .st-axis span:not(:first-child, :last-child) { display: none; }
   .v-pane { min-height: 0; }
   .v-desk { min-height: 252px; }
 }
@@ -669,14 +645,9 @@ body .cookies button:focus-visible { outline: none; box-shadow: var(--focus-ring
   .hp svg { display: none; }
   .app { margin-top: 48px; }
   .begin { padding: 88px 0 80px; }
-  .st-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .st-tiles b { font-size: 26px; }
-  .st-tiles .st-lead b { font-size: 38px; }
-  .st-tiles .st-lead { grid-column: 1 / -1; }
   .scr-mini .v-bar > span { display: none; }
   .scr-on { gap: 0; font-size: 0; }
   .scr-mini .scr-cur { scale: 0.8; transform-origin: 0 0; }
-  .st-body { padding: 12px; }
   .tank { margin-top: 40px; }
   .tank-glass { border-radius: 18px; }
   .tank figcaption { margin-top: 20px; font-size: 15px; line-height: 22px; }
@@ -691,7 +662,10 @@ body .cookies button:focus-visible { outline: none; box-shadow: var(--focus-ring
   .platforms li { grid-template-columns: 24px minmax(0, 1fr); gap: 10px 12px; padding-inline: 0; }
   .packages { grid-column: 2; }
   .packages .btn { flex: 1; justify-content: center; padding-inline: 10px; }
-  .duo .btns time { display: none; }
+  .scr-side { grid-template-columns: minmax(0, 1fr); }
+  .scr-mini .v-bar > span { display: block; }
+  .scr-mini .scr-cur { scale: none; }
+  .vs .btns time { display: none; }
 }
 @media (max-width: 374px) {
   .top .word { display: none; }

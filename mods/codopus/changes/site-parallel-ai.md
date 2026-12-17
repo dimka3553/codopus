@@ -1,0 +1,4 @@
+- On the home page, "Why a group chat?" has a fourth pair: a normal agent's wall of text beside the few lines and a picture a Codopus agent gives you. The separate part about short messages is gone.
+- The memory picture now marks the one sentence that was remembered, where you said it three weeks ago and where a new agent quotes it today before asking you.
+- The agents' screens are drawn as a Mac, a Windows and a Linux desktop.
+- The stats are a picture of the real Stats window after a week of work, in place of a drawing.
