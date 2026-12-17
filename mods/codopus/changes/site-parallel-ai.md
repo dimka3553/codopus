@@ -1,0 +1,1 @@
+- The home page again shows, live, how many hours of agent work were done and in how many hours of real time, under the chat at the top.
