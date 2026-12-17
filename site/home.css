@@ -172,11 +172,14 @@ details[open] > summary svg:last-child { transform: rotate(180deg); }
 .copy .said, .copy.is-copied .say { display: none; }
 .copy.is-copied .said { display: inline; color: var(--done-text); }
 /* ---------- sections ---------- */
-/* ---------- the proof: the agent work done so far and the real time it took, counted on as you watch ---------- */
-.proof { padding: 0 0 8px; text-align: center; }
-.claim { margin: 0 auto; max-width: 21em; color: var(--text-3); font: 600 clamp(24px, 3.1vw, 42px) / 1.16 var(--font-display); letter-spacing: -0.035em; text-wrap: balance; }
+/* ---------- the proof, under the buttons of the first screen: the agent work done so far and the real time it took,
+   counted on as you watch. Its place is kept while its figures are fetched, so the chat below never jumps ---------- */
+.proof { margin-top: 44px; visibility: hidden; opacity: 0; transition: opacity 0.5s ease-out; }
+.proof.is-on { visibility: visible; opacity: 1; }
+.proof ~ .app { margin-top: 56px; }
+.claim { margin: 0 auto; color: var(--text-3); font: 600 clamp(20px, 2.4vw, 30px) / 1.2 var(--font-display); letter-spacing: -0.03em; text-wrap: balance; }
 .claim b { font-weight: inherit; color: var(--text-1); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.fine { margin: 22px auto 0; max-width: 62em; color: var(--text-3); font-size: 14px; line-height: 20px; text-wrap: pretty; font-variant-numeric: tabular-nums; }
+.fine { margin: 12px auto 0; color: var(--text-3); font-size: 13px; line-height: 19px; text-wrap: pretty; font-variant-numeric: tabular-nums; }
 .fine a { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 .fine a:hover { color: var(--text-1); text-decoration-color: currentColor; }
 

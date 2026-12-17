@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.542 · 17 December 2026
+- On the home page the live count of agent work now sits right under the download buttons, with the chat below it.
+
 ## 0.2.541 · 17 December 2026
 - The home page again shows, live, how many hours of agent work were done and in how many hours of real time, under the chat at the top.
 - On the home page each agent now uses its screen as you watch: one opens a phone from the Dock and clicks through a page, one signs in, one marks the invoices sent twice.
