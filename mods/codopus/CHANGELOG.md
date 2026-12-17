@@ -2,6 +2,12 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.538 · 17 December 2026
+- On the home page, "Why a group chat?" has a fourth pair: a normal agent's wall of text beside the few lines and a picture a Codopus agent gives you. The separate part about short messages is gone.
+- The memory picture now marks the one sentence that was remembered, where you said it three weeks ago and where a new agent quotes it today before asking you.
+- The agents' screens are drawn as a Mac, a Windows and a Linux desktop.
+- The stats are a picture of the real Stats window after a week of work, in place of a drawing.
+
 ## 0.2.537 · 17 December 2026
 - The home page now says what Codopus is: a group chat with your AI agents. Its example is drawn as the app draws it and plays one chat from your message to three results, with a question answered in one press.
 - Under it, "Why a group chat?" sets what goes wrong with one agent in a terminal beside the same moment in the group chat, in three pairs of pictures.
