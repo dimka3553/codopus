@@ -463,6 +463,10 @@
     }, { rootMargin: '0px 0px 80px' }).observe(box)
   }
 
+  // ---- The agents' screens play their short films only while they are in view, each time from the start ----
+  const screens = $('.scr')
+  if (screens && 'IntersectionObserver' in window && !still) new IntersectionObserver(([entry]) => screens.classList.toggle('is-live', entry.isIntersecting), { threshold: 0.2 }).observe(screens)
+
   // ---- A picture comes in as it is reached: its pieces rise a little and the timeline's bars draw. Where motion is
   // turned down, or the browser can't tell what is in view, everything is simply there ----
   const pictures = $$('[data-seen]')
