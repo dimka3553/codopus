@@ -6,7 +6,7 @@
 // (the feedback tool), which shows it there word for word. Only the person's press of Submit (with evidence, or just their words)
 // sends it, from the panel's own code, never the task's, with the versions, the system and where Codopus runs. Each one is a file,
 // ~/.claude/codopus/feedback/<id>.json. It goes to the feedback edge function of Codopus's Supabase project
-// (supabase/functions/feedback), which keeps it and opens it as an issue in a private repo: no key for either is in the plugin.
+// (the feedback function, kept with the leaderboard's in Codopus's private services repository), which keeps it and opens it as an issue in a private repo: no key for either is in the plugin.
 // Anonymized, Codopus takes out of the report and the person's words what it can find of names, emails, paths, links, project
 // folders and keys before showing them (scrubbed), on top of the task being told to leave them out; in full, keys alone.
 // Pure: the feedback part (src/codopus/feedback.tsx) reads and writes the files, starts the task and sends.

@@ -1252,7 +1252,7 @@ var statsRead = function ($, scope) { return __awaiter(_this, void 0, void 0, fu
 // Opt in: nothing about the person leaves this Mac until they join from the leaderboard with a username nobody has. Joining returns a secret
 // kept in leaderboard.json in the memory folder; with it Codopus sends the person's sums (never a title, a path or a word anyone
 // wrote: boardRange) every few minutes and only what changed, from one chat at a time, and Leave takes the row off the board at once. The board is a Supabase
-// project's lb_* functions (supabase/leaderboard.sql), reached with its publishable key, which is public by design
+// project's lb_* functions (leaderboard.sql in Codopus's private services repository), reached with its publishable key, which is public by design
 var BOARD_SITE = 'https://codopus.ai/leaderboard';
 var BOARD_API = 'https://wezffxcyofkyhoowwjwi.supabase.co/rest/v1/rpc';
 var BOARD_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U';
