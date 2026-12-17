@@ -174,9 +174,9 @@
   }
 
   // ---- The group chat of the first screen is a film of one piece of work: you type a message, Codopus invites an
-  // agent for each thing in it, the three type at once, and their results and one question arrive in turn. Its clock
-  // runs only while the place you type in is in view, so nobody scrolls down into the middle of it, and it plays
-  // again when it ends. Without motion the page shows it as it ends: three results, and the question answered ----
+  // agent for each thing in it, the three type at once, and their results and one question arrive in turn. Its first
+  // letter is typed the moment the place you type in comes into view, its clock runs only while that is in view, so
+  // nobody scrolls down into the middle of it, and it plays again when it ends. Without motion the page shows it as it ends: three results, and the question answered ----
   const demo = $('#demo')
   if (demo && 'IntersectionObserver' in window && !still) {
     const parts = at => $$(`[data-at="${at}"]`, demo)
@@ -199,7 +199,7 @@
     }
     // The film's own clock: it stands still while the page is scrolled away or the tab is hidden, and everything that
     // happens in the film is due at a time on it
-    let clock = 0, due = [], frame = 0, last = 0, watched = false, began = 0, left = 0
+    let clock = 0, due = [], frame = 0, last = 0, watched = false, began = 0, idle = 0
     const later = (ms, act) => { due.push([clock + ms, act]); due.sort((a, b) => a[0] - b[0]) }
     const tick = stamp => {
       clock += Math.min(Math.max(stamp - last, 0), 50)
@@ -339,8 +339,7 @@
     }
     // Each step waits its time after the one before it has finished: a step that takes time says how long
     const script = [
-      [600, () => { box.classList.add('is-focus') }],
-      [700, type],
+      [0, type],
       [800, () => { arrive('2'); sent.classList.add('is-read') }],
       [140, () => { arrive('c1', count) }], [110, () => { arrive('c2', count) }], [110, () => { arrive('c3', count) }],
       // the three of them type at the same time, and their first words land one after the other
@@ -367,15 +366,17 @@
       [3400, () => arrive(9, () => { card('signin', 'delivered'); times([['signin', 'delivered', '1m ago']]); worked('12m 40s') }, 1500)],
       [3400, () => arrive(10, () => { card('invoices', 'delivered'); times([['invoices', 'delivered', '1m ago'], ['signin', 'delivered', '5m ago']]) }, 1600)],
     ]
-    // The chat stands empty before it is seen, so nothing jumps as it comes into view, and between two plays it fades
-    // out, is set back, and fades in again
+    // The chat stands empty before it is seen, its caret already blinking where you type, so nothing jumps as it comes
+    // into view and nothing has to happen before the first letter. Between two plays it fades out, is set back, and
+    // fades in again
     const stage = [$('.a-rows', demo), $('.cards', demo)]
     const reset = () => {
       due = []
       for (const el of $$('[data-at]', demo)) { el.classList.add('is-out'); el.classList.remove('is-in', 'is-typing', 'is-said') }
       ask.classList.remove('is-answered', 'is-pressing')
       sent.classList.remove('is-read')
-      box.classList.remove('is-focus', 'is-typed', 'is-sending')
+      box.classList.remove('is-typed', 'is-sending')
+      box.classList.add('is-focus')
       field.textContent = field.dataset.ph
       for (const el of [ptr, plus, halo, mark, ...cards, ...$$('.done', demo)]) for (const move of el.getAnimations()) move.cancel()
       for (const el of $$('.fly', demo)) el.remove()
@@ -390,28 +391,33 @@
       if (step === script.length) return later(after + 5500, again)
       later(after + script[step][0], () => play(step + 1, script[step][1]() || 0))
     }
+    const dim = to => stage.map(el => el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: to }], { duration: 320, fill: 'forwards' }))
+    // a play that is watched to its end takes a breath before your message is typed again
     const again = () => {
       due = []
-      for (const el of stage) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: 'forwards' })
-      later(340, () => {
-        reset()
-        for (const el of stage) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, fill: 'forwards' })
-        play()
-      })
+      dim(0)
+      later(340, () => { reset(); dim(1); play(0, 700) })
+    }
+    // Out of view for more than a few seconds, it is set back there and then, in the page's own time as the film's
+    // clock stands still: so coming back to it is the first letter at once, never a wait for the film to wind back
+    const rewind = () => {
+      if (clock === began) return
+      due = []
+      dim(0)[0].onfinish = () => { reset(); dim(1); play() }
     }
     reset()
     play()
-    // It is watched while most of the place you type in shows. Back after more than a few seconds away, it starts
-    // from your message again, so what is seen is always the film from its start or the film going on
-    new IntersectionObserver(([entry]) => {
-      const now = entry.intersectionRatio >= 0.6
-      if (now === watched) return
-      watched = now
-      if (!watched) return void (left = performance.now())
-      if (left && performance.now() - left > 5000 && clock - began > 1500) again()
+    // It is watched from the moment the place you type in reaches the bottom of the window, a little before its words
+    // can be read, until none of it shows: back within a few seconds, the film goes on from where it stood
+    new IntersectionObserver(entries => {
+      const { isIntersecting } = entries[entries.length - 1]
+      if (isIntersecting === watched) return
+      watched = isIntersecting
+      clearTimeout(idle)
+      if (!watched) return void (idle = setTimeout(rewind, 5000))
       last = performance.now()
       frame ||= requestAnimationFrame(tick)
-    }, { threshold: [0, 0.6] }).observe(box)
+    }, { rootMargin: '0px 0px 80px' }).observe(box)
   }
 
   // ---- A picture comes in as it is reached: its pieces rise a little and the timeline's bars draw. Where motion is

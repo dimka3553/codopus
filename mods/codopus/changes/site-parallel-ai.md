@@ -1,0 +1,1 @@
+- The chat at the top of the home page starts typing the moment you scroll to it, with no wait before the first letter.
