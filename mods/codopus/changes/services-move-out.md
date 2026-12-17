@@ -1,0 +1,1 @@
+- The leaderboard's and the fish tank's server files moved out of this repository into a private one of their own. Nothing changes in Codopus itself.
