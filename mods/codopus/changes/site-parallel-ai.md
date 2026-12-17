@@ -1,0 +1,1 @@
+- On the home page the live count of agent work now sits right under the download buttons, with the chat below it.

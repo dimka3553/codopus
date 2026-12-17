@@ -170,7 +170,7 @@
         people.textContent = body.people > body.shown ? `the top ${count(body.shown)} of ${count(body.people)} people` : body.shown === 1 ? '1 person' : `${count(body.shown)} people`
         tasks.textContent = count(body.tasks)
         paint()
-        proof.hidden = false
+        proof.classList.add('is-on')
         ticking ??= setInterval(() => { if (!document.hidden) paint() }, still ? 1000 : 100)
       } catch {}
     }
