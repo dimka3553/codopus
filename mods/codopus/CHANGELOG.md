@@ -2,6 +2,13 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.537 · 17 December 2026
+- The home page now says what Codopus is: a group chat with your AI agents. Its example is drawn as the app draws it and plays one chat from your message to three results, with a question answered in one press.
+- Under it, "Why a group chat?" sets what goes wrong with one agent in a terminal beside the same moment in the group chat, in three pairs of pictures.
+- Four parts follow, each a heading, one line and one picture: every agent has a screen of its own, Codopus remembers everything, agents keep it short, and the stats.
+- The fish tank is introduced as a pet octopus in his aquarium, with what a finished task earns and what pearls buy.
+- The download button matches your computer, and you can choose any Mac, Windows or Linux installer.
+
 ## 0.2.536 · 16 December 2026
 - Dress your octopus in two new dresses, a bow, a flower crown, a tiara, heart glasses or a pearl collar. In shared tanks, baby fish have their own markings and adults grow more detailed fins and scales.
 

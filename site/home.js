@@ -1,5 +1,4 @@
-// codopus.ai's homepage: the copy buttons, the newest version of the app, the leaderboard's live count, and the chat that
-// plays in the product view.
+// codopus.ai's homepage: downloads, release notes, the group chat of the first screen and the fish tank.
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]
   const said = $('#said')
@@ -11,7 +10,7 @@
       // no clipboard here (an old browser, a page not served safely): select the line so one keypress copies it
       const range = document.createRange(); range.selectNodeContents(button.previousElementSibling)
       const picked = getSelection(); picked.removeAllRanges(); picked.addRange(range)
-      if (said) said.textContent = 'The install line is selected. Copy it with Command C.'
+      if (said) said.textContent = 'The install line is selected. Copy it to your clipboard.'
       return
     }
     button.classList.add('is-copied')
@@ -20,7 +19,84 @@
     button.timer = setTimeout(() => button.classList.remove('is-copied'), 1800)
   })
 
-  // ---- The newest version and what each one brought, from /app/version.json, which each release of the app replaces ----
+  // The platform list is usable on its own. Phones, tablets and unknown systems go there
+  // instead of downloading a desktop installer. iPads can identify themselves as Macs.
+  const desktop = async () => {
+    const { userAgentData, userAgent, platform, maxTouchPoints } = navigator
+    const os = userAgentData?.platform || /\b(Windows|Macintosh|Linux)\b/i.exec(userAgent)?.[0] || platform || ''
+    if (userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile|Windows Phone|CrOS/i.test(userAgent)
+      || /Android|iOS|Chrome OS|iPad|iPhone/i.test(os) || (/Mac/i.test(os) && maxTouchPoints > 1)) return
+    if (/^Win/i.test(os)) return 'windows'
+    if (/^Mac/i.test(os)) return 'mac'
+    if (!/^Linux/i.test(os)) return
+    const cpu = platform + ' ' + userAgent
+    if (/aarch64|arm64/i.test(cpu)) return 'linux-arm64'
+    if (/armv\d|i[3-6]86|riscv|ppc|s390/i.test(cpu)) return
+    // Chromium can report x86_64 on ARM. Use its local architecture hint when available.
+    try {
+      const hints = await userAgentData?.getHighEntropyValues?.(['architecture', 'bitness'])
+      if (hints?.bitness === '32') return
+      if (hints?.architecture === 'arm') return 'linux-arm64'
+    } catch {}
+    return 'linux'
+  }
+
+  const detected = desktop()
+  const chooseDownload = async () => {
+    const key = await detected
+    const row = key && $(`[data-platform="${key}"]`)
+    if (!row) return
+    const file = $('.packages a:not([hidden])', row)
+    const [label, detail] = {
+      mac: ['Download for Mac', 'Apple silicon'],
+      windows: ['Download on Windows', 'Windows x64'],
+      linux: ['Download for Linux', 'Linux x64'],
+      'linux-arm64': ['Download for Linux', 'Linux arm64'],
+    }[key]
+    const hero = $('.hero [data-download]')
+    const name = file ? label : 'Choose your download'
+    for (const link of $$('[data-download]')) link.href = file?.getAttribute('href') || '#install'
+    $('.top [data-download]').setAttribute('aria-label', name)
+    $('span', hero).textContent = name
+    $('use', hero).setAttribute('href', file ? $('svg use', row).getAttribute('href') : '#download-icon')
+    $('.all-platforms').hidden = !file
+    file?.classList.add('btn-ink')
+    // which build the button fetches is said to a pointer that rests on it and to a screen reader, not under it
+    if (file) { hero.title = detail; hero.setAttribute('aria-label', `${label}, ${detail}`) }
+  }
+  chooseDownload()
+
+  // Start with version-independent URLs. When the feed arrives, use only the files it
+  // actually offers. Windows and each Linux architecture can be on different versions.
+  const showFiles = page => {
+    if (!Array.isArray(page.files) || !page.files.length) return
+    const files = new Map()
+    for (const file of page.files) {
+      if (!file) continue
+      const { name, kind, arch } = file
+      const version = kind === 'dmg' ? page.version : file.version
+      if (!['x64', 'arm64'].includes(arch) || !['dmg', 'exe', 'deb', 'AppImage'].includes(kind) || !/^\d+\.\d+\.\d+$/.test(version)) continue
+      const cpu = arch === 'x64' ? { exe: 'x64', deb: 'amd64', AppImage: 'x86_64' }[kind] : 'arm64'
+      const expected = kind === 'AppImage' ? `Codopus-${cpu}.AppImage` : `Codopus-${version}-${cpu}.${kind}`
+      if (name === expected) files.set(`${kind}-${arch}`, { name, version })
+    }
+    if (!files.size) return
+    for (const row of $$('[data-platform]')) {
+      let version
+      for (const link of $$('[data-file]', row)) {
+        const file = files.get(link.dataset.file)
+        link.hidden = !file
+        if (!file) continue
+        link.href = `/app/${file.name}`
+        version ??= file.version
+      }
+      const note = $('[data-version]', row)
+      note.textContent = version ? [`Version\u00a0${version}`, note.textContent].filter(Boolean).join(' · ') : 'Currently unavailable'
+    }
+    chooseDownload()
+  }
+
+  // ---- The app’s release notes ----
   const day = text => {
     const date = new Date(`${text}T00:00:00Z`)
     return isNaN(date) ? '' : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -33,43 +109,8 @@
       if (answer.ok) page = await answer.json()
     } catch {}
     if (!page || typeof page.version !== 'string') return
-    const disk = (page.files ?? []).find(file => file.kind === 'dmg' && file.arch === 'arm64' && /^Codopus-[0-9.]+-arm64\.dmg$/.test(file.name))
-    const facts = `Version ${page.version} · For Macs with an Apple chip`
-    for (const line of $$('[data-newest]')) line.textContent = facts
-    // straight to the file, without the hop through /app/download
-    if (disk) for (const link of $$('[data-download]')) link.href = `/app/${disk.name}`
-    // Windows and Linux, only while version.json lists them, which it does from their own update feeds: Codopus-1.2.3-x64.exe, Codopus-x86_64.AppImage, Codopus-1.2.3-amd64.deb
-    const other = (kind, arch) => (page.files ?? []).find(file => file.kind === kind && file.arch === arch &&
-      /^Codopus-(?:[0-9]+\.[0-9]+\.[0-9]+-)?(?:x64|x86_64|arm64|amd64)\.(?:exe|AppImage|deb)$/.test(file.name))
-    const windows = other('exe', 'x64')
-    const linux = [['AppImage', 'AppImage'], ['deb', '.deb']]
-      .map(([kind, words]) => [words, ['x64', 'arm64'].map(arch => [arch, other(kind, arch)]).filter(([, file]) => file)])
-      .filter(([, files]) => files.length)
-    if (windows || linux.length) for (const box of $$('[data-others]')) {
-      const line = document.createElement('p'), note = document.createElement('p')
-      const link = (file, words) => Object.assign(document.createElement('a'), { href: `/app/${file.name}`, textContent: words })
-      line.className = note.className = 'facts'
-      line.append('Also for ')
-      if (windows) line.append(link(windows, 'Windows'))
-      if (windows && linux.length) line.append(' · ')
-      if (linux.length) line.append('Linux: ')
-      linux.forEach(([words, files], at) => {
-        line.append(`${at ? ', ' : ''}${words} `)
-        files.forEach(([arch, file], i) => line.append(i ? ' ' : '', link(file, arch)))
-      })
-      // Their builds follow the Mac app's, so say so while they are a version behind
-      const behind = [['Windows', [windows]], ['Linux', linux.flatMap(([, files]) => files.map(([, file]) => file))]]
-        .map(([name, files]) => [name, files.find(file => file && /^[0-9]+\.[0-9]+\.[0-9]+$/.test(file.version ?? '') && file.version !== page.version)?.version])
-        .filter(([, version]) => version)
-      note.textContent = [
-        windows ? 'Windows is unsigned: More info, then Run anyway.' : '',
-        behind.length === 2 && behind[0][1] === behind[1][1] ? `Windows and Linux are at version ${behind[0][1]} until the newest is built.`
-          : behind.length ? `${behind.map(([name, version]) => `${name} is at version ${version}`).join(', ')} until the newest is built.` : '',
-      ].filter(Boolean).join(' ')
-      box.replaceChildren(line, note)
-      box.hidden = false
-    }
-    const versions = (page.versions ?? []).filter(entry => /^[0-9]+\.[0-9]+\.[0-9]+$/.test(entry.version))
+    showFiles(page)
+    const versions = (Array.isArray(page.versions) ? page.versions : []).filter(entry => /^\d+\.\d+\.\d+$/.test(entry?.version))
     if (!versions.length) return
     const list = $('#versions'), more = $('#more')
     versions.forEach((entry, at) => {
@@ -93,47 +134,6 @@
   })()
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-
-  // ---- The proof: the work the people on the leaderboard have had done so far, added up and counted on as you watch ----
-  const proof = $('#proof')
-  if (proof) {
-    const work = $('[data-work]', proof), clock = $('[data-clock]', proof), people = $('[data-people]', proof), tasks = $('[data-tasks]', proof)
-    const two = n => String(n).padStart(2, '0')
-    // 125d 17h 32m 08s, and without its seconds for the time on the clock
-    const span = (ms, seconds) => {
-      const s = Math.floor(ms / 1000), d = Math.floor(s / 86400)
-      return `${d ? `${d.toLocaleString('en-US')}d ` : ''}${Math.floor(s / 3600) % 24}h ${two(Math.floor(s / 60) % 60)}m${seconds ? ` ${two(s % 60)}s` : ''}`
-    }
-    const EVERY = 30000, AHEAD = 45000
-    let board, at = 0, worked = 0, passed = 0, ticking
-    // Between the board's answers the count goes on at the last seven days' pace: never back, and never further ahead of
-    // an answer than the wait for the next one, so with nobody at work it soon stands still
-    const paint = () => {
-      const since = Math.min(Date.now() - at, AHEAD)
-      worked = Math.max(worked, board.work + board.pace.work * since)
-      passed = Math.max(passed, board.clock + board.pace.clock * since)
-      work.textContent = span(worked, true)
-      clock.textContent = span(passed, false)
-    }
-    const ask = async () => {
-      try {
-        const answer = await fetch('/api/work')
-        if (!answer.ok) return
-        const body = await answer.json()
-        if (!(body.work > 0 && body.clock > 0)) return
-        board = { work: body.work, clock: body.clock, pace: { work: +body.pace?.work || 0, clock: +body.pace?.clock || 0 } }
-        at = Date.now()
-        const count = n => Math.round(+n || 0).toLocaleString('en-US')
-        people.textContent = body.people > body.shown ? `the top ${count(body.shown)} of ${count(body.people)} people` : body.shown === 1 ? '1 person' : `${count(body.shown)} people`
-        tasks.textContent = count(body.tasks)
-        paint()
-        proof.hidden = false
-        ticking ??= setInterval(() => { if (!document.hidden) paint() }, still ? 1000 : 100)
-      } catch {}
-    }
-    ask()
-    setInterval(() => { if (!document.hidden) ask() }, EVERY)
-  }
 
   // ---- The crew of the first screen: tasks finish and new ones start, so there is always work being done ----
   const crew = $('#crew')
@@ -173,19 +173,118 @@
     }, 2200)
   }
 
-  // ---- The product view: its chat plays once when it comes into view, each line arriving in turn ----
+  // ---- The group chat of the first screen: it plays as a day's work would, each message arriving in its turn, and
+  // then again. Without motion the page shows it as it ends: three results, and the question answered ----
   const demo = $('#demo')
   if (demo && 'IntersectionObserver' in window && !still) {
-    const steps = [...new Set($$('[data-step]', demo).map(el => +el.dataset.step))].sort((a, b) => a - b)
-    demo.classList.add('is-playing')
-    const watch = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return
-      watch.disconnect()
-      steps.forEach((step, at) => setTimeout(() => {
-        for (const el of $$(`[data-step="${step}"]`, demo)) el.classList.add('is-in')
-      }, 500 + at * 850))
-    }, { threshold: 0.2 })
+    const parts = at => $$(`[data-at="${at}"]`, demo)
+    const cards = $$('.card', demo), ask = $('.ask', demo), sent = $('.you .ticks', demo)
+    const pose = { working: 'working', waiting: 'asking', delivered: 'happy' }
+    const shown = state => cards.filter(card => !card.classList.contains('is-out') && card.dataset.state === state)
+    const count = () => {
+      for (const pill of $$('[data-count]', demo)) {
+        const state = pill.dataset.count, here = shown(state)
+        pill.hidden = !here.length
+        $('b', pill).textContent = `${here.length} ${state}`
+        $('.f', pill).innerHTML = here.slice(0, 2).map(card => `<img src="/octos/${card.dataset.who}-${pose[state]}.svg" alt="" width="20" height="20">`).join('')
+      }
+      for (const n of $$('[data-n]', demo)) n.textContent = shown(n.dataset.n).length || ''
+      $('.p-tab .w', demo).hidden = !shown('waiting').length
+    }
+    // What is above glides to make room, as in the app: whatever comes in or changes shape opens to its new height
+    // over a quarter of a second, and nothing jumps
+    const SETTLE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+    const glide = (el, from, to) => {
+      el.style.overflow = 'clip'
+      const move = el.animate([from, to], { duration: 260, easing: SETTLE })
+      move.onfinish = move.oncancel = () => { el.style.overflow = '' }
+    }
+    const open = el => {
+      const to = getComputedStyle(el)
+      glide(el, { height: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }, { height: `${el.offsetHeight}px`, marginBottom: to.marginBottom, paddingTop: to.paddingTop, paddingBottom: to.paddingBottom })
+    }
+    const morph = (el, change) => {
+      const from = el.offsetHeight
+      change()
+      const to = el.offsetHeight
+      if (from !== to) glide(el, { height: `${from}px` }, { height: `${to}px` })
+    }
+    // a card's state, and the line it shows while working
+    const card = (task, state, now) => {
+      const it = cards.find(card => card.dataset.task === task)
+      morph(it, () => { it.dataset.state = state; if (now) $('[data-now]', it).textContent = now })
+      count()
+    }
+    const times = all => { for (const [task, state, text] of all) $(`[data-t="${state}"]`, cards.find(card => card.dataset.task === task)).textContent = text }
+    let timers = []
+    const later = (ms, act) => timers.push(setTimeout(act, ms))
+    // a message from an agent is three dots in its place first, as in the app, and the words open out of the dots
+    const arrive = (at, then, typing = 1400) => {
+      let typed = false
+      for (const el of parts(at)) {
+        el.classList.remove('is-out'); el.classList.add('is-in')
+        if (el.matches('.row')) {
+          typed = true
+          el.classList.add('is-typing')
+          later(typing, () => { morph(el, () => { el.classList.remove('is-typing'); el.classList.add('is-said') }); then?.() })
+        }
+        open(el)
+      }
+      if (!typed) then?.()
+    }
+    const script = [
+      [1100, () => arrive(2, count)],
+      [900, () => arrive(3, null, 900)],
+      [1500, () => arrive(4, null, 900)],
+      [1500, () => arrive(5, null, 900)],
+      [3400, () => arrive(6, () => { card('pricing', 'delivered'); times([['pricing', 'delivered', '1m ago'], ['signin', 'working', '6m 10s'], ['invoices', 'working', '6m 10s']]) }, 1600)],
+      [4800, () => arrive(7, () => { card('signin', 'waiting'); times([['pricing', 'delivered', '3m ago'], ['invoices', 'working', '9m 23s']]) })],
+      [4800, () => ask.classList.add('is-pressing')],
+      [520, () => { ask.classList.remove('is-pressing'); morph(ask, () => ask.classList.add('is-answered')); arrive(8); card('signin', 'working', 'Pushing the fix to main.'); times([['signin', 'working', '10m 5s'], ['invoices', 'working', '10m 5s']]) }],
+      [3400, () => arrive(9, () => { card('signin', 'delivered'); times([['signin', 'delivered', '1m ago'], ['pricing', 'delivered', '6m ago'], ['invoices', 'working', '12m 40s']]) }, 1500)],
+      [4800, () => arrive(10, () => { card('invoices', 'delivered'); sent.classList.add('is-read'); times([['invoices', 'delivered', '1m ago'], ['signin', 'delivered', '5m ago'], ['pricing', 'delivered', '11m ago']]) }, 1600)],
+    ]
+    // The chat stands ready before it is seen, your message already sent, so nothing jumps as it comes into view, and
+    // between two plays it fades out, is set back, and fades in again
+    const stage = [$('.a-rows', demo), $('.cards', demo)]
+    const reset = () => {
+      for (const el of $$('[data-at]', demo)) { el.classList.toggle('is-out', el.dataset.at !== '1'); el.classList.remove('is-in', 'is-typing', 'is-said') }
+      ask.classList.remove('is-answered', 'is-pressing')
+      sent.classList.remove('is-read')
+      for (const it of cards) { it.dataset.state = 'working'; const now = $('[data-now]', it); now.textContent = now.dataset.now; $('[data-t="working"]', it).textContent = '50s' }
+      count()
+    }
+    const play = () => {
+      timers = []
+      let at = 0
+      for (const [wait, act] of script) later(at += wait, act)
+      later(at + 9000, again)
+    }
+    const again = () => {
+      if (document.hidden) return later(2000, again)
+      for (const el of stage) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: 'forwards' })
+      later(340, () => {
+        reset()
+        for (const el of stage) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, fill: 'forwards' })
+        play()
+      })
+    }
+    reset()
+    const watch = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { watch.disconnect(); play() } }, { threshold: 0.35 })
     watch.observe(demo)
+  }
+
+  // ---- A picture comes in as it is reached: its pieces rise a little and the timeline's bars draw. Where motion is
+  // turned down, or the browser can't tell what is in view, everything is simply there ----
+  const pictures = $$('[data-seen]')
+  if (pictures.length && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.documentElement.classList.add('rv')
+    const reached = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (!entry.isIntersecting) return
+      entry.target.classList.add('is-seen')
+      reached.unobserve(entry.target)
+    }), { threshold: 0.2 })
+    pictures.forEach(picture => reached.observe(picture))
   }
 
   // ---- The fish tank: the app's own tank scene, loaded as it comes near, with Codopus in a tank of his own. By day, or by
