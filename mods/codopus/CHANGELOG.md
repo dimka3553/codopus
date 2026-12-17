@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.540 · 17 December 2026
+- The chat at the top of the home page starts typing the moment you scroll to it, with no wait before the first letter.
+
 ## 0.2.539 · 17 December 2026
 - The chat at the top of the home page plays only once you can see it, so you no longer scroll down into the middle of it
 - It starts with your message typed and sent, then the three agents type at the same time, and a pointer presses your answer to the question
