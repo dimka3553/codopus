@@ -1,0 +1,1 @@
+- The live count on the home page now reads in years, months and days as well as hours, and says how many times the real time the agent work is.

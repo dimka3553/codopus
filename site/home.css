@@ -179,6 +179,9 @@ details[open] > summary svg:last-child { transform: rotate(180deg); }
 .proof ~ .app { margin-top: 56px; }
 .claim { margin: 0 auto; color: var(--text-3); font: 600 clamp(20px, 2.4vw, 30px) / 1.2 var(--font-display); letter-spacing: -0.03em; text-wrap: balance; }
 .claim b { font-weight: inherit; color: var(--text-1); white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .claim b { white-space: normal; } }
+.br-w { display: none; }
+@media (min-width: 900px) { .br-w { display: inline; } }
 .fine { margin: 12px auto 0; color: var(--text-3); font-size: 13px; line-height: 19px; text-wrap: pretty; font-variant-numeric: tabular-nums; }
 .fine a { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 .fine a:hover { color: var(--text-1); text-decoration-color: currentColor; }
