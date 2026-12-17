@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.543 · 17 December 2026
+- The live count on the home page now reads in years, months and days as well as hours, and says how many times the real time the agent work is.
+
 ## 0.2.542 · 17 December 2026
 - On the home page the live count of agent work now sits right under the download buttons, with the chat below it.
 

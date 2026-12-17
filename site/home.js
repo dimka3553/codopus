@@ -140,12 +140,15 @@
   // up and counted on as you watch ----
   const proof = $('#proof')
   if (proof) {
-    const work = $('[data-work]', proof), clock = $('[data-clock]', proof), people = $('[data-people]', proof), tasks = $('[data-tasks]', proof)
+    const work = $('[data-work]', proof), clock = $('[data-clock]', proof), ratio = $('[data-ratio]', proof), people = $('[data-people]', proof), tasks = $('[data-tasks]', proof)
     const two = n => String(n).padStart(2, '0')
-    // 5,169h 32m 08s, and without its seconds for the real time
+    // 1 year 2 months 3 days 4h 05m 06s, from its largest part that is not nothing and without its seconds for the real
+    // time: a year is 365 days, a month a twelfth of it
+    const YEAR = 31536000, MONTH = YEAR / 12, DAY = 86400
+    const some = (n, word) => n ? `${n} ${word}${n === 1 ? '' : 's'} ` : ''
     const span = (ms, seconds) => {
-      const s = Math.floor(ms / 1000)
-      return `${Math.floor(s / 3600).toLocaleString('en-US')}h ${two(Math.floor(s / 60) % 60)}m${seconds ? ` ${two(s % 60)}s` : ''}`
+      const s = Math.floor(ms / 1000), y = Math.floor(s / YEAR), mo = Math.floor(s % YEAR / MONTH), rest = s % YEAR % MONTH
+      return `${some(y, 'year')}${some(mo, 'month')}${some(Math.floor(rest / DAY), 'day')}${Math.floor(rest % DAY / 3600)}h ${two(Math.floor(rest / 60) % 60)}m${seconds ? ` ${two(rest % 60)}s` : ''}`
     }
     const EVERY = 30000, AHEAD = 45000
     let board, at = 0, worked = 0, passed = 0, ticking
@@ -157,6 +160,8 @@
       passed = Math.max(passed, board.clock + board.pace.clock * since)
       work.textContent = span(worked, true)
       clock.textContent = span(passed, false)
+      // how many times the real time the agent work is: the leaderboard's efficiency, for everyone added up
+      ratio.textContent = `${(worked / passed).toFixed(1)}\u00d7`
     }
     const ask = async () => {
       try {
