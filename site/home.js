@@ -173,14 +173,18 @@
     }, 2200)
   }
 
-  // ---- The group chat of the first screen: it plays as a day's work would, each message arriving in its turn, and
-  // then again. Without motion the page shows it as it ends: three results, and the question answered ----
+  // ---- The group chat of the first screen is a film of one piece of work: you type a message, Codopus invites an
+  // agent for each thing in it, the three type at once, and their results and one question arrive in turn. Its clock
+  // runs only while the place you type in is in view, so nobody scrolls down into the middle of it, and it plays
+  // again when it ends. Without motion the page shows it as it ends: three results, and the question answered ----
   const demo = $('#demo')
   if (demo && 'IntersectionObserver' in window && !still) {
     const parts = at => $$(`[data-at="${at}"]`, demo)
+    const body = $('.app-body', demo), box = $('.a-comp', demo), field = $('.ph span', demo), total = $('.p-tab b', demo)
     const cards = $$('.card', demo), ask = $('.ask', demo), sent = $('.you .ticks', demo)
+    const asked = $('.you', demo).firstChild.textContent
     const pose = { working: 'working', waiting: 'asking', delivered: 'happy' }
-    const shown = state => cards.filter(card => !card.classList.contains('is-out') && card.dataset.state === state)
+    const shown = state => cards.filter(card => !card.matches('.is-out, .is-done') && (!state || card.dataset.state === state))
     const count = () => {
       for (const pill of $$('[data-count]', demo)) {
         const state = pill.dataset.count, here = shown(state)
@@ -189,7 +193,19 @@
         $('.f', pill).innerHTML = here.slice(0, 2).map(card => `<img src="/octos/${card.dataset.who}-${pose[state]}.svg" alt="" width="20" height="20">`).join('')
       }
       for (const n of $$('[data-n]', demo)) n.textContent = shown(n.dataset.n).length || ''
+      total.textContent = shown().length
+      total.hidden = !shown().length
       $('.p-tab .w', demo).hidden = !shown('waiting').length
+    }
+    // The film's own clock: it stands still while the page is scrolled away or the tab is hidden, and everything that
+    // happens in the film is due at a time on it
+    let clock = 0, due = [], frame = 0, last = 0, watched = false, began = 0, left = 0
+    const later = (ms, act) => { due.push([clock + ms, act]); due.sort((a, b) => a[0] - b[0]) }
+    const tick = stamp => {
+      clock += Math.min(Math.max(stamp - last, 0), 50)
+      last = stamp
+      while (due.length && due[0][0] <= clock) due.shift()[1]()
+      frame = watched ? requestAnimationFrame(tick) : 0
     }
     // What is above glides to make room, as in the app: whatever comes in or changes shape opens to its new height
     // over a quarter of a second, and nothing jumps
@@ -209,59 +225,173 @@
       const to = el.offsetHeight
       if (from !== to) glide(el, { height: `${from}px` }, { height: `${to}px` })
     }
-    // a card's state, and the line it shows while working
+    const fade = el => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' })
+    // a card's state, and the line it shows while working: what is new on it fades in
     const card = (task, state, now) => {
-      const it = cards.find(card => card.dataset.task === task)
-      morph(it, () => { it.dataset.state = state; if (now) $('[data-now]', it).textContent = now })
+      const it = cards.find(card => card.dataset.task === task), line = $('[data-now]', it), turned = it.dataset.state !== state
+      morph(it, () => { it.dataset.state = state; if (now) line.textContent = now })
+      for (const el of turned ? $$(`[data-when="${state}"]`, it) : [line]) fade(el)
       count()
     }
     const times = all => { for (const [task, state, text] of all) $(`[data-t="${state}"]`, cards.find(card => card.dataset.task === task)).textContent = text }
-    let timers = []
-    const later = (ms, act) => timers.push(setTimeout(act, ms))
-    // a message from an agent is three dots in its place first, as in the app, and the words open out of the dots
+    const worked = text => times(shown('working').map(it => [it.dataset.task, 'working', text]))
+    // What comes into the chat. A message from an agent is three dots in its place first, as in the app, and the words
+    // open out of the dots: it says how long that takes, so what follows can wait for the words
     const arrive = (at, then, typing = 1400) => {
-      let typed = false
+      let typed = 0
       for (const el of parts(at)) {
         el.classList.remove('is-out'); el.classList.add('is-in')
         if (el.matches('.row')) {
-          typed = true
+          typed = typing
           el.classList.add('is-typing')
           later(typing, () => { morph(el, () => { el.classList.remove('is-typing'); el.classList.add('is-said') }); then?.() })
         }
         open(el)
       }
       if (!typed) then?.()
+      return typed
     }
+    // Your message is typed where you would type it, a letter at a time and a little slower after a comma, and sent
+    const type = () => {
+      box.classList.add('is-typed')
+      field.textContent = ''
+      let at = 0
+      for (let i = 1; i <= asked.length; i++) {
+        at += asked[i - 2] === ',' ? 170 : asked[i - 2] === ' ' ? 44 : 30
+        later(at, () => { field.textContent = asked.slice(0, i) })
+      }
+      later(at + 520, () => box.classList.add('is-sending'))
+      later(at + 680, () => {
+        morph(box, () => { box.classList.remove('is-focus', 'is-typed', 'is-sending'); field.textContent = field.dataset.ph })
+        arrive(1)
+      })
+      return at + 680
+    }
+    // The pointer that presses your answer: it comes up from where you type to the first choice
+    const ptr = document.createElement('i')
+    ptr.className = 'ptr'
+    ptr.innerHTML = '<svg viewBox="2 1 18 18"><path d="M4 3l4.9 14.3 2.4-6 6-2.4z"/></svg>'
+    body.append(ptr)
+    const point = target => {
+      const base = body.getBoundingClientRect(), from = box.getBoundingClientRect(), to = target.getBoundingClientRect()
+      const start = `${from.left - base.left + from.width * 0.5}px ${from.top - base.top + 14}px`
+      const end = `${to.left - base.left + Math.min(to.width * 0.5, 170)}px ${to.top - base.top + to.height * 0.58}px`
+      ptr.animate([{ opacity: 0, translate: start }, { opacity: 1, translate: start, offset: 0.2 }, { opacity: 1, translate: end }], { duration: 1000, easing: 'cubic-bezier(0.5, 0, 0.2, 1)', fill: 'forwards' })
+      return 1100
+    }
+    const press = () => ptr.animate([{ scale: 1 }, { scale: 0.84 }, { scale: 1 }], { duration: 380, easing: 'ease-out' })
+    const away = () => ptr.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' })
+    // You mark the first result done, as in the app: the button turns green, what it pays rises over it, its pearls fly
+    // to the Codopus mark beside the place you type, where your total counts up, and the task's card, green and still
+    // showing its pearls, leaves the list
+    const piece = (name, into = body) => { const el = document.createElement('span'); el.className = name; into.append(el); return el }
+    const paid = $('.row[data-at="6"] .btns', demo), gone = cards.find(card => card.dataset.task === 'pricing'), mark = $('.ph svg', demo)
+    const plus = piece('plus'), halo = piece('halo'), tot = piece('tot', $('.ph', demo))
+    const tally = (el, from, to, ms) => { for (let i = 1; i <= 12; i++) later(ms * i / 12, () => { el.textContent = Math.round(from + (to - from) * i / 12) }) }
+    const pay = () => {
+      const figure = $('em', paid), pearls = +figure.dataset.pay, had = 640, flying = 12, span = 620, wide = $('.a-chat', demo).offsetWidth
+      const base = body.getBoundingClientRect(), button = $('.done', paid).getBoundingClientRect()
+      const middle = el => { const at = el.getBoundingClientRect(); return [at.left - base.left + at.width / 2, at.top - base.top + at.height / 2] }
+      const [sx, sy] = middle($('.pearl', paid)), [tx, ty] = middle(mark)
+      for (const row of [paid, $('.btns', gone)]) row.classList.add('is-marked')
+      gone.classList.add('is-done')
+      count()
+      later(300, away)
+      tally(figure, pearls, 0, 460)
+      later(460, () => paid.classList.add('is-paid'))
+      // what the press pays, over the button
+      plus.innerHTML = `<p><i class="pearl"></i><span><b>+${pearls}</b> pearls</span></p><small>6 min</small>`
+      plus.style.left = `${Math.max(110, Math.min(wide - 110, button.left - base.left + button.width / 2))}px`
+      plus.style.top = `${button.top - base.top - 12}px`
+      plus.animate([{ opacity: 0, scale: 0.7, translate: '-50% -100%' }, { opacity: 1, scale: 1.05, translate: '-50% -100%', offset: 0.1 }, { opacity: 1, scale: 1, translate: '-50% calc(-100% - 3px)', offset: 0.18 }, { opacity: 1, scale: 1, translate: '-50% calc(-100% - 12px)', offset: 0.86 }, { opacity: 0, scale: 1, translate: '-50% calc(-100% - 18px)' }], { duration: span + 1400, fill: 'forwards' })
+      // the pearls fan out above the button, hang for a moment and fall into the mark, which jumps as each lands
+      tot.innerHTML = `<i class="pearl"></i><b>${had}</b>`
+      let landed = 0
+      for (let i = 0; i < flying; i++) {
+        // each hangs at a place of its own above what the press pays, so the figure stays readable
+        const pearl = piece('pearl fly'), fan = (i * 5) % flying / (flying - 1) - 0.5, wait = i * 16
+        const top = [Math.max(18, Math.min(wide - 18, sx + fan * 210 + 24)), sy - 74 - (i * 37) % 52 + Math.abs(fan) * 26]
+        pearl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: wait, fill: 'forwards' })
+        pearl.animate([
+          { translate: `${sx}px ${sy}px`, scale: 0.5, easing: 'cubic-bezier(0.15, 0.8, 0.3, 1)' },
+          { translate: `${top[0]}px ${top[1]}px`, scale: 1, offset: 0.4, easing: 'cubic-bezier(0.6, 0, 0.8, 0.35)' },
+          { translate: `${tx}px ${ty}px`, scale: 0.6 },
+        ], { duration: 880 + span * i / (flying - 1) - wait, delay: wait, fill: 'both' }).onfinish = () => {
+          pearl.remove()
+          mark.animate([{ scale: 1 }, { scale: 1.2, offset: 0.4 }, { scale: 1 }], { duration: 220, easing: 'ease-out' })
+          if (!landed++) { tot.classList.add('is-on'); tally($('b', tot), had, had + pearls, span) }
+          if (landed < flying) return
+          halo.animate([{ opacity: 0.9, scale: 0.6, translate: `${tx}px ${ty}px` }, { opacity: 0, scale: 2.2, translate: `${tx}px ${ty}px` }], { duration: 560, easing: 'ease-out' })
+          later(1700, () => tot.classList.remove('is-on'))
+        }
+      }
+      // Done settles into its green tick, and when what it paid has gone the button moves up to where Reply was
+      later(700, () => paid.classList.add('is-settled'))
+      later(1760, () => gone.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.985 }], { duration: 240, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }))
+      later(2000, () => {
+        const from = getComputedStyle(gone)
+        gone.animate([{ height: `${gone.offsetHeight}px`, marginBottom: from.marginBottom }, { height: '0px', marginBottom: '0px' }], { duration: 260, easing: SETTLE }).onfinish = () => { gone.classList.add('is-out'); count() }
+        const shift = $('.rp', paid).offsetWidth + 6
+        paid.classList.add('is-alone')
+        $('.done', paid).animate([{ translate: `${shift}px 0` }, { translate: '0 0' }], { duration: 260, easing: SETTLE })
+      })
+      later(2300, () => arrive('6d'))
+    }
+    // Each step waits its time after the one before it has finished: a step that takes time says how long
     const script = [
-      [1100, () => arrive(2, count)],
-      [900, () => arrive(3, null, 900)],
-      [1500, () => arrive(4, null, 900)],
-      [1500, () => arrive(5, null, 900)],
-      [3400, () => arrive(6, () => { card('pricing', 'delivered'); times([['pricing', 'delivered', '1m ago'], ['signin', 'working', '6m 10s'], ['invoices', 'working', '6m 10s']]) }, 1600)],
-      [4800, () => arrive(7, () => { card('signin', 'waiting'); times([['pricing', 'delivered', '3m ago'], ['invoices', 'working', '9m 23s']]) })],
-      [4800, () => ask.classList.add('is-pressing')],
-      [520, () => { ask.classList.remove('is-pressing'); morph(ask, () => ask.classList.add('is-answered')); arrive(8); card('signin', 'working', 'Pushing the fix to main.'); times([['signin', 'working', '10m 5s'], ['invoices', 'working', '10m 5s']]) }],
-      [3400, () => arrive(9, () => { card('signin', 'delivered'); times([['signin', 'delivered', '1m ago'], ['pricing', 'delivered', '6m ago'], ['invoices', 'working', '12m 40s']]) }, 1500)],
-      [4800, () => arrive(10, () => { card('invoices', 'delivered'); sent.classList.add('is-read'); times([['invoices', 'delivered', '1m ago'], ['signin', 'delivered', '5m ago'], ['pricing', 'delivered', '11m ago']]) }, 1600)],
+      [600, () => { box.classList.add('is-focus') }],
+      [700, type],
+      [800, () => { arrive('2'); sent.classList.add('is-read') }],
+      [140, () => { arrive('c1', count) }], [110, () => { arrive('c2', count) }], [110, () => { arrive('c3', count) }],
+      // the three of them type at the same time, and their first words land one after the other
+      [700, () => { arrive(3, null, 1500) }], [200, () => { arrive(4, null, 2000) }], [200, () => arrive(5, () => worked('40s'), 2500)],
+      // each gets on with its own task while the chat is quiet
+      [1100, () => { worked('3m 20s'); card('signin', 'working', 'The session is lost on a redirect. I am fixing it.') }],
+      [320, () => card('pricing', 'working', 'Checking the new page on a phone.')],
+      [320, () => card('invoices', 'working', 'The log is read; I am matching invoices by customer.')],
+      [1500, () => arrive(6, () => { card('pricing', 'delivered'); times([['pricing', 'delivered', '1m ago']]); worked('6m 10s') }, 1600)],
+      // you mark that result done, for its pearls
+      [2300, () => point($('.done', paid))],
+      [0, () => { press(); pay() }],
+      [3400, () => arrive(7, () => { card('signin', 'waiting'); worked('9m 23s') })],
+      [2600, () => point($('.choice.first', ask))],
+      [0, () => { ask.classList.add('is-pressing'); press() }],
+      [460, () => {
+        ask.classList.remove('is-pressing')
+        morph(ask, () => ask.classList.add('is-answered'))
+        arrive(8)
+        card('signin', 'working', 'Pushing the fix to main.')
+        worked('10m 5s')
+        away()
+      }],
+      [3400, () => arrive(9, () => { card('signin', 'delivered'); times([['signin', 'delivered', '1m ago']]); worked('12m 40s') }, 1500)],
+      [3400, () => arrive(10, () => { card('invoices', 'delivered'); times([['invoices', 'delivered', '1m ago'], ['signin', 'delivered', '5m ago']]) }, 1600)],
     ]
-    // The chat stands ready before it is seen, your message already sent, so nothing jumps as it comes into view, and
-    // between two plays it fades out, is set back, and fades in again
+    // The chat stands empty before it is seen, so nothing jumps as it comes into view, and between two plays it fades
+    // out, is set back, and fades in again
     const stage = [$('.a-rows', demo), $('.cards', demo)]
     const reset = () => {
-      for (const el of $$('[data-at]', demo)) { el.classList.toggle('is-out', el.dataset.at !== '1'); el.classList.remove('is-in', 'is-typing', 'is-said') }
+      due = []
+      for (const el of $$('[data-at]', demo)) { el.classList.add('is-out'); el.classList.remove('is-in', 'is-typing', 'is-said') }
       ask.classList.remove('is-answered', 'is-pressing')
       sent.classList.remove('is-read')
-      for (const it of cards) { it.dataset.state = 'working'; const now = $('[data-now]', it); now.textContent = now.dataset.now; $('[data-t="working"]', it).textContent = '50s' }
+      box.classList.remove('is-focus', 'is-typed', 'is-sending')
+      field.textContent = field.dataset.ph
+      for (const el of [ptr, plus, halo, mark, ...cards, ...$$('.done', demo)]) for (const move of el.getAnimations()) move.cancel()
+      for (const el of $$('.fly', demo)) el.remove()
+      for (const row of $$('.btns', demo)) row.classList.remove('is-marked', 'is-paid', 'is-settled', 'is-alone')
+      for (const figure of $$('em[data-pay]', demo)) figure.textContent = figure.dataset.pay
+      tot.classList.remove('is-on')
+      for (const it of cards) { it.classList.remove('is-done'); it.dataset.state = 'working'; const now = $('[data-now]', it); now.textContent = now.dataset.now; $('[data-t="working"]', it).textContent = '1s' }
       count()
     }
-    const play = () => {
-      timers = []
-      let at = 0
-      for (const [wait, act] of script) later(at += wait, act)
-      later(at + 9000, again)
+    const play = (step = 0, after = 0) => {
+      if (!step) began = clock
+      if (step === script.length) return later(after + 5500, again)
+      later(after + script[step][0], () => play(step + 1, script[step][1]() || 0))
     }
     const again = () => {
-      if (document.hidden) return later(2000, again)
+      due = []
       for (const el of stage) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: 'forwards' })
       later(340, () => {
         reset()
@@ -270,8 +400,18 @@
       })
     }
     reset()
-    const watch = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { watch.disconnect(); play() } }, { threshold: 0.35 })
-    watch.observe(demo)
+    play()
+    // It is watched while most of the place you type in shows. Back after more than a few seconds away, it starts
+    // from your message again, so what is seen is always the film from its start or the film going on
+    new IntersectionObserver(([entry]) => {
+      const now = entry.intersectionRatio >= 0.6
+      if (now === watched) return
+      watched = now
+      if (!watched) return void (left = performance.now())
+      if (left && performance.now() - left > 5000 && clock - began > 1500) again()
+      last = performance.now()
+      frame ||= requestAnimationFrame(tick)
+    }, { threshold: [0, 0.6] }).observe(box)
   }
 
   // ---- A picture comes in as it is reached: its pieces rise a little and the timeline's bars draw. Where motion is

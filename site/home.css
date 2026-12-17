@@ -182,7 +182,7 @@ h2 { max-width: 16ch; font: 700 clamp(34px, 5.2vw, 68px) / 1 var(--font-display)
    scroll the page after it */
 .app, .app * { overflow-anchor: none; }
 .app { margin-top: 72px; border-radius: 14px; background: var(--bg); box-shadow: 0 0 0 1px var(--border-strong), 0 48px 96px -40px light-dark(rgb(10 10 18 / 0.28), rgb(0 0 0 / 0.9)), 0 12px 32px -12px light-dark(rgb(10 10 18 / 0.1), rgb(0 0 0 / 0.5)); overflow: hidden; }
-.app-body { display: grid; grid-template-columns: minmax(0, 664fr) minmax(0, 616fr); height: 640px; }
+.app-body { position: relative; display: grid; grid-template-columns: minmax(0, 664fr) minmax(0, 616fr); height: 640px; }
 .a-chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .a-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg-panel); box-shadow: -1px 0 0 var(--border); }
 .a-bar { flex: none; position: relative; display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 8px 0 14px; background: var(--bg-bar); box-shadow: 0 1px 0 var(--border); white-space: nowrap; overflow: hidden; }
@@ -212,6 +212,7 @@ h2 { max-width: 16ch; font: 700 clamp(34px, 5.2vw, 68px) / 1 var(--font-display)
 .inv .one .tag { margin: 0; background: color-mix(in srgb, var(--o) 22%, transparent); font-weight: 650; color: inherit; }
 .inv img { width: 20px; height: 20px; }
 .inv .chev { width: 12px; height: 12px; color: var(--text-4); }
+.inv.left b { color: color-mix(in srgb, var(--o) 78%, var(--text-1)); }
 
 .row { --ot: color-mix(in srgb, var(--o) 78%, var(--text-1)); display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: end; padding-bottom: 8px; font-size: 14px; line-height: 22px; letter-spacing: -0.009em; color: var(--text-1); }
 .av { width: 36px; height: 36px; }
@@ -233,7 +234,23 @@ h2 { max-width: 16ch; font: 700 clamp(34px, 5.2vw, 68px) / 1 var(--font-display)
 .b svg { width: 14px; height: 14px; color: var(--text-2); }
 .b.ink { background: var(--ink); box-shadow: none; color: var(--on-ink); font-weight: 600; }
 .b.ink svg { color: inherit; }
-.b em { font-style: normal; font-weight: 600; color: light-dark(#7a5719, #edd5a3); }
+.b em { font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; color: light-dark(#7a5719, #edd5a3); }
+/* Done, as the app draws it. Pressed, it turns green and its pearls leave it; then it is a green tick and the word */
+.done { position: relative; }
+.d-ask { display: inline-flex; align-items: center; gap: 6px; }
+.d-ask .pearl, .d-ask em { transition: opacity 300ms, translate 300ms var(--ease); }
+.d-mark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; opacity: 0; color: color-mix(in srgb, var(--done) 72%, var(--text-1)); font-weight: 600; }
+.d-mark i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--done); }
+.b .d-mark svg { width: 10px; height: 10px; color: #fff; stroke-width: 3; }
+.btns.is-marked .done { background: color-mix(in srgb, var(--done) 13%, var(--control)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--done) 45%, transparent); color: color-mix(in srgb, var(--done) 72%, var(--text-1)); }
+.btns.is-marked .d-ask svg { color: var(--done); }
+.btns.is-paid .d-ask .pearl, .btns.is-paid .d-ask em { opacity: 0; translate: 0 -6px; }
+.btns.is-settled .d-ask { opacity: 0; transition: opacity 160ms; }
+.btns.is-settled .d-mark { opacity: 1; transition: opacity 220ms; }
+.btns.is-settled .d-mark i { animation: d-pop 320ms var(--ease) both; }
+.row .btns.is-marked .rp { opacity: 0; transition: opacity 160ms; }
+.row .btns.is-alone .rp { display: none; }
+@keyframes d-pop { from { scale: 0.4; } 60% { scale: 1.12; } }
 .pearl { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff, #f1e8d6 52%, #d8c8a6); box-shadow: inset 0 0 0 0.5px rgb(120 90 30 / 0.28); }
 .opts { display: grid; gap: 6px; margin-top: 11px; }
 .choice { position: relative; display: block; padding: 8px 12px 9px; border-radius: 8px; background: var(--control); box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--text-2); font-size: 13px; line-height: 19px; transition: background-color 120ms, color 120ms, transform 120ms; }
@@ -270,14 +287,23 @@ h2 { max-width: 16ch; font: 700 clamp(34px, 5.2vw, 68px) / 1 var(--font-display)
 .row.is-typing .bub { min-width: 0; padding: 0 15px; }
 
 .a-comp { flex: none; margin: 6px 12px 12px; padding: 14px 12px 0; border-radius: 12px; background: var(--surface-raised); box-shadow: 0 0 0 1px var(--border-strong); }
-.ph { display: flex; align-items: center; gap: 8px; padding: 0 4px 22px; color: var(--text-4); font-size: 14px; }
-.ph svg { width: 24px; height: 24px; color: var(--text-1); }
+.ph { position: relative; display: flex; align-items: flex-start; gap: 8px; padding: 0 4px 22px; color: var(--text-4); font-size: 14px; }
+.ph svg { flex: none; width: 24px; height: 24px; color: var(--text-1); }
+.ph span { flex: 1; min-width: 0; line-height: 24px; }
+/* while the film types your message: a caret where you type, the words in ink, and the arrow ready to send */
+.a-comp.is-focus .ph span::before, .a-comp.is-typed .ph span::after { content: ""; display: inline-block; width: 2px; height: 18px; margin: 0 -1px; vertical-align: -4px; border-radius: 1px; background: var(--text-1); }
+.a-comp.is-focus .ph span::before { animation: caret 1.1s steps(1) infinite; }
+.a-comp.is-typed .ph span::before { content: none; }
+.a-comp.is-typed .ph span { color: var(--text-1); }
+.a-comp.is-typed .tools i { background: var(--ink); box-shadow: none; color: var(--on-ink); }
+.a-comp.is-sending .tools i { scale: 0.86; }
+@keyframes caret { 50% { opacity: 0; } }
 .tools { display: flex; align-items: center; gap: 14px; padding: 0 0 8px 4px; color: var(--text-2); font-size: 14px; font-weight: 500; white-space: nowrap; }
 .tools svg { width: 16px; height: 16px; }
 .plan { display: inline-flex; align-items: center; gap: 6px; }
 .model { margin-left: auto; color: var(--text-1); }
 .model small { margin-right: 6px; color: var(--text-3); font-size: 14px; font-weight: 400; }
-.tools i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; box-shadow: 0 0 0 1px var(--border-strong); color: var(--text-3); }
+.tools i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; box-shadow: 0 0 0 1px var(--border-strong); color: var(--text-3); transition: background-color 160ms, color 160ms, scale 140ms var(--ease); }
 
 .p-bar { padding: 0 8px; }
 .p-tab { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px 0 9px; border-radius: 8px; background: var(--fill-2); color: var(--text-1); font-size: 13px; font-weight: 500; }
@@ -311,6 +337,7 @@ h2 { max-width: 16ch; font: 700 clamp(34px, 5.2vw, 68px) / 1 var(--font-display)
 .c-ic svg { width: 15px; height: 15px; }
 .pill { display: inline-flex; align-items: center; gap: 5px; height: 20px; margin-top: -6px; padding: 0 8px; border-radius: 999px; background: color-mix(in oklab, var(--s) 14%, transparent); color: var(--st); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pill svg { width: 12px; height: 12px; }
+.pill[data-when="working"] svg { animation: v-turn 0.9s linear infinite; }
 .pill small { font-size: 12px; opacity: 0.6; }
 .card p { color: var(--text-1); font-size: 13px; line-height: 20px; }
 .card .q { font-size: 17px; line-height: 24px; font-weight: 600; letter-spacing: -0.02em; }
@@ -318,6 +345,9 @@ h2 { max-width: 16ch; font: 700 clamp(34px, 5.2vw, 68px) / 1 var(--font-display)
 .card .foot-row { margin-top: -4px; }
 .card .foot-row span:first-child { flex: 1; }
 .card .rep, .card .btns { margin-top: 0; }
+/* marked done, a card is green for a moment and then leaves the list */
+.card.is-done { --s: var(--done); --st: var(--done-text); background: color-mix(in srgb, var(--done) 6%, var(--surface)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--done) 32%, transparent); }
+.card:not(.is-done) .pill.dn, .card.is-done .pill[data-when="delivered"] { display: none; }
 .card:not([data-state="working"]) [data-when="working"], .card:not([data-state="waiting"]) [data-when="waiting"], .card:not([data-state="delivered"]) [data-when="delivered"] { display: none; }
 .app .is-out { display: none; }
 /* how things come into the chat, as in the app: a bubble rises a little from its tail as it fades in, a line fades
@@ -335,6 +365,20 @@ h2 { max-width: 16ch; font: 700 clamp(34px, 5.2vw, 68px) / 1 var(--font-display)
 @keyframes gc-line { from { opacity: 0; translate: 0 6px; } }
 @keyframes gc-fade { from { opacity: 0; } }
 @keyframes gc-react { from { opacity: 0; scale: 0.3; } 55% { opacity: 1; scale: 1.1; } }
+/* marking a result done in the film: what it pays rises over the button, its pearls fly to the Codopus mark beside
+   the place you type, and your total counts up there */
+.fly { position: absolute; left: -8px; top: -8px; z-index: 5; width: 16px; height: 16px; opacity: 0; pointer-events: none; box-shadow: inset 0 0 0 0.5px rgb(120 90 30 / 0.28), 0 0 10px 2px rgb(255 221 140 / 0.6); }
+.plus { position: absolute; z-index: 6; translate: -50% -100%; padding: 7px 13px 8px 11px; border-radius: 12px; background: var(--surface-raised); box-shadow: 0 0 0 1px rgb(226 186 106 / 0.4), 0 12px 28px -10px rgb(0 0 0 / 0.32); color: var(--text-1); font-size: 13px; line-height: 22px; white-space: nowrap; opacity: 0; pointer-events: none; }
+.plus p { display: flex; align-items: center; gap: 7px; }
+.plus b { color: light-dark(#7f683f, #e2cfa4); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.plus small { display: block; margin: -1px 0 0 21px; color: var(--text-3); font-size: 12px; line-height: 16px; }
+.tot { position: absolute; left: 15px; top: -17px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px 0 4px; border-radius: 999px; background: var(--surface-raised); box-shadow: 0 0 0 1px rgb(226 186 106 / 0.55), 0 2px 8px rgb(0 0 0 / 0.16); color: light-dark(#7a5719, #edd5a3); font: 700 10px/18px var(--font-sans); font-variant-numeric: tabular-nums; transform-origin: 0 50%; scale: 0.2 1; opacity: 0; transition: scale 420ms var(--ease), opacity 200ms; }
+.tot.is-on { scale: 1; opacity: 1; }
+.tot .pearl { width: 11px; height: 11px; }
+.halo { position: absolute; left: -15px; top: -15px; z-index: 4; width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgb(226 186 106 / 0.9); opacity: 0; pointer-events: none; }
+/* the pointer that presses your answer in the film */
+.ptr { position: absolute; left: 0; top: 0; z-index: 4; opacity: 0; pointer-events: none; transform-origin: 3px 3px; }
+.ptr svg { display: block; width: 27px; height: 27px; fill: light-dark(#17171a, #fff); stroke: light-dark(#fff, #17171a); stroke-width: 1.5; stroke-linejoin: round; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.32)); }
 
 
 

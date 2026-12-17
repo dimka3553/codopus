@@ -2,6 +2,12 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.539 · 17 December 2026
+- The chat at the top of the home page plays only once you can see it, so you no longer scroll down into the middle of it
+- It starts with your message typed and sent, then the three agents type at the same time, and a pointer presses your answer to the question
+- It now shows a result being marked as done: the button turns green, its pearls fly to the Codopus mark and the task leaves the list
+- The Done buttons on the home page show what a finished task pays: 25 pearls and one for each minute of work, and 50 more for the day's first task
+
 ## 0.2.538 · 17 December 2026
 - On the home page, "Why a group chat?" has a fourth pair: a normal agent's wall of text beside the few lines and a picture a Codopus agent gives you. The separate part about short messages is gone.
 - The memory picture now marks the one sentence that was remembered, where you said it three weeks ago and where a new agent quotes it today before asking you.
