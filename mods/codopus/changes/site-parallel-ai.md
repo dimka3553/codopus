@@ -1,2 +1,4 @@
 - The chat at the top of the home page plays only once you can see it, so you no longer scroll down into the middle of it
 - It starts with your message typed and sent, then the three agents type at the same time, and a pointer presses your answer to the question
+- It now shows a result being marked as done: the button turns green, its pearls fly to the Codopus mark and the task leaves the list
+- The Done buttons on the home page show what a finished task pays: 25 pearls and one for each minute of work, and 50 more for the day's first task
