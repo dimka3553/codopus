@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.544 · 17 December 2026
+- The leaderboard's and the fish tank's server files moved out of this repository into a private one of their own. Nothing changes in Codopus itself.
+
 ## 0.2.543 · 17 December 2026
 - The live count on the home page now reads in years, months and days as well as hours, and says how many times the real time the agent work is.
 
