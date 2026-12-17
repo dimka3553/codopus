@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.541 · 17 December 2026
+- The home page again shows, live, how many hours of agent work were done and in how many hours of real time, under the chat at the top.
+- On the home page each agent now uses its screen as you watch: one opens a phone from the Dock and clicks through a page, one signs in, one marks the invoices sent twice.
+
 ## 0.2.540 · 17 December 2026
 - The chat at the top of the home page starts typing the moment you scroll to it, with no wait before the first letter.
 

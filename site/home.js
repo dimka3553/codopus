@@ -1,4 +1,5 @@
-// codopus.ai's homepage: downloads, release notes, the group chat of the first screen and the fish tank.
+// codopus.ai's homepage: downloads, release notes, the leaderboard's live count, the group chat of the first screen and
+// the fish tank.
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]
   const said = $('#said')
@@ -134,6 +135,48 @@
   })()
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  // ---- The proof: the agent work the people on the leaderboard have had done so far and the real time it took, added
+  // up and counted on as you watch ----
+  const proof = $('#proof')
+  if (proof) {
+    const work = $('[data-work]', proof), clock = $('[data-clock]', proof), people = $('[data-people]', proof), tasks = $('[data-tasks]', proof)
+    const two = n => String(n).padStart(2, '0')
+    // 5,169h 32m 08s, and without its seconds for the real time
+    const span = (ms, seconds) => {
+      const s = Math.floor(ms / 1000)
+      return `${Math.floor(s / 3600).toLocaleString('en-US')}h ${two(Math.floor(s / 60) % 60)}m${seconds ? ` ${two(s % 60)}s` : ''}`
+    }
+    const EVERY = 30000, AHEAD = 45000
+    let board, at = 0, worked = 0, passed = 0, ticking
+    // Between the board's answers the count goes on at the last seven days' pace: never back, and never further ahead of
+    // an answer than the wait for the next one, so with nobody at work it soon stands still
+    const paint = () => {
+      const since = Math.min(Date.now() - at, AHEAD)
+      worked = Math.max(worked, board.work + board.pace.work * since)
+      passed = Math.max(passed, board.clock + board.pace.clock * since)
+      work.textContent = span(worked, true)
+      clock.textContent = span(passed, false)
+    }
+    const ask = async () => {
+      try {
+        const answer = await fetch('/api/work')
+        if (!answer.ok) return
+        const body = await answer.json()
+        if (!(body.work > 0 && body.clock > 0)) return
+        board = { work: body.work, clock: body.clock, pace: { work: +body.pace?.work || 0, clock: +body.pace?.clock || 0 } }
+        at = Date.now()
+        const count = n => Math.round(+n || 0).toLocaleString('en-US')
+        people.textContent = body.people > body.shown ? `the top ${count(body.shown)} of ${count(body.people)} people` : body.shown === 1 ? '1 person' : `${count(body.shown)} people`
+        tasks.textContent = count(body.tasks)
+        paint()
+        proof.hidden = false
+        ticking ??= setInterval(() => { if (!document.hidden) paint() }, still ? 1000 : 100)
+      } catch {}
+    }
+    ask()
+    setInterval(() => { if (!document.hidden) ask() }, EVERY)
+  }
 
   // ---- The crew of the first screen: tasks finish and new ones start, so there is always work being done ----
   const crew = $('#crew')
@@ -419,6 +462,10 @@
       frame ||= requestAnimationFrame(tick)
     }, { rootMargin: '0px 0px 80px' }).observe(box)
   }
+
+  // ---- The agents' screens play their short films only while they are in view, each time from the start ----
+  const screens = $('.scr')
+  if (screens && 'IntersectionObserver' in window && !still) new IntersectionObserver(([entry]) => screens.classList.toggle('is-live', entry.isIntersecting), { threshold: 0.2 }).observe(screens)
 
   // ---- A picture comes in as it is reached: its pieces rise a little and the timeline's bars draw. Where motion is
   // turned down, or the browser can't tell what is in view, everything is simply there ----
