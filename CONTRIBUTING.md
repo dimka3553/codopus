@@ -4,7 +4,7 @@ Thanks for helping. Bugs and ideas go in [Issues](https://github.com/dimka3553/c
 
 ## How the code is laid out
 
-- `mods/codopus` is the mod, and `site/` is codopus.ai.
+- `mods/codopus` is the mod, and `install/` holds what codopus.ai serves for it: the one-line installers and the version pages every install reads.
 - The hooks code lives in `src/codopus/`, one file per job. `node src/codopus/build.mjs` joins it into `mods/codopus/hooks/register.tsx`, and joins each part of `src/codopus/tests/`, after `world.tsx`, into `mods/codopus/hooks/tests/`. Claude Code's plugin directory needs the mod to ship as one file. Never edit the joined files: change the parts, then build.
 - The parts are plain scripts with no imports or exports, and they share one scope. An import goes in `imports.tsx`.
 

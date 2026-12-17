@@ -1,0 +1,1 @@
+- The Codopus website's pages are no longer kept in this repository. Installing and updating work as before.

@@ -24,8 +24,8 @@ const loadFonts = async () =>
       data: await (await fetch(`https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.18/files/inter-latin-${file === 'regular' ? 400 : 700}-normal.woff`)).arrayBuffer(),
     })),
   ))
-// The 3D octopus, as the site keeps it; else as the repo has it (main, or the branch that added it, before its release)
-const OCTOPUS = ['https://www.codopus.ai/og-octopus.png', 'https://raw.githubusercontent.com/dimka3553/codopus/main/site/og-octopus.png', 'https://raw.githubusercontent.com/dimka3553/codopus/leaderboard-cards/site/og-octopus.png']
+// The 3D octopus, as the site keeps it
+const OCTOPUS = ['https://www.codopus.ai/og-octopus.png']
 let octopus: string | null | undefined
 const loadOctopus = async () => {
   if (octopus !== undefined) return octopus

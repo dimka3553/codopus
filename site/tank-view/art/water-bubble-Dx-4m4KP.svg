@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-11 -11 22 22" width="22" height="22">
-<!-- Codopus tank: one rising bubble, the bubbles overlay's own (tanks/bubbles.svg): a thin film with a bright edge, one highlight and a lit crescent below. -->
-<defs>
-<radialGradient id="wb-film" cx=".5" cy=".5" r=".5"><stop offset=".5" stop-color="#FFFFFF" stop-opacity=".08"/><stop offset=".82" stop-color="#FFFFFF" stop-opacity=".26"/><stop offset="1" stop-color="#FFFFFF" stop-opacity=".78"/></radialGradient>
-<filter id="wb-hl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".7"/></filter>
-</defs>
-<circle r="10" fill="url(#wb-film)"/><path d="M-6.4 4.6A8 8 0 0 0 6.6 4.4A9.2 9.2 0 0 1 -6.4 4.6Z" fill="#E3F6FF" opacity=".75"/><ellipse cx="-3.6" cy="-4" rx="3" ry="1.7" transform="rotate(-35 -3.6 -4)" fill="#FFFFFF" opacity=".9" filter="url(#wb-hl)"/>
-</svg>

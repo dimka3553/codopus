@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192"><defs><filter id="srv-vol-gold-s" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feOffset in="SourceAlpha" dx="0" dy="-1.2" /><feGaussianBlur stdDeviation="0.24" /><feComposite in="SourceAlpha" operator="out" result="rm" /><feFlood flood-color="#E3F6FF" flood-opacity="0.34" /><feComposite in2="rm" operator="in" result="ri" /><feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="ri" /></feMerge></filter>
-<linearGradient id="srv-gold" x1=".3" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#FFC21F" /><stop offset=".5" stop-color="#F2B51B" /><stop offset="1" stop-color="#C98A00" /></linearGradient>
-<path id="srv-fin" d="M93.2 5.5A2.8 2.8 0 1 0 98.8 5.5A2.8 2.8 0 1 0 93.2 5.5Z" /></defs><g transform="translate(3.84 -1.64) scale(0.96)"><g filter="url(#srv-vol-gold-s)"><use href="#srv-fin" fill="#F2B51B" /><use href="#srv-fin" fill="url(#srv-gold)" style="mix-blend-mode:normal" /></g>
-<circle cx="95" cy="4.4" r="1" fill="#FFFFFF" opacity=".9" />
-</g></svg>

@@ -3,7 +3,7 @@
 // fetches the release and checks it is what the release published, Install puts it in place (Claude Code's own steps for an
 // installed copy, a fast-forward for a folder of the code), Reload switches a chat to it.
 
-// The page that says which version is current: site/version.json, made by build.mjs from plugin.json and served from main
+// The page that says which version is current: install/latest.json, made by build.mjs from plugin.json, which codopus.ai passes on as it is on main
 export const VERSION_PAGE = 'https://www.codopus.ai/latest.json'
 // How long the page may take to answer before the look counts it as not read
 export const VERSION_WAIT = 30_000

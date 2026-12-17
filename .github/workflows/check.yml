@@ -48,13 +48,15 @@ jobs:
       - name: The manifests are valid JSON
         if: matrix.part == 'shell'
         run: |
-          for f in .claude-plugin/marketplace.json mods/codopus/.claude-plugin/plugin.json site/version.json; do
+          for f in .claude-plugin/marketplace.json mods/codopus/.claude-plugin/plugin.json install/latest.json install/version.json; do
             jq empty "$f"
           done
-      - name: The site's version matches the plugin's
+      - name: The version pages codopus.ai serves name the plugin's version
         if: matrix.part == 'shell'
         run: |
-          test "$(jq -r .version mods/codopus/.claude-plugin/plugin.json)" = "$(jq -r .version site/version.json)"
+          for f in install/latest.json install/version.json; do
+            test "$(jq -r .version mods/codopus/.claude-plugin/plugin.json)" = "$(jq -r .version "$f")"
+          done
       - name: The committed notification apps match their recorded checksums
         if: matrix.part == 'shell'
         run: sh mods/codopus/notifier/check.sh

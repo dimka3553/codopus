@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-11 -11 22 22" width="22" height="22">
-<!-- Codopus tank: a small bubble for the moments (food landing, the cove, a hatch), drawn as the water's own bubbles are. -->
-<defs>
-<radialGradient id="mb-film" cx=".5" cy=".5" r=".5"><stop offset=".5" stop-color="#FFFFFF" stop-opacity=".1"/><stop offset=".82" stop-color="#FFFFFF" stop-opacity=".3"/><stop offset="1" stop-color="#FFFFFF" stop-opacity=".85"/></radialGradient>
-<filter id="mb-hl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".7"/></filter>
-</defs>
-<circle r="10" fill="url(#mb-film)"/><path d="M-6.4 4.6A8 8 0 0 0 6.6 4.4A9.2 9.2 0 0 1 -6.4 4.6Z" fill="#E3F6FF" opacity=".8"/><ellipse cx="-3.6" cy="-4" rx="3" ry="1.7" transform="rotate(-35 -3.6 -4)" fill="#FFFFFF" opacity=".95" filter="url(#mb-hl)"/>
-</svg>

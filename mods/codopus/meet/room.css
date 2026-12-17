@@ -1,4 +1,4 @@
-/* The meeting room: Codopus's own colours and type, as on codopus.ai (site/site.css), dark and light.
+/* The meeting room: Codopus's own colours and type, as on codopus.ai, dark and light.
    One system for the whole page: spacing in steps of 4 (--s1 to --s5), five type sizes (--t-xs to --t-l), three radii, three
    surfaces (the ground, a panel on it, an inset in a panel), and purple kept for what Codopus is doing and for focus */
 :root {
