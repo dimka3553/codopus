@@ -282,13 +282,14 @@
     const press = () => ptr.animate([{ scale: 1 }, { scale: 0.84 }, { scale: 1 }], { duration: 380, easing: 'ease-out' })
     const away = () => ptr.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' })
     // You mark the first result done, as in the app: the button turns green, what it pays rises over it, its pearls fly
-    // to the Codopus mark beside the place you type, where your total counts up, and the task's card leaves the list
+    // to the Codopus mark beside the place you type, where your total counts up, and the task's card, green and still
+    // showing its pearls, leaves the list
     const piece = (name, into = body) => { const el = document.createElement('span'); el.className = name; into.append(el); return el }
     const paid = $('.row[data-at="6"] .btns', demo), gone = cards.find(card => card.dataset.task === 'pricing'), mark = $('.ph svg', demo)
     const plus = piece('plus'), halo = piece('halo'), tot = piece('tot', $('.ph', demo))
     const tally = (el, from, to, ms) => { for (let i = 1; i <= 12; i++) later(ms * i / 12, () => { el.textContent = Math.round(from + (to - from) * i / 12) }) }
     const pay = () => {
-      const figure = $('em', paid), pearls = +figure.dataset.n, had = 640, flying = 12, span = 620, wide = $('.a-chat', demo).offsetWidth
+      const figure = $('em', paid), pearls = +figure.dataset.pay, had = 640, flying = 12, span = 620, wide = $('.a-chat', demo).offsetWidth
       const base = body.getBoundingClientRect(), button = $('.done', paid).getBoundingClientRect()
       const middle = el => { const at = el.getBoundingClientRect(); return [at.left - base.left + at.width / 2, at.top - base.top + at.height / 2] }
       const [sx, sy] = middle($('.pearl', paid)), [tx, ty] = middle(mark)
@@ -325,7 +326,7 @@
         }
       }
       // Done settles into its green tick, and when what it paid has gone the button moves up to where Reply was
-      later(700, () => { for (const row of [paid, $('.btns', gone)]) row.classList.add('is-settled') })
+      later(700, () => paid.classList.add('is-settled'))
       later(1760, () => gone.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.985 }], { duration: 240, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }))
       later(2000, () => {
         const from = getComputedStyle(gone)
@@ -379,7 +380,7 @@
       for (const el of [ptr, plus, halo, mark, ...cards, ...$$('.done', demo)]) for (const move of el.getAnimations()) move.cancel()
       for (const el of $$('.fly', demo)) el.remove()
       for (const row of $$('.btns', demo)) row.classList.remove('is-marked', 'is-paid', 'is-settled', 'is-alone')
-      for (const figure of $$('em[data-n]', demo)) figure.textContent = figure.dataset.n
+      for (const figure of $$('em[data-pay]', demo)) figure.textContent = figure.dataset.pay
       tot.classList.remove('is-on')
       for (const it of cards) { it.classList.remove('is-done'); it.dataset.state = 'working'; const now = $('[data-now]', it); now.textContent = now.dataset.now; $('[data-t="working"]', it).textContent = '1s' }
       count()
