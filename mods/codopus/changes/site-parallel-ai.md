@@ -1,0 +1,2 @@
+- The chat at the top of the home page plays only once you can see it, so you no longer scroll down into the middle of it
+- It starts with your message typed and sent, then the three agents type at the same time, and a pointer presses your answer to the question
