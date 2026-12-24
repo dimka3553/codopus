@@ -1,0 +1,15 @@
+{
+  "name": "codopus",
+  "version": "0.1.0",
+  "description": "See how much your Claude Code and Codex agents worked, and join the Codopus leaderboard",
+  "keywords": ["claude-code", "codex", "agents", "leaderboard", "stats"],
+  "homepage": "https://www.codopus.ai/leaderboard",
+  "repository": { "type": "git", "url": "git+https://github.com/dimka3553/codopus.git", "directory": "cli" },
+  "bugs": "https://github.com/dimka3553/codopus/issues",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "codopus": "bin/codopus.js" },
+  "files": ["bin", "src"],
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test" }
+}

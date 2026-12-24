@@ -1,0 +1,1 @@
+- You can join the leaderboard without installing Codopus: `npx codopus` in a terminal counts the Claude Code and Codex work already on your computer, shows your place and asks for a username. Nothing is sent before you pick one.
