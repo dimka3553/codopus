@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.546 · 24 December 2026
+- You can join the leaderboard without installing Codopus: `npx codopus` in a terminal counts the Claude Code and Codex work already on your computer, shows your place and asks for a username. Nothing is sent before you pick one.
+
 ## 0.2.545 · 17 December 2026
 - The Codopus website's pages are no longer kept in this repository. Installing and updating work as before.
 
